@@ -29,7 +29,6 @@ import app.tuxguitar.song.models.TGVelocities;
 import app.tuxguitar.song.models.TGVoice;
 import app.tuxguitar.song.models.effects.TGEffectBend;
 import app.tuxguitar.song.models.effects.TGEffectGrace;
-import app.tuxguitar.song.models.effects.TGEffectHarmonic;
 import app.tuxguitar.song.models.effects.TGEffectTremoloBar;
 import app.tuxguitar.song.models.effects.TGEffectTrill;
 
@@ -258,7 +257,7 @@ public class MidiSequenceParser {
 				TGNote note = voice.getNote(noteIdx);
 				if (!note.isTiedNote()) {
 					PlayedNote played = new PlayedNote(sh, tgChannel, track, note, tempo, mIndex, bIndex, startMove);
-					played.key = (this.transpose + fretKey(track, note, note.getValue()));
+					played.key = (this.transpose + MidiNoteSound.fretKey(track, note, note.getValue()));
 					played.start = applyStrokeStart(note, (th.getStart() + startMove) , stroke);
 					played.duration = applyStrokeDuration(note, sh.cut(th.getStart(), getRealNoteDuration(sh, track, note, tempo, th.getDuration(), mIndex,bIndex)), stroke);
 					played.velocity = getRealVelocity(sh, note, track, tgChannel, mIndex, bIndex);
@@ -266,11 +265,6 @@ public class MidiSequenceParser {
 				}
 			}
 		}
-	}
-
-	// key of a fret on the note's string, without transposition
-	private int fretKey(TGTrack track, TGNote note, int fret) {
-		return (track.getOffset() + fret + track.getStrings().get(note.getString() - 1).getValue());
 	}
 
 	private void addPlayedNote(PlayedNote played) {
@@ -284,7 +278,7 @@ public class MidiSequenceParser {
 		// trill and tremolo picking replace the note
 		if (effect.isTrill() && !played.percussion) {
 			TGEffectTrill trill = effect.getTrill();
-			addRepeatedNote(played, fretKey(played.track, played.note, trill.getFret()), trill.getDuration().getTime());
+			addRepeatedNote(played, MidiNoteSound.fretKey(played.track, played.note, trill.getFret()), trill.getDuration().getTime());
 			return;
 		}
 		if (effect.isTremoloPicking()) {
@@ -300,10 +294,10 @@ public class MidiSequenceParser {
 	private void addGrace(PlayedNote played) {
 		TGEffectGrace grace = played.note.getEffect().getGrace();
 		played.bendMode = !played.percussion;
-		int graceKey = fretKey(played.track, played.note, grace.getFret());
+		int graceKey = MidiNoteSound.fretKey(played.track, played.note, grace.getFret());
 		int graceLength = grace.getDurationTime();
 		long graceDuration = (grace.isDead() ? applyStaticDuration(played.tempo, DEFAULT_DURATION_DEAD, graceLength) : graceLength);
-		if (grace.isOnBeat() || (played.start - graceLength) < TGDuration.QUARTER_TIME) {
+		if (MidiNoteSound.isGraceOnBeat(grace, played.start)) {
 			played.start += graceLength;
 			played.duration -= graceLength;
 		}
@@ -351,28 +345,12 @@ public class MidiSequenceParser {
 		if (!effect.isHarmonic() || played.percussion) {
 			return played.key;
 		}
-		TGEffectHarmonic harmonic = effect.getHarmonic();
-		int key;
-		if (harmonic.isNatural()) {
-			key = naturalHarmonicKey(played.key, played.note.getValue());
-		} else {
-			// artificial, tapped, pinch, semi
-			if (harmonic.isSemi()) {
-				addNote(played, Math.min(127, played.key), played.start, played.duration, Math.max(TGVelocities.MIN_VELOCITY, played.velocity - (TGVelocities.VELOCITY_INCREMENT * 3)));
-			}
-			key = (played.key + TGEffectHarmonic.NATURAL_FREQUENCIES[harmonic.getData()][1]);
+		if (effect.getHarmonic().isSemi()) {
+			addNote(played, Math.min(127, played.key), played.start, played.duration, Math.max(TGVelocities.MIN_VELOCITY, played.velocity - (TGVelocities.VELOCITY_INCREMENT * 3)));
 		}
+		int key = MidiNoteSound.harmonicKey(played.key, played.note);
 		if ((key - 12) > 0) {
 			addNote(played, (key - 12), played.start, played.duration, Math.max(TGVelocities.MIN_VELOCITY, played.velocity - (TGVelocities.VELOCITY_INCREMENT * 4)));
-		}
-		return key;
-	}
-
-	private int naturalHarmonicKey(int key, int fret) {
-		for (int[] frequency : TGEffectHarmonic.NATURAL_FREQUENCIES) {
-			if ((fret % 12) == (frequency[0] % 12)) {
-				return ((key + frequency[1]) - fret);
-			}
 		}
 		return key;
 	}
@@ -587,25 +565,7 @@ public class MidiSequenceParser {
 	}
 
 	private long getRealNoteDuration(MidiSequenceHelper sh, TGTrack track, TGNote note, TGTempo tempo, long duration,int mIndex, int bIndex) {
-		long lastEnd = (note.getVoice().getBeat().getStart() + note.getVoice().getDuration().getTime() + sh.getMeasureHelper(mIndex).getMove());
-		SoundingNote sounding = new SoundingNote(note, mIndex, duration, lastEnd);
-		int nextBIndex = (bIndex + 1);
-		int mCount = sh.getMeasureHelpers().size();
-		for (int m = mIndex; m < mCount; m++) {
-			MidiMeasureHelper mh = sh.getMeasureHelper( m );
-			TGMeasure measure = track.getMeasure( mh.getIndex() );
-
-			int beatCount = measure.countBeats();
-			for (int b = nextBIndex; b < beatCount; b++) {
-				TGBeat beat = measure.getBeat(b);
-				TGVoice voice = beat.getVoice(note.getVoice().getIndex());
-				if(!voice.isEmpty() && sounding.endsAt(mh, m, beat, voice)){
-					return applyDurationEffects(note, tempo, sounding.duration);
-				}
-			}
-			nextBIndex = 0;
-		}
-		return applyDurationEffects(note, tempo, sounding.duration);
+		return applyDurationEffects(note, tempo, MidiNoteSound.sounding(track, note, sh, mIndex, bIndex, duration));
 	}
 
 	private long applyDurationEffects(TGNote note, TGTempo tempo, long duration){
@@ -619,7 +579,7 @@ public class MidiSequenceParser {
 		}
 		//staccato
 		if(note.getEffect().isStaccato()){
-			return (long)(duration * 50.00 / 100.00);
+			return MidiNoteSound.staccato(duration);
 		}
 		return duration;
 	}
@@ -868,79 +828,6 @@ public class MidiSequenceParser {
 		}
 	}
 
-	// a note while it sounds: how long it lasts so far, through the tied notes and (letting ring) the beats after it
-	private static class SoundingNote {
-		private final TGNote note;
-		private final int mIndex;
-		private boolean letRing;
-		private boolean letRingBeatChanged;
-		private long lastEnd;
-		private long duration;
-
-		public SoundingNote(TGNote note, int mIndex, long duration, long lastEnd) {
-			this.note = note;
-			this.mIndex = mIndex;
-			this.duration = duration;
-			this.lastEnd = lastEnd;
-			this.letRing = note.getEffect().isLetRing();
-			this.letRingBeatChanged = false;
-		}
-
-		// goes on through a voice that is not empty: whether the note stops sounding there
-		public boolean endsAt(MidiMeasureHelper mh, int m, TGBeat beat, TGVoice voice) {
-			if(voice.isRestVoice()){
-				return true;
-			}
-			int noteCount = voice.countNotes();
-			for (int n = 0; n < noteCount; n++) {
-				TGNote nextNote = voice.getNote( n );
-				if ((!nextNote.equals(this.note) || this.mIndex != m) && this.endsWith(nextNote, mh, beat, m, voice)) {
-					return true;
-				}
-			}
-			this.ringThrough(voice);
-			return false;
-		}
-
-		private void ringThrough(TGVoice voice) {
-			if(this.letRing && !this.letRingBeatChanged){
-				this.duration += ( voice.getDuration().getTime() );
-				this.lastEnd += voice.getDuration().getTime();
-			}
-			this.letRingBeatChanged = false;
-		}
-
-		// whether a following note ends this one; a tied note on its string lengthens it instead
-		private boolean endsWith(TGNote nextNote, MidiMeasureHelper mh, TGBeat beat, int m, TGVoice voice) {
-			if (this.letRing && this.letRingEndsAt(nextNote, m, voice)) {
-				return true;
-			}
-			if (nextNote.getString() != this.note.getString()) {
-				return false;
-			}
-			if (!nextNote.isTiedNote()) {
-				return true;
-			}
-			this.duration += (mh.getMove() + beat.getStart() - this.lastEnd) + (nextNote.getVoice().getDuration().getTime());
-			this.lastEnd = (mh.getMove() + beat.getStart() + voice.getDuration().getTime());
-			this.letRing = (nextNote.getEffect().isLetRing());
-			this.letRingBeatChanged = true;
-			return false;
-		}
-
-		// letting ring ends at a repeat close, or, sounding through this voice, at a note that does not let ring
-		private boolean letRingEndsAt(TGNote nextNote, int m, TGVoice voice) {
-			if ((this.mIndex != m) && (this.note.getVoice().getBeat().getMeasure().getRepeatClose() > 0)) {
-				return true;
-			}
-			if (!nextNote.getEffect().isLetRing()) {
-				this.duration += voice.getDuration().getTime();
-				return true;
-			}
-			return false;
-		}
-	}
-
 	private class MidiTickHelper{
 		private long start;
 		private long duration;
@@ -1032,7 +919,7 @@ public class MidiSequenceParser {
 	}
 
 	// the measures a sequence plays, and the turn's span of them, if it plays one (none: all of them, whole)
-	private class MidiSequenceHelper {
+	private class MidiSequenceHelper implements MidiNoteSound.PlayedMeasures {
 
 		private List<MidiMeasureHelper> measureHeaderHelpers;
 		private MidiSequenceHandler sequence;
@@ -1073,6 +960,18 @@ public class MidiSequenceParser {
 
 		public MidiMeasureHelper getMeasureHelper( int index ){
 			return this.measureHeaderHelpers.get( index );
+		}
+
+		public int count() {
+			return this.measureHeaderHelpers.size();
+		}
+
+		public int indexOf(int played) {
+			return this.getMeasureHelper(played).getIndex();
+		}
+
+		public long moveOf(int played) {
+			return this.getMeasureHelper(played).getMove();
 		}
 
 	}
