@@ -12,8 +12,10 @@ import app.tuxguitar.song.factory.TGFactory;
 import app.tuxguitar.song.models.TGBeat;
 import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasure;
+import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGNote;
 import app.tuxguitar.song.models.TGNoteEffect;
+import app.tuxguitar.song.models.TGStroke;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.song.models.TGVoice;
 import app.tuxguitar.song.models.effects.TGEffectBend;
@@ -24,8 +26,8 @@ import app.tuxguitar.song.models.effects.TGEffectTrill;
 import io.cucumber.java.en.Given;
 
 /**
- * Steps that write the tab of a track: what it holds (the README's tab reading), a note's effects, taking a measure's
- * notes away, and adding named tracks.
+ * Steps that write the tab of a track: what it holds (the README's tab reading), a note's effects, a beat strummed, a
+ * measure's triplet feel, taking a measure's notes away, and adding named tracks.
  */
 public class TabSteps {
 
@@ -53,6 +55,10 @@ public class TabSteps {
 		this.effects.put("vibrato", note -> note.getEffect().setVibrato(true));
 		this.effects.put("a hammer-on", note -> note.getEffect().setHammer(true));
 		this.effects.put("a full bend", note -> note.getEffect().setBend(fullBend(factory)));
+		this.effects.put("a full bend and vibrato", note -> {
+			note.getEffect().setBend(fullBend(factory));
+			note.getEffect().setVibrato(true);
+		});
 		this.effects.put("a trill with fret 3", note -> note.getEffect().setTrill(trill(factory, 3)));
 		this.effects.put("tremolo picking", note -> note.getEffect().setTremoloPicking(tremoloPicking(factory)));
 		this.effects.put("a grace note at fret 4 before it", note -> note.getEffect().setGrace(grace(factory, 4)));
@@ -147,12 +153,29 @@ public class TabSteps {
 	}
 
 	private TGNote note(TGTrack track, String beat, int string) {
+		return this.beat(track, beat).getVoice(0).getNotes().stream().filter(note -> note.getString() == string).findFirst().get();
+	}
+
+	// the beat at "m3b1"
+	private TGBeat beat(TGTrack track, String beat) {
 		Matcher on = ON.matcher(beat);
 		assertTrue(on.matches(), beat);
 		TGMeasure measure = track.getMeasure(Integer.parseInt(on.group(1)) - 1);
 		long start = measure.getStart() + (Integer.parseInt(on.group(2)) - 1) * measure.getTimeSignature().getDenominator().getTime();
-		return world.fixture().songManager.getMeasureManager().getBeat(measure, start).getVoice(0).getNotes().stream()
-			.filter(note -> note.getString() == string).findFirst().get();
+		return world.fixture().songManager.getMeasureManager().getBeat(measure, start);
+	}
+
+	// as the stroke dialog strums by default: a stroke of a sixteenth
+	@Given("track {int}'s beat {word} is strummed {word}")
+	public void strummed(int number, String beat, String direction) {
+		TGBeat strummed = this.beat(world.track(number), beat);
+		strummed.getStroke().setDirection(direction.equals("down") ? TGStroke.STROKE_DOWN : TGStroke.STROKE_UP);
+		strummed.getStroke().setValue(TGDuration.SIXTEENTH);
+	}
+
+	@Given("measure {int} has a triplet feel of {word}")
+	public void tripletFeel(int measure, String of) {
+		world.song().getMeasureHeader(measure - 1).setTripletFeel(of.equals("eighths") ? TGMeasureHeader.TRIPLET_FEEL_EIGHTH : TGMeasureHeader.TRIPLET_FEEL_SIXTEENTH);
 	}
 
 	@Given("I have removed the notes of measure {int} of track {int}")

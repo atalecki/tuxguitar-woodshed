@@ -9,8 +9,8 @@ import app.tuxguitar.song.models.TGScoredNote;
 /**
  * A note of the tab track where a take is, as the take should hold it: the scored note (where it is in the tab, its
  * key), its start in seconds from the take's first sample, its written length in seconds as heard, and the rules its
- * effects bring (the README's table of tab effects): a bend's furthest point in cents above its key, a trill's other
- * key. Immutable.
+ * effects bring (the README's table of tab effects): a bend's furthest point in cents above its key and where the bend
+ * is held there, a trill's other key. Immutable.
  */
 public final class TGExpectedNote {
 
@@ -42,11 +42,43 @@ public final class TGExpectedNote {
 	private final double start;
 	private final double length;
 	private final Set<Rule> rules;
-	private final int bend;
+	private final Bend bend;
 	private final int trillKey;
 
-	// bend: the furthest point in cents from the key (BEND); trillKey: the trill's other key (TRILL)
-	public TGExpectedNote(TGScoredNote note, double start, double length, Set<Rule> rules, int bend, int trillKey) {
+	/**
+	 * A bend's (or tremolo bar's) furthest point, in cents from the key, and where it is written there: from and to, as
+	 * shares (0 to 1) of the note, the first point at that value to the last of the points after it at that value too.
+	 * Immutable.
+	 */
+	public static final class Bend {
+
+		public static final Bend NONE = new Bend(0, 0, 0);
+
+		private final int cents;
+		private final double from;
+		private final double to;
+
+		public Bend(int cents, double from, double to) {
+			this.cents = cents;
+			this.from = from;
+			this.to = to;
+		}
+
+		public int getCents() {
+			return this.cents;
+		}
+
+		public double getFrom() {
+			return this.from;
+		}
+
+		public double getTo() {
+			return this.to;
+		}
+	}
+
+	// bend: its furthest point (BEND; else Bend.NONE); trillKey: the trill's other key (TRILL)
+	public TGExpectedNote(TGScoredNote note, double start, double length, Set<Rule> rules, Bend bend, int trillKey) {
 		this.note = note;
 		this.start = start;
 		this.length = length;
@@ -81,7 +113,13 @@ public final class TGExpectedNote {
 		return this.note.getKey() * 100;
 	}
 
+	// the bend's furthest point, in cents from the key
 	public int getBend() {
+		return this.bend.getCents();
+	}
+
+	// where the bend is written at its furthest point, as shares of the note
+	public Bend getBendHold() {
 		return this.bend;
 	}
 

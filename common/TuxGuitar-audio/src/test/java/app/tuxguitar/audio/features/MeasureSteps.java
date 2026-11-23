@@ -48,7 +48,7 @@ public class MeasureSteps {
 		int rate = (int) Math.round(take.getSampleRate() * ratio);
 		float[] samples = AudioWorld.samples(take);
 		List<TGExpectedNote> expected = TGExpectedNotes.of(world.track(tab), TGTakePlacement.of(world.track(track), take)).stream()
-			.map(note -> new TGExpectedNote(note.getNote(), note.getStart() / ratio, note.getLength() / ratio, java.util.EnumSet.noneOf(TGExpectedNote.Rule.class), 0, 0)).collect(Collectors.toList());
+			.map(note -> new TGExpectedNote(note.getNote(), note.getStart() / ratio, note.getLength() / ratio, java.util.EnumSet.noneOf(TGExpectedNote.Rule.class), TGExpectedNote.Bend.NONE, 0)).collect(Collectors.toList());
 		long started = System.nanoTime();
 		List<TGPlayedNote> shifted = TGFinePitch.refine(samples, rate, expected, detector.install().load().detect(samples, rate));
 		System.out.printf("heard %.1f s in %d ms%n", take.countSamples() / (double) take.getSampleRate(), (System.nanoTime() - started) / 1000000);

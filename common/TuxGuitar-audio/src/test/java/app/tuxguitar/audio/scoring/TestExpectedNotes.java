@@ -17,6 +17,7 @@ import app.tuxguitar.song.models.TGMeasure;
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGNote;
 import app.tuxguitar.song.models.TGSong;
+import app.tuxguitar.song.models.TGStroke;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.models.TGTakeClip;
 import app.tuxguitar.song.models.TGTrack;
@@ -48,8 +49,13 @@ public class TestExpectedNotes {
 
 	// a note on the measure's quarter (from 0) lasting the duration value
 	private TGNote note(int measure, int quarter, int duration, int string, int fret) {
+		return noteAt(measure, quarter * TGDuration.QUARTER_TIME, duration, string, fret);
+	}
+
+	// a note so many ticks into the measure, lasting the duration value
+	private TGNote noteAt(int measure, long ticks, int duration, int string, int fret) {
 		TGMeasure tab = track.getMeasure(measure);
-		long start = tab.getStart() + quarter * TGDuration.QUARTER_TIME;
+		long start = tab.getStart() + ticks;
 		TGBeat beat = songManager.getMeasureManager().getBeat(tab, start);
 		if (beat == null) {
 			beat = factory.newBeat();
@@ -201,6 +207,69 @@ public class TestExpectedNotes {
 		quarter(0, 3, 1, 2);
 		assertEquals("[BEND] 200 0, [BEND] -200 0, [TRILL] 0 67, [] 0 0",
 			expected(0).stream().map(note -> EnumRules.of(note) + " " + note.getBend() + " " + note.getTrillKey()).collect(Collectors.joining(", ")));
+		assertEquals("0.5 0.5, 0.5 0.5, 0.0 0.0, 0.0 0.0", expected(0).stream().map(note -> note.getBendHold().getFrom() + " " + note.getBendHold().getTo()).collect(Collectors.joining(", ")));
+	}
+
+	@Test
+	public void aBendIsHeldAtItsFurthestPointFromTheFirstPointThereToTheLastOfItsRun() {
+		quarter(0, 0, 1, 2).getEffect().setBend(bend(0, 0, 6, 4, 12, 4));
+		quarter(0, 1, 1, 2).getEffect().setBend(bend(0, 0, 3, 4, 6, 4, 9, 0, 12, 0));
+		quarter(0, 2, 1, 2).getEffect().setBend(bend(0, 0, 12, 4));
+		quarter(0, 3, 1, 2).getEffect().setBend(bend(0, 0, 3, 4, 6, 2, 9, 4, 12, 4));
+		assertEquals("200 0.5 1.0, 200 0.25 0.5, 200 1.0 1.0, 200 0.25 0.25",
+			expected(0).stream().map(note -> note.getBend() + " " + note.getBendHold().getFrom() + " " + note.getBendHold().getTo()).collect(Collectors.joining(", ")));
+	}
+
+	// a bend of the points given as position, value pairs (a value counts quarter tones)
+	private TGEffectBend bend(int... points) {
+		TGEffectBend bend = factory.newEffectBend();
+		for (int index = 0; index < points.length; index += 2) {
+			bend.addPoint(points[index], points[index + 1] * TGEffectBend.SEMITONE_LENGTH);
+		}
+		return bend;
+	}
+
+	// each note's string, then where it starts and how long it sounds, in milliseconds to a tenth
+	private static String times(List<TGExpectedNote> notes) {
+		return notes.stream().map(note -> note.getNote().getString() + " " + Math.round(note.getStart() * 10000) / 10.0 + " " + Math.round(note.getLength() * 10000) / 10.0)
+			.collect(Collectors.joining(", "));
+	}
+
+	@Test
+	public void aTripletFeelSwingsAPairOfEighthsAsTuxGuitarPlaysThem() {
+		song.getMeasureHeader(0).setTripletFeel(TGMeasureHeader.TRIPLET_FEEL_EIGHTH);
+		noteAt(0, 0, TGDuration.EIGHTH, 1, 0);
+		noteAt(0, TGDuration.QUARTER_TIME / 2, TGDuration.EIGHTH, 2, 0);
+		assertEquals("1 0.0 333.3, 2 333.3 166.7", times(expected(0)));
+		assertEquals("m1b1 1:0, m1b1 2:0", expected(0).stream().map(note -> "m1b" + (note.getNote().getBeat() / TGDuration.QUARTER_TIME + 1) + " " + note.getNote().getString() + ":" + note.getNote().getFret())
+			.collect(Collectors.joining(", ")));
+		assertEquals(TGDuration.QUARTER_TIME / 2, expected(0).get(1).getNote().getBeat());
+	}
+
+	@Test
+	public void aStrokeDelaysEachStringAsTuxGuitarStrumsAndShortensItByAsMuch() {
+		quarter(0, 0, 1, 0);
+		quarter(0, 0, 2, 0);
+		quarter(0, 0, 3, 0);
+		TGBeat beat = track.getMeasure(0).getBeat(0);
+		beat.getStroke().setDirection(TGStroke.STROKE_DOWN);
+		beat.getStroke().setValue(TGDuration.SIXTEENTH);
+		assertEquals("3 0.0 500.0, 2 15.6 484.4, 1 31.3 468.8", times(expected(0)));
+		beat.getStroke().setDirection(TGStroke.STROKE_UP);
+		assertEquals("1 0.0 500.0, 2 15.6 484.4, 3 31.3 468.8", times(expected(0)));
+	}
+
+	@Test
+	public void aGraceNoteGoesBeforeItsNoteWhereTheStrokePlaysIt() {
+		TGEffectGrace grace = factory.newEffectGrace();
+		grace.setFret(4);
+		grace.setDuration(TGEffectGrace.DURATION_SIXTEENTH);
+		quarter(0, 1, 2, 0);
+		quarter(0, 1, 1, 2).getEffect().setGrace(grace);
+		TGBeat beat = track.getMeasure(0).getBeat(0);
+		beat.getStroke().setDirection(TGStroke.STROKE_DOWN);
+		beat.getStroke().setValue(TGDuration.SIXTEENTH);
+		assertEquals("1 390.6 125.0, 2 500.0 500.0, 1 515.6 484.4", times(expected(0)));
 	}
 
 	/** The rules a note has, in the order they are declared. */

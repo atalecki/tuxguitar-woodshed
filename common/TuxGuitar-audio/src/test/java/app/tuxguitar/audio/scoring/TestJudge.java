@@ -31,17 +31,23 @@ public class TestJudge {
 	static TGExpectedNote expected(double start, int string, int key, double length, Rule... rules) {
 		Set<Rule> set = (rules.length == 0 ? EnumSet.noneOf(Rule.class) : EnumSet.copyOf(Arrays.asList(rules)));
 		long beat = Math.round(start * 960);
-		return new TGExpectedNote(TGExpectedNote.scored(1, beat, string, key - 64, key, set), start, length, set, 0, 0);
+		return new TGExpectedNote(TGExpectedNote.scored(1, beat, string, key - 64, key, set), start, length, set, TGExpectedNote.Bend.NONE, 0);
 	}
 
 	static TGExpectedNote bent(double start, int key, int bend) {
 		Set<Rule> rules = EnumSet.of(Rule.BEND);
-		return new TGExpectedNote(TGExpectedNote.scored(1, 0, 1, key - 64, key, rules), start, 0.5, rules, bend, 0);
+		return new TGExpectedNote(TGExpectedNote.scored(1, 0, 1, key - 64, key, rules), start, 0.5, rules, new TGExpectedNote.Bend(bend, 0.5, 1), 0);
+	}
+
+	// bent up to the cents over its first half, held there to its end, with vibrato
+	static TGExpectedNote bentWithVibrato(int key, int bend, double from, double to) {
+		Set<Rule> rules = EnumSet.of(Rule.BEND, Rule.VIBRATO);
+		return new TGExpectedNote(TGExpectedNote.scored(1, 0, 1, key - 64, key, rules), 1.0, 0.5, rules, new TGExpectedNote.Bend(bend, from, to), 0);
 	}
 
 	static TGExpectedNote trill(double start, int key, int other) {
 		Set<Rule> rules = EnumSet.of(Rule.TRILL);
-		return new TGExpectedNote(TGExpectedNote.scored(1, 0, 1, key - 64, key, rules), start, 0.5, rules, 0, other);
+		return new TGExpectedNote(TGExpectedNote.scored(1, 0, 1, key - 64, key, rules), start, 0.5, rules, TGExpectedNote.Bend.NONE, other);
 	}
 
 	// a played note from the seconds given to the other, at a steady pitch in cents
@@ -181,10 +187,16 @@ public class TestJudge {
 		assertEquals("late 100 ms, short 60%", verdict(expected(1.0, F_SHARP_4), played(1.1, 1.4, 6600)));
 	}
 
+	// an F#4 at 1 s with the rule, played as given, is right
+	private static void isRight(Rule rule, TGPlayedNote... played) {
+		for (TGPlayedNote note : played) {
+			assertEquals("right", verdict(expected(1.0, F_SHARP_4, rule), note), rule + " held " + note.getHeld());
+		}
+	}
+
 	@Test
 	public void palmMuteAndASlideAreNeverShort() {
-		assertEquals("right", verdict(expected(1.0, F_SHARP_4, Rule.NEVER_SHORT), played(1.0, 1.1, 6600)));
-		assertEquals("right", verdict(expected(1.0, F_SHARP_4, Rule.NEVER_SHORT), played(1.0, 1.9, 6600)));
+		isRight(Rule.NEVER_SHORT, played(1.0, 1.1, 6600), played(1.0, 1.9, 6600));
 	}
 
 	// two notes on strings 1 and 2 starting together, and one on string 1 later (read the lower string first)
@@ -219,7 +231,7 @@ public class TestJudge {
 
 	@Test
 	public void aDeadNotePairsAtAnyPitch() {
-		assertEquals("right", verdict(expected(1.0, F_SHARP_4, Rule.DEAD), played(1.0, 1.03, 6216)));
+		isRight(Rule.DEAD, played(1.0, 1.03, 6216));
 	}
 
 	@Test
@@ -241,6 +253,27 @@ public class TestJudge {
 		assertEquals("right", verdictInTune(bent(1.0, F_SHARP_4, -200), dive));
 		assertEquals("wrong pitch (bent to F#4, expected E4)", verdictInTune(bent(1.0, F_SHARP_4, -200), reaching));
 		assertEquals("wrong pitch (played G#4)", verdictInTune(bent(1.0, F_SHARP_4, 200), new TGPlayedNote(1.0, 1.49, new double[] {6800, 6800})));
+	}
+
+	@Test
+	public void aBendWithVibratoIsRightWhenItsMeanPitchWhileWrittenAtItsFurthestPointIsWithinTheVibratosTolerance() {
+		TGPlayedNote swinging = new TGPlayedNote(1.0, 1.49, new double[] {6600, 6700, 6800, 6860, 6800, 6740, 6800, 6860, 6740});
+		assertEquals("right", verdictInTune(bentWithVibrato(F_SHARP_4, 200, 0.5, 1), swinging));
+		TGPlayedNote halfWay = new TGPlayedNote(1.0, 1.49, new double[] {6600, 6650, 6700, 6760, 6700, 6640, 6700, 6760, 6640});
+		assertEquals("wrong pitch (bent to G4, expected G#4)", verdictInTune(bentWithVibrato(F_SHARP_4, 200, 0.5, 1), halfWay));
+		TGPlayedNote wide = new TGPlayedNote(1.0, 1.49, new double[] {6600, 6700, 6800, 6874, 6800, 6726, 6800, 6874, 6726});
+		assertEquals("right", verdictInTune(bentWithVibrato(F_SHARP_4, 200, 0.5, 1), new TGPlayedNote(1.0, 1.49, new double[] {6600, 6650, 6725, 6725, 6725})));
+		assertEquals("wrong pitch (bent to G4, expected G#4)", verdictInTune(bentWithVibrato(F_SHARP_4, 200, 0.5, 1), new TGPlayedNote(1.0, 1.49, new double[] {6600, 6650, 6724, 6724, 6724})));
+		assertEquals("right", verdictInTune(bentWithVibrato(F_SHARP_4, 200, 0.5, 1), wide));
+	}
+
+	@Test
+	public void aBendWithVibratoHeldAtOnePointIsReadAtTheMomentNearestIt() {
+		TGPlayedNote rising = new TGPlayedNote(1.0, 1.49, new double[] {6600, 6650, 6700, 6750, 6800});
+		assertEquals("right", verdictInTune(bentWithVibrato(F_SHARP_4, 200, 1, 1), rising));
+		assertEquals("wrong pitch (bent to G4, expected G#4)", verdictInTune(bentWithVibrato(F_SHARP_4, 200, 0.5, 0.5), rising));
+		assertEquals("right", verdictInTune(bentWithVibrato(F_SHARP_4, 200, 0.6, 0.6), new TGPlayedNote(1.0, 1.49, new double[] {6600, 6650, 6800, 6700, 6600})));
+		assertEquals("right", verdictInTune(bentWithVibrato(F_SHARP_4, 0, 0, 0), new TGPlayedNote(1.0, 1.49, new double[] {6600})));
 	}
 
 	@Test

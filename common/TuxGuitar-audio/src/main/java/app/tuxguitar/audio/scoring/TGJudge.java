@@ -14,7 +14,8 @@ import app.tuxguitar.song.models.TGNoteVerdict;
  * Judges the notes played in a take against the expected notes, by a preset (the README's Scoring glossary): the take's
  * tuning offset taken away from every pitch, each expected note in the order they start pairs with the nearest played
  * note at its pitch within its early/late limit, then, left without one, with the nearest of any pitch but an overtone (a
- * wrong pitch), else it is missed (a ghost note: not scored); the played notes a slide, a trill or tremolo picking takes
+ * wrong pitch), else it is missed (a ghost note: not scored); a bend is right when it reaches its furthest point (with
+ * vibrato: when its mean pitch while written there does, with the vibrato's tolerance); the played notes a slide, a trill or tremolo picking takes
  * in are not extra, nor is an overtone (a quieter note an octave, an octave and a fifth or two octaves above a louder
  * note it overlaps, or an octave below it); every other played note left is left over (an extra note when it starts inside the take's
  * measures). Times are judged in milliseconds to a tenth. A pure function.
@@ -108,7 +109,7 @@ public final class TGJudge {
 			return true;
 		}
 		double pitch = (note.has(Rule.BEND) ? candidate.getStartPitch() : candidate.getPitch());
-		double tolerance = this.preset.getTolerance() + (note.has(Rule.VIBRATO) ? VIBRATO_TOLERANCE : 0);
+		double tolerance = this.preset.getTolerance() + this.vibrato(note);
 		return this.isNear(pitch, note.getCents(), tolerance);
 	}
 
@@ -165,8 +166,8 @@ public final class TGJudge {
 	// wrong pitch; else its credits
 	private TGNoteVerdict played(TGExpectedNote note, TGPlayedNote played, List<TGPlayedNote> takenIn) {
 		int bent = note.getCents() + note.getBend();
-		double reached = played.getFurthest(note.getBend() > 0) - this.tuning;
-		if (note.has(Rule.BEND) && Math.abs(reached - bent) > this.preset.getTolerance()) {
+		double reached = this.reached(note, played);
+		if (note.has(Rule.BEND) && Math.abs(reached - bent) > this.preset.getTolerance() + this.vibrato(note)) {
 			return TGNoteVerdict.wrongPitch(note.getNote(), TGNoteVerdict.WrongPitch.BENT, (int) Math.round(reached), bent);
 		}
 		if (note.has(Rule.TRILL) && takenIn.stream().noneMatch(other -> this.isNear(other.getPitch(), note.getTrillKey() * 100, this.preset.getTolerance()))) {
@@ -175,6 +176,18 @@ public final class TGJudge {
 		double offset = ms(played.getStart() - note.getStart());
 		double held = ms(this.chordHeld(note)) / ms(note.getLength());
 		return TGNoteVerdict.played(note.getNote(), offset, this.timingCredit(note, Math.abs(offset)), held, this.lengthCredit(note, held));
+	}
+
+	// how far a bend reached, the tuning taken away: the furthest the played pitch goes its way; with vibrato, the mean of
+	// the played pitch while the bend is written at its furthest point, so the vibrato's swing evens out
+	private double reached(TGExpectedNote note, TGPlayedNote played) {
+		TGExpectedNote.Bend hold = note.getBendHold();
+		return (note.has(Rule.VIBRATO) ? played.getMean(hold.getFrom(), hold.getTo()) : played.getFurthest(note.getBend() > 0)) - this.tuning;
+	}
+
+	// the vibrato's added pitch tolerance: none without vibrato
+	private double vibrato(TGExpectedNote note) {
+		return (note.has(Rule.VIBRATO) ? VIBRATO_TOLERANCE : 0);
 	}
 
 	// 1 within the on-time window; beyond it, falling in a straight line to 0 at the early/late limit

@@ -2,6 +2,7 @@ package app.tuxguitar.audio.features;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,11 +21,14 @@ import app.tuxguitar.audio.scoring.TGExpectedNote;
 import app.tuxguitar.audio.scoring.TGExpectedNotes;
 import app.tuxguitar.audio.scoring.TGTakePlacement;
 import app.tuxguitar.player.base.MidiPlayer;
+import app.tuxguitar.player.base.MidiSequenceHandler;
+import app.tuxguitar.player.base.MidiSequenceParser;
 import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGScoredNote;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.models.TGTakeClip;
+import app.tuxguitar.song.models.TGTimeSignature;
 import app.tuxguitar.song.models.TGTrack;
 
 /**
@@ -41,6 +45,7 @@ final class Performance {
 	private static final Pattern PASSES = Pattern.compile("(.+) on the first pass and (.+) on the second");
 	private static final Pattern COUNT_IN = Pattern.compile("an? ([A-G]#?\\d) on the third Count In click for an eighth, then (.+)");
 	private static final Pattern NOTES = Pattern.compile("the notes of track (\\d+)(.*)");
+	private static final Pattern PLAYBACK = Pattern.compile("the notes TuxGuitar plays for track (\\d+)");
 	private static final Pattern FLAT = Pattern.compile(", (\\d+) cents flat");
 	private static final Pattern WITH = Pattern.compile(" with (m\\d+b[\\d.]+)'s (note|grace note)(?: on string (\\d+))? (.+)");
 	private static final Pattern WITHOUT = Pattern.compile(" without (m\\d+b[\\d.]+)'s note(?: on string (\\d+))?");
@@ -90,12 +95,90 @@ final class Performance {
 	}
 
 	private void stretch(int first, int last, String text) {
-		Matcher notes = matching(NOTES, this.afterTheCountIn(text));
-		TGTrack track = this.world.track(Integer.parseInt(notes.group(1)));
+		String playing = this.afterTheCountIn(text);
 		TGTakePlacement placement = this.placement(first, last);
-		Played played = new Played(track, placement, this.timeline.getClock() + this.timeline.start(first), notes.group(2));
+		long base = this.timeline.getClock() + this.timeline.start(first);
+		Matcher playback = PLAYBACK.matcher(playing);
+		if (playback.matches()) {
+			this.playback(this.world.track(Integer.parseInt(playback.group(1))), placement, base);
+			return;
+		}
+		Matcher notes = matching(NOTES, playing);
+		TGTrack track = this.world.track(Integer.parseInt(notes.group(1)));
+		Played played = new Played(track, placement, base, notes.group(2));
 		TGExpectedNotes.of(track, placement).forEach(played::note);
 		played.extra();
+	}
+
+	// "the notes TuxGuitar plays for track <n>": each note TuxGuitar's playback sounds for the track (MidiSequenceParser)
+	// in the measures of the stretch, as a tone at its key from its start, held for its length less APART; a song
+	// without repeats, so a note is in the measure whose ticks hold its start
+	private void playback(TGTrack track, TGTakePlacement placement, long base) {
+		PlaybackNotes notes = new PlaybackNotes(track.getNumber(), this.world.song().countTracks() + 2);
+		new MidiSequenceParser(this.world.song(), this.world.fixture().songManager, MidiSequenceParser.NO_CONTROL_CHANGE_PROGRAM_CHANGE).parse(notes);
+		for (long[] note : notes.played) {
+			for (int placed = 0; placed < placement.count(); placed++) {
+				long from = placement.getHeader(placed).getStart();
+				if (note[0] >= from && note[0] < from + placement.getHeader(placed).getLength()) {
+					int count = samples(placement.duration(placed, note[1] - note[0]) - APART);
+					this.tones.add(new PlayerTones.Tone(base + samples(placement.seconds(placed, note[0] - from)), count, seconds -> note[2] * 100.0, this.sampleRate));
+				}
+			}
+		}
+	}
+
+	/** The notes a track sounds, as the parser sends them: each one's start and end tick and its key. */
+	private static final class PlaybackNotes extends MidiSequenceHandler {
+
+		private final int track;
+		private final Map<String, Long> sounding = new HashMap<String, Long>();
+		final List<long[]> played = new ArrayList<long[]>();
+
+		PlaybackNotes(int track, int tracks) {
+			super(tracks);
+			this.track = track;
+		}
+
+		public void addNoteOn(long tick, int track, int channel, int note, int velocity, int voice, boolean bendMode) {
+			if (track == this.track) {
+				this.sounding.put(note + "/" + voice, tick);
+			}
+		}
+
+		public void addNoteOff(long tick, int track, int channel, int note, int velocity, int voice, boolean bendMode) {
+			Long start = (track == this.track ? this.sounding.remove(note + "/" + voice) : null);
+			if (start != null) {
+				this.played.add(new long[] {start, tick, note});
+			}
+		}
+
+		public void addPitchBend(long tick, int track, int channel, int value, int voice, boolean bendMode) {
+			// a tone's pitch is its key
+		}
+
+		public void addControlChange(long tick, int track, int channel, int controller, int value) {
+			// not a note
+		}
+
+		public void addProgramChange(long tick, int track, int channel, int instrument) {
+			// not a note
+		}
+
+		public void addTempoInUSQ(long tick, int track, int usq) {
+			// the placement has the tempo
+		}
+
+		public void addTrackName(long tick, int track, String name) {
+			// not a note
+		}
+
+		public void addTimeSignature(long tick, int track, TGTimeSignature ts) {
+			// not a note
+		}
+
+		public void notifyFinish() {
+			// every note has ended
+		}
 	}
 
 	// what is played after a note on the Count In, which it plays

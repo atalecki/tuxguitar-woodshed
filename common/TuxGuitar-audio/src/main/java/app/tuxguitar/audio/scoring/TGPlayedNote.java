@@ -82,6 +82,22 @@ public final class TGPlayedNote {
 		return furthest;
 	}
 
+	// the mean of its pitch over its moments from one share of it to another (0 its first moment, 1 its last); the
+	// moment nearest the first share when none lies between them
+	public double getMean(double from, double to) {
+		int last = this.cents.length - 1;
+		double sum = 0;
+		int count = 0;
+		for (int moment = 0; moment <= last; moment++) {
+			double share = (last == 0 ? 0 : (double) moment / last);
+			if (share >= from && share <= to) {
+				sum += this.cents[moment];
+				count++;
+			}
+		}
+		return (count > 0 ? sum / count : this.cents[(int) Math.round(from * last)]);
+	}
+
 	// the middle value (the mean of the two middle ones of an even count); none of none
 	static double median(double[] values) {
 		double[] sorted = values.clone();
