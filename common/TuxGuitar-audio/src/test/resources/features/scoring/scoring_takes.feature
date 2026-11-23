@@ -397,7 +397,7 @@ Feature: Scoring takes against the tab
     Then take 1 of track 2 reads "score 100: pitch 100, timing 99, length 100; against track 1, Normal"
 
   Scenario: a refused score is no undo step
-    Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
+    Given track 2 has a take of a constant level of 0.4 from measure 1 beat 1 to measure 2 beat 1
     And I have removed the notes of measure 1 of track 1
     When I score take 1 of track 2 against track 1
     Then the action is refused, saying "Track 1 has no notes where take 1 is."
