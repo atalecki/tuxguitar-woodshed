@@ -7,8 +7,10 @@
 package app.tuxguitar.song.models;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import app.tuxguitar.song.factory.TGFactory;
 
@@ -37,6 +39,8 @@ public abstract class TGTrack {
 	private TGSong song;
 	private int maxFret;
 	private int nextTakeNumber;
+	// the result of each take scored, by take (a take is the same object wherever it is shared)
+	private final Map<TGTake, TGTakeScore> takeScores;
 
 	public TGTrack(TGFactory factory) {
 		this.number = 0;
@@ -51,6 +55,7 @@ public abstract class TGTrack {
 		this.lyrics = factory.newLyric();
 		this.maxFret = DEFAULT_MAX_FRET;
 		this.nextTakeNumber = 1;
+		this.takeScores = new HashMap<TGTake, TGTakeScore>();
 	}
 
 	public int getNumber() {
@@ -165,6 +170,20 @@ public abstract class TGTrack {
 		this.nextTakeNumber = nextTakeNumber;
 	}
 
+	// the take's result, scored against a tab track; none when it was not scored
+	public TGTakeScore getTakeScore(TGTake take) {
+		return this.takeScores.get(take);
+	}
+
+	// keeps the take's result (none: takes it away)
+	public void setTakeScore(TGTake take, TGTakeScore score) {
+		if (score == null) {
+			this.takeScores.remove(take);
+		} else {
+			this.takeScores.put(take, score);
+		}
+	}
+
 	public boolean isPercussion() {
 		TGChannel channel = this.findChannel();
 		return (channel != null && channel.isPercussionChannel());
@@ -224,6 +243,7 @@ public abstract class TGTrack {
 
 		this.strings.clear();
 		this.measures.clear();
+		this.takeScores.clear();
 	}
 
 	public int getMinPlayablePitch() {
@@ -263,6 +283,7 @@ public abstract class TGTrack {
 		this.setMute(track.isMute());
 		this.setChannelId(track.getChannelId());
 		this.setNextTakeNumber(track.getNextTakeNumber());
+		this.takeScores.putAll(track.takeScores);
 		this.getColor().copyFrom(track.getColor());
 		this.getLyrics().copyFrom(track.getLyrics());
 		for (int i = 0; i < track.getStrings().size(); i++) {
