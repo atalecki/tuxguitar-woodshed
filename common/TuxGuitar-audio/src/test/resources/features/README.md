@@ -873,9 +873,11 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   recorded it played them), named `m<m>b<b> <string>:<fret>` (`m1b2 1:2`; a grace note `m1b2 grace 1:4`): its
   **pitch**, the one TuxGuitar plays for it (fret, string tuning and the track's transposition), its **start** in the
   take, and its **written length**, how long it sounds in seconds at the tempo it was recorded at (Percentage of Tempo
-  included), a tied note's added.
+  included), a tied note's added, letting ring through what it rings through, staccato halved (a palm mute or a dead
+  note, which TuxGuitar plays shorter, keeps its note's own length).
 - **Played note**: a note the note detector hears in the take: its start, its end (**held** is end minus start) and its
-  pitch, moment by moment, in cents.
+  pitch, moment by moment, in cents. Its pitch, where one pitch is meant (tuning, pairing, a wrong pitch's reading), is
+  the median of those; a bend pairs by its start pitch.
 - **Tuning**: the take's tuning offset is the median, over its played notes, of each one's cents from the nearest
   semitone (A4 = 440 Hz). Pitches are judged after taking it away. **Tuning reading**: `in tune` under 10 cents, else
   `about <n> cents flat` (or `sharp`), n rounded to 5.
@@ -902,7 +904,9 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   **Pitch**: the expected notes with the right pitch ÷ the expected notes × 100. **Timing**: the timing credits (0 for a
   wrong pitch or missed note) ÷ the expected notes × 100. **Length**: the length credits (0 for a wrong pitch or a
   missed note) ÷ the expected notes judged on length × 100. A **measure's score** is the score of its expected notes
-  and the extra notes that start in it. All are read rounded to whole numbers, halves up.
+  and the extra notes that start in it; a measure without expected notes has none (read `none`). With no expected note
+  judged on length, Length is 100. All are read rounded to whole numbers, halves up. Times are judged to a tenth of a
+  millisecond.
 - **Tab effects**, how an expected note with each is judged:
 
   | Effect | Judged |
@@ -955,9 +959,11 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   home, and checked against those checksums each time it loads. A download carries no user name, song, cookie or
   identifying header (a generic user agent). **The test site** serves a test manifest's files (a stand-in of 12.3 MB in
   all) and can be told to change a byte or to refuse connections; it records each request.
-- **The Test Detector**: the note detector of the scenarios but `@detector` ones. It hears the clean tones "the player"
-  plays: each played note's start and end within 1 ms and its pitch within 1 cent, moment by moment through a bend,
-  vibrato or glide, for tones at least 10 ms apart at the same pitch. `@detector` scenarios use the real one, installed
+- **The Test Detector**: the note detector of the scenarios but `@detector` ones. Like any note detector it is given
+  only the take's samples. The player's tones are kept as they are played, on the audio device's clock; a take is the
+  dry input, so its samples match what the player played sample for sample from where it starts: the Test Detector
+  finds that place, then reports each tone that sounds in the take, cut to the take, in the take's seconds (start and
+  end to the sample), its pitch every 5 ms exactly as played, through a bend, vibrato or glide. `@detector` scenarios use the real one, installed
   from a cache the test build fills once from the pinned sources (git-ignored, like the native SDKs); their thresholds
   are to be confirmed when it is built.
 - **Played notes** ("the player plays ..."): `the notes of track <n>` is each expected note as a sine of 0.4 at its
