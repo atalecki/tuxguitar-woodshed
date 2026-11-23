@@ -358,47 +358,86 @@ Feature: Scoring takes against the tab
     When I score take 1 of track 2 against track 1
     Then take 1 of track 2 reads "score 99: pitch 100, timing 96, length 100; against track 1, Strict"
 
-  @planned
-  Scenario: scoring a take can be undone on its own, and redone
+  Scenario: scoring a take is an undo step of its own, after the recording's
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     When I undo
     Then take 1 of track 2 has no score
     And track 2's takes read "take 1: m1b1 to m5b1"
 
-  @planned
   Scenario: redoing the score brings it back
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     And I have undone
     When I redo
     Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
 
-  @planned
   Scenario: undoing the recording too takes its scores away with its takes
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     And I have undone
     When I undo
     Then track 2 has no takes
 
-  @planned
+  Scenario: a loop recording's scores are one undo step, however many takes it made
+    Given I have set the Loop Range to measures 1 to 2 and turned on Play looped
+    And I have recorded from measure 1 beat 1 for 2 passes while the player plays the notes of track 1
+    When I undo
+    Then take 1 of track 2 has no score
+    And take 2 of track 2 has no score
+
+  Scenario: a recording whose takes were not scored is one undo step
+    Given I have turned off scoring my takes
+    And I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
+    When I undo
+    Then track 2 has no takes
+
+  Scenario: undoing scoring a take again brings back the result it replaced
+    Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b2's note 70 ms late
+    And I have set the scoring preset to Strict
+    And I have scored take 1 of track 2 against track 1
+    When I undo
+    Then take 1 of track 2 reads "score 100: pitch 100, timing 99, length 100; against track 1, Normal"
+
+  Scenario: a refused score is no undo step
+    Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
+    And I have removed the notes of measure 1 of track 1
+    When I score take 1 of track 2 against track 1
+    Then the action is refused, saying "Track 1 has no notes where take 1 is."
+    And the undo history is as it was before scoring
+
   Scenario: deleting a scored take deletes its score, and undoing brings both back
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     And I have deleted take 1 of track 2
     When I undo
     Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
 
-  @planned
   Scenario: a scored take's result opens again as it was
-    Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b2's note 100 ms late
-    And the clock read 2026-11-23 10:15 when it was scored
+    Given the clock read 2026-11-23 10:15 when I recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b2's note 100 ms late and an A4 at m2b3 +100 ms for an eighth
     When I save the song and open it again
-    Then take 1 of track 2 reads "score 99: pitch 100, timing 97, length 100; against track 1, Normal"
+    Then take 1 of track 2 reads "score 96: pitch 100, timing 97, length 100; against track 1, Normal"
     And the verdict of m1b2 1:2 in take 1 of track 2 reads "late 100 ms"
+    And take 1 of track 2's extra notes read "A4 at m2b3 +100 ms"
+    And take 1 of track 2's tuning reads "in tune"
     And take 1 of track 2 was scored at 2026-11-23 10:15
 
-  @planned
   Scenario: a result whose tab has changed since says so, and hides the verdicts of the measures that changed
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     When I change track 1's note on m2b2 string 2 to fret 3
     Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal; the tab has changed in measure 2 since"
     And take 1 of track 2's verdicts for measure 2 read "changed since scoring"
     And take 1 of track 2's verdicts for measure 1 read "m1b1 1:0 right, m1b2 1:2 right, m1b3 1:3 right, m1b4 1:5 right"
+
+  Scenario: a tab changed, then changed back by undo, has not changed since scoring
+    Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
+    And I have changed track 1's note on m2b2 string 2 to fret 3
+    When I undo
+    Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+
+  Scenario: a tab changed in a measure the take does not cover has not changed since scoring
+    Given I have recorded from measure 2 beat 1 to measure 4 beat 1 while the player plays the notes of track 1
+    When I change track 1's note on m1b2 string 1 to fret 3
+    Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+
+  Scenario: a result whose tab has changed says so after saving and opening again
+    Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
+    And I have changed track 1's note on m2b2 string 2 to fret 3
+    When I save the song and open it again
+    Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal; the tab has changed in measure 2 since"

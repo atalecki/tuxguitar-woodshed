@@ -965,14 +965,23 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   `, `; `none`.
 - **Score reading** (a take's result): `score <s>: pitch <p>, timing <t>, length <l>; against track <n>, <preset>`,
   followed by `; the tab has changed in measure <m> since` (or `measures <m1>, <m2>`) when the tab track's notes in those
-  measures changed after scoring: their verdicts read `changed since scoring`, and the score stays as it was. **Measures
+  measures changed after scoring: their verdicts read `changed since scoring`, and the score stays as it was. A measure
+  of the take **has changed since scoring** when the expected notes it would give now differ from those it gave when
+  scored, in anything scoring compares: their place in the tab, fret and key, start, written length and the rules
+  their effects bring (an edit that changes none of these, such as an accent, is no change; nor is a change undone, or
+  saving and opening again); a measure the take does not cover never has. **Measures
   reading**: `m<m>: <score>` for each measure the take covers, joined by `, `. A take's **score**, or its **pitch score**,
   `is at least <n>` as read (rounded). **Wrong pitches reading**: each expected note with a wrong pitch, in the order
   they start, as `<name> (played <note>)` (the nearest semitone of the played note's pitch), joined by `, `; `none`.
-- **A scored take's result** is part of the song: saved with the take (with each verdict, the tab track, the preset and
-  when it was scored), one undo step when made (scoring when a recording ends makes its own step after the
-  recording's), and gone with its take (undoing the recording, deleting the take). A TuxGuitar without scoring opens
-  the song with its takes and without the results (it reads only the elements it knows).
+- **A scored take's result** is part of the song: saved with the take (with each verdict and its credits, each extra
+  note, the take's tuning offset, the tab track, the preset's name and when it was scored, and, measure by measure,
+  what the tab held there, so it reads the same however a later TuxGuitar sets a preset's windows, and knows when the
+  tab has changed since), one undo step when made, and gone with its take (undoing the recording, deleting the take;
+  undoing those brings it back). Scoring when a recording ends makes its own step after the recording's, one for all
+  the takes it scored; scoring a take again is one step that, undone, brings back the result it replaced; scoring
+  that keeps no result (declined, refused, nothing to score) is no undo step. A TuxGuitar without scoring opens the
+  song with its takes and without the results (it reads only the elements it knows). **Scored at reading**: `take <n>
+  of track <t> was scored at <yyyy-mm-dd hh:mm>`, the computer's clock then, in its time zone.
 - **When a take was recorded**: the computer's clock when its recording ended, kept with the take and saved; a take saved
   before TuxGuitar kept it has none. **Takes list reading**: each take, newest first, as `take <n>: <from> to <to>,
   <seconds> s, <yyyy-mm-dd hh:mm>, score <s>` (the time left out when there is none, `not scored` for the score when it
