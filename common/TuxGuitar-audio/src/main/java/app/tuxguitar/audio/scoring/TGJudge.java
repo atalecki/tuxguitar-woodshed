@@ -1,0 +1,210 @@
+package app.tuxguitar.audio.scoring;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Predicate;
+
+import app.tuxguitar.audio.scoring.TGExpectedNote.Rule;
+import app.tuxguitar.song.models.TGNoteVerdict;
+
+/**
+ * Judges the notes played in a take against the expected notes, by a preset (the README's Scoring glossary): the take's
+ * tuning offset taken away from every pitch, each expected note in the order they start pairs with the nearest played
+ * note at its pitch within its early/late limit, then, left without one, with the nearest of any pitch (a wrong pitch),
+ * else it is missed (a ghost note: not scored); the played notes a slide, a trill or tremolo picking takes in are not
+ * extra; every other played note left is left over (an extra note when it starts inside the take's measures). Times are judged in milliseconds to a tenth. A pure function.
+ */
+public final class TGJudge {
+
+	// the vibrato's pitch is judged with this much more tolerance, in cents
+	private static final double VIBRATO_TOLERANCE = 25;
+
+	private final List<TGExpectedNote> expected;
+	private final List<TGPlayedNote> played;
+	private final TGScoringPreset preset;
+	private final double tuning;
+	private final TGPlayedNote[] atPitch;
+	private final TGPlayedNote[] wrong;
+	private final boolean[] taken;
+	private final List<List<TGPlayedNote>> takenIn = new ArrayList<List<TGPlayedNote>>();
+
+	private TGJudge(List<TGExpectedNote> expected, List<TGPlayedNote> played, TGScoringPreset preset) {
+		this.expected = new ArrayList<TGExpectedNote>(expected);
+		this.expected.sort(Comparator.comparingDouble(TGExpectedNote::getStart)
+			.thenComparing(Comparator.comparingInt((TGExpectedNote note) -> note.getNote().getString()).reversed()));
+		this.played = played;
+		this.preset = preset;
+		this.tuning = tuning(played);
+		this.atPitch = new TGPlayedNote[this.expected.size()];
+		this.wrong = new TGPlayedNote[this.expected.size()];
+		this.taken = new boolean[played.size()];
+		this.expected.forEach(note -> this.takenIn.add(new ArrayList<TGPlayedNote>()));
+	}
+
+	public static TGJudgement judge(List<TGExpectedNote> expected, List<TGPlayedNote> played, TGScoringPreset preset) {
+		TGJudge judge = new TGJudge(expected, played, preset);
+		judge.pair(judge.atPitch, judge::isAtItsPitch);
+		judge.pair(judge.wrong, (note, candidate) -> true);
+		judge.takeIn();
+		return new TGJudgement(judge.verdicts(), judge.extras(), judge.tuning);
+	}
+
+	// the median, over the played notes, of each one's cents from the nearest semitone; none without played notes
+	static double tuning(List<TGPlayedNote> played) {
+		if (played.isEmpty()) {
+			return 0;
+		}
+		return TGPlayedNote.median(played.stream().mapToDouble(note -> note.getPitch() - 100 * Math.round(note.getPitch() / 100)).toArray());
+	}
+
+	/** Whether a played note may pair with an expected note. */
+	private interface Fit {
+		boolean fits(TGExpectedNote note, TGPlayedNote candidate);
+	}
+
+	// each expected note not paired at its pitch, in order, pairs with the nearest played note not taken that fits,
+	// within its early/late limit
+	private void pair(TGPlayedNote[] pairs, Fit fit) {
+		for (int index = 0; index < this.expected.size(); index++) {
+			TGExpectedNote note = this.expected.get(index);
+			int nearest = (this.atPitch[index] == null ? this.nearest(note, candidate -> fit.fits(note, candidate)) : -1);
+			if (nearest >= 0) {
+				this.taken[nearest] = true;
+				pairs[index] = this.played.get(nearest);
+			}
+		}
+	}
+
+	// the first nearest wins: after one is found, only a strictly nearer one replaces it
+	private int nearest(TGExpectedNote note, Predicate<TGPlayedNote> fits) {
+		int nearest = -1;
+		double within = note.getWindowScale() * this.preset.getLimit();
+		for (int index = 0; index < this.played.size(); index++) {
+			double off = Math.abs(ms(this.played.get(index).getStart() - note.getStart()));
+			if (!this.taken[index] && off <= within && fits.test(this.played.get(index))) {
+				nearest = index;
+				within = Math.nextDown(off);
+			}
+		}
+		return nearest;
+	}
+
+	// a dead note is at any pitch; a bend at its start pitch; a vibrato at its median with more tolerance
+	private boolean isAtItsPitch(TGExpectedNote note, TGPlayedNote candidate) {
+		if (note.has(Rule.DEAD)) {
+			return true;
+		}
+		double pitch = (note.has(Rule.BEND) ? candidate.getStartPitch() : candidate.getPitch());
+		double tolerance = this.preset.getTolerance() + (note.has(Rule.VIBRATO) ? VIBRATO_TOLERANCE : 0);
+		return this.isNear(pitch, note.getCents(), tolerance);
+	}
+
+	private boolean isNear(double played, double cents, double tolerance) {
+		return Math.abs(played - this.tuning - cents) <= tolerance;
+	}
+
+	// the played notes not taken that start while a slide (any), a trill (at either of its pitches) or tremolo picking
+	// (at its pitch) paired at its pitch sounds
+	private void takeIn() {
+		for (int index = 0; index < this.expected.size(); index++) {
+			TGExpectedNote note = this.expected.get(index);
+			for (int candidate = 0; candidate < this.played.size() && this.atPitch[index] != null; candidate++) {
+				TGPlayedNote played = this.played.get(candidate);
+				if (!this.taken[candidate] && this.sounds(note, played.getStart()) && this.takesIn(note, played)) {
+					this.taken[candidate] = true;
+					this.takenIn.get(index).add(played);
+				}
+			}
+		}
+	}
+
+	private boolean sounds(TGExpectedNote note, double moment) {
+		return (moment >= note.getStart() && moment < note.getStart() + note.getLength());
+	}
+
+	private boolean takesIn(TGExpectedNote note, TGPlayedNote played) {
+		double tolerance = this.preset.getTolerance();
+		boolean atItsPitch = this.isNear(played.getPitch(), note.getCents(), tolerance);
+		boolean atTrillPitch = note.has(Rule.TRILL) && this.isNear(played.getPitch(), note.getTrillKey() * 100, tolerance);
+		return note.has(Rule.SLIDE) || ((note.has(Rule.TRILL) || note.has(Rule.TREMOLO_PICKING)) && atItsPitch) || atTrillPitch;
+	}
+
+	private List<TGNoteVerdict> verdicts() {
+		List<TGNoteVerdict> verdicts = new ArrayList<TGNoteVerdict>();
+		for (int index = 0; index < this.expected.size(); index++) {
+			verdicts.add(this.verdict(index));
+		}
+		return verdicts;
+	}
+
+	private TGNoteVerdict verdict(int index) {
+		TGExpectedNote note = this.expected.get(index);
+		if (this.atPitch[index] != null) {
+			return this.played(note, this.atPitch[index], this.takenIn.get(index));
+		}
+		if (this.wrong[index] != null) {
+			return TGNoteVerdict.wrongPitch(note.getNote(), TGNoteVerdict.WrongPitch.PLAYED, this.cents(this.wrong[index].getPitch()), note.getCents());
+		}
+		return (note.has(Rule.GHOST) ? TGNoteVerdict.notScored(note.getNote()) : TGNoteVerdict.missed(note.getNote()));
+	}
+
+	// a note played at its pitch: a bend that does not reach its furthest point, or a trill without its other pitch, is a
+	// wrong pitch; else its credits
+	private TGNoteVerdict played(TGExpectedNote note, TGPlayedNote played, List<TGPlayedNote> takenIn) {
+		int bent = note.getCents() + note.getBend();
+		double reached = played.getFurthest(note.getBend() > 0) - this.tuning;
+		if (note.has(Rule.BEND) && Math.abs(reached - bent) > this.preset.getTolerance()) {
+			return TGNoteVerdict.wrongPitch(note.getNote(), TGNoteVerdict.WrongPitch.BENT, (int) Math.round(reached), bent);
+		}
+		if (note.has(Rule.TRILL) && takenIn.stream().noneMatch(other -> this.isNear(other.getPitch(), note.getTrillKey() * 100, this.preset.getTolerance()))) {
+			return TGNoteVerdict.wrongPitch(note.getNote(), TGNoteVerdict.WrongPitch.TRILL_WITHOUT, note.getTrillKey() * 100, note.getCents());
+		}
+		double offset = ms(played.getStart() - note.getStart());
+		double held = ms(played.getHeld()) / ms(note.getLength());
+		return TGNoteVerdict.played(note.getNote(), offset, this.timingCredit(note, Math.abs(offset)), held, this.lengthCredit(note, held));
+	}
+
+	// 1 within the on-time window; beyond it, falling in a straight line to 0 at the early/late limit
+	private double timingCredit(TGExpectedNote note, double off) {
+		double onTime = note.getWindowScale() * this.preset.getOnTime();
+		double limit = note.getWindowScale() * this.preset.getLimit();
+		return (off <= onTime ? 1 : Math.max(0, 1 - (off - onTime) / (limit - onTime)));
+	}
+
+	// 1 held within the length range (or not judged on length, held shorter when never short, longer when never long);
+	// held shorter, held over the range's low end; held longer, the range's high end over held
+	private double lengthCredit(TGExpectedNote note, double held) {
+		if (!note.getNote().isJudgedOnLength()) {
+			return 1;
+		}
+		if (held < this.preset.getShortest()) {
+			return (note.has(Rule.NEVER_SHORT) ? 1 : held / this.preset.getShortest());
+		}
+		if (held > this.preset.getLongest()) {
+			return (note.has(Rule.NEVER_LONG) ? 1 : this.preset.getLongest() / held);
+		}
+		return 1;
+	}
+
+	// the played notes neither paired nor taken in
+	private List<TGPlayedNote> extras() {
+		List<TGPlayedNote> extras = new ArrayList<TGPlayedNote>();
+		for (int index = 0; index < this.played.size(); index++) {
+			if (!this.taken[index]) {
+				extras.add(this.played.get(index));
+			}
+		}
+		return extras;
+	}
+
+	// a pitch with the tuning taken away, to the cent
+	private int cents(double pitch) {
+		return (int) Math.round(pitch - this.tuning);
+	}
+
+	// seconds in milliseconds, to a tenth
+	static double ms(double seconds) {
+		return Math.round(seconds * 10000) / 10.0;
+	}
+}
