@@ -6,9 +6,12 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import app.tuxguitar.audio.TGTakes;
+import app.tuxguitar.audio.scoring.TGExpectedNote;
 import app.tuxguitar.audio.scoring.TGExpectedNotes;
+import app.tuxguitar.audio.scoring.TGFinePitch;
 import app.tuxguitar.audio.scoring.TGPlayedNote;
 import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakePlacement;
@@ -35,15 +38,21 @@ public class MeasureSteps {
 		this.detector = detector;
 	}
 
-	@When("the note detector hears take {int} of track {int} shifted by {int} cents")
-	public void hears(int number, int track, int cents) throws TGScoringRefusal {
+	// as scoring hears it: the note detector, then the fine pitch of its contour notes (the expected notes' times shrunk
+	// as the take's are)
+	@When("the note detector hears take {int} of track {int} against track {int}, shifted by {int} cents")
+	public void hears(int number, int track, int tab, int cents) throws TGScoringRefusal {
 		take = TGTakes.find(world.track(track), number);
 		shift = cents;
 		double ratio = Math.pow(2, cents / 1200.0);
+		int rate = (int) Math.round(take.getSampleRate() * ratio);
+		float[] samples = AudioWorld.samples(take);
+		List<TGExpectedNote> expected = TGExpectedNotes.of(world.track(tab), TGTakePlacement.of(world.track(track), take)).stream()
+			.map(note -> new TGExpectedNote(note.getNote(), note.getStart() / ratio, note.getLength() / ratio, java.util.EnumSet.noneOf(TGExpectedNote.Rule.class), 0, 0)).collect(Collectors.toList());
 		long started = System.nanoTime();
-		List<TGPlayedNote> shifted = detector.install().load().detect(AudioWorld.samples(take), (int) Math.round(take.getSampleRate() * ratio));
+		List<TGPlayedNote> shifted = TGFinePitch.refine(samples, rate, expected, detector.install().load().detect(samples, rate));
 		System.out.printf("heard %.1f s in %d ms%n", take.countSamples() / (double) take.getSampleRate(), (System.nanoTime() - started) / 1000000);
-		heard = shifted.stream().map(note -> new TGPlayedNote(note.getStart() * ratio, note.getEnd() * ratio, new double[] {note.getPitch()})).collect(java.util.stream.Collectors.toList());
+		heard = shifted.stream().map(note -> new TGPlayedNote(note.getStart() * ratio, note.getEnd() * ratio, new double[] {note.getPitch()}, note.getLoudness(), note.isContour())).collect(Collectors.toList());
 	}
 
 	// the pitch of the take from 0.2 s to 0.7 s, in cents (A4 = 6900): the autocorrelation's highest peak between 70 Hz

@@ -1,9 +1,11 @@
 package app.tuxguitar.audio.scoring;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import app.tuxguitar.audio.scoring.TGExpectedNote.Rule;
 import app.tuxguitar.song.models.TGNoteVerdict;
@@ -13,12 +15,18 @@ import app.tuxguitar.song.models.TGNoteVerdict;
  * tuning offset taken away from every pitch, each expected note in the order they start pairs with the nearest played
  * note at its pitch within its early/late limit, then, left without one, with the nearest of any pitch (a wrong pitch),
  * else it is missed (a ghost note: not scored); the played notes a slide, a trill or tremolo picking takes in are not
- * extra; every other played note left is left over (an extra note when it starts inside the take's measures). Times are judged in milliseconds to a tenth. A pure function.
+ * extra, nor is an overtone (a quieter note an octave, an octave and a fifth or two octaves above a louder note it
+ * overlaps); every other played note left is left over (an extra note when it starts inside the take's
+ * measures). Times are judged in milliseconds to a tenth. A pure function.
  */
 public final class TGJudge {
 
 	// the vibrato's pitch is judged with this much more tolerance, in cents
 	private static final double VIBRATO_TOLERANCE = 25;
+	// the intervals an overtone is heard at above a louder note sounding (an octave, an octave and a fifth, two octaves),
+	// in cents, within so many cents
+	private static final double[] OVERTONES = {1200, 1900, 2400};
+	private static final double OVERTONE_TOLERANCE = 50;
 
 	private final List<TGExpectedNote> expected;
 	private final List<TGPlayedNote> played;
@@ -161,7 +169,7 @@ public final class TGJudge {
 			return TGNoteVerdict.wrongPitch(note.getNote(), TGNoteVerdict.WrongPitch.TRILL_WITHOUT, note.getTrillKey() * 100, note.getCents());
 		}
 		double offset = ms(played.getStart() - note.getStart());
-		double held = ms(played.getHeld()) / ms(note.getLength());
+		double held = ms(this.chordHeld(note)) / ms(note.getLength());
 		return TGNoteVerdict.played(note.getNote(), offset, this.timingCredit(note, Math.abs(offset)), held, this.lengthCredit(note, held));
 	}
 
@@ -172,30 +180,43 @@ public final class TGJudge {
 		return (off <= onTime ? 1 : Math.max(0, 1 - (off - onTime) / (limit - onTime)));
 	}
 
-	// 1 held within the length range (or not judged on length, held shorter when never short, longer when never long);
-	// held shorter, held over the range's low end; held longer, the range's high end over held
-	private double lengthCredit(TGExpectedNote note, double held) {
-		if (!note.getNote().isJudgedOnLength()) {
-			return 1;
-		}
-		if (held < this.preset.getShortest()) {
-			return (note.has(Rule.NEVER_SHORT) ? 1 : held / this.preset.getShortest());
-		}
-		if (held > this.preset.getLongest()) {
-			return (note.has(Rule.NEVER_LONG) ? 1 : this.preset.getLongest() / held);
-		}
-		return 1;
+	// how long the note was held: of a chord (the expected notes starting with it), the longest held of its notes
+	// played at their pitch, since its top strings fade first
+	private double chordHeld(TGExpectedNote note) {
+		return IntStream.range(0, this.expected.size()).filter(index -> this.atPitch[index] != null && this.expected.get(index).getStart() == note.getStart())
+			.mapToDouble(index -> this.atPitch[index].getHeld()).max().getAsDouble();
 	}
 
-	// the played notes neither paired nor taken in
+	// 1 held at least the preset's shortest share (or not judged on length, or never short); held shorter, held over that
+	// share. No note is judged long: every note may ring
+	private double lengthCredit(TGExpectedNote note, double held) {
+		boolean judged = note.getNote().isJudgedOnLength() && !note.has(Rule.NEVER_SHORT);
+		return (judged && held < this.preset.getShortest() ? held / this.preset.getShortest() : 1);
+	}
+
+	// the played notes neither paired nor taken in, but for overtones
 	private List<TGPlayedNote> extras() {
 		List<TGPlayedNote> extras = new ArrayList<TGPlayedNote>();
 		for (int index = 0; index < this.played.size(); index++) {
-			if (!this.taken[index]) {
+			if (!this.taken[index] && !isOvertone(this.played.get(index), this.played)) {
 				extras.add(this.played.get(index));
 			}
 		}
 		return extras;
+	}
+
+	// whether a louder played note sounds at the same moment (they overlap), an overtone's interval below it
+	static boolean isOvertone(TGPlayedNote note, List<TGPlayedNote> played) {
+		return played.stream().anyMatch(other -> other.getLoudness() > note.getLoudness() && overlap(other, note) && isOvertoneInterval(note.getPitch() - other.getPitch()));
+	}
+
+	private static boolean overlap(TGPlayedNote one, TGPlayedNote other) {
+		return one.getStart() < other.getEnd() && other.getStart() < one.getEnd();
+	}
+
+	// 12, 19 or 24 semitones, within OVERTONE_TOLERANCE cents
+	private static boolean isOvertoneInterval(double cents) {
+		return Arrays.stream(OVERTONES).anyMatch(overtone -> Math.abs(cents - overtone) <= OVERTONE_TOLERANCE);
 	}
 
 	// a pitch with the tuning taken away, to the cent

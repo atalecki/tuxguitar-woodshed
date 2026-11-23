@@ -2,28 +2,27 @@ package app.tuxguitar.audio.scoring;
 
 /**
  * How strictly takes are scored: the on-time window and the early/late limit, in milliseconds as heard either way; the
- * pitch tolerance in cents; and the length range, as shares of the written length. Bounds belong to the inside.
+ * pitch tolerance in cents; and the shortest a note may be held, as a share of its written length (none is judged
+ * long). Bounds belong to the inside.
  */
 public enum TGScoringPreset {
 
-	RELAXED("Relaxed", 80, 250, 50, 0.60, 1.50),
-	NORMAL("Normal", 50, 150, 50, 0.75, 1.25),
-	STRICT("Strict", 30, 100, 30, 0.85, 1.15);
+	RELAXED("Relaxed", 80, 250, 50, 0.60),
+	NORMAL("Normal", 50, 150, 50, 0.75),
+	STRICT("Strict", 30, 100, 30, 0.85);
 
 	private final String name;
 	private final double onTime;
 	private final double limit;
 	private final double tolerance;
 	private final double shortest;
-	private final double longest;
 
-	TGScoringPreset(String name, double onTime, double limit, double tolerance, double shortest, double longest) {
+	TGScoringPreset(String name, double onTime, double limit, double tolerance, double shortest) {
 		this.name = name;
 		this.onTime = onTime;
 		this.limit = limit;
 		this.tolerance = tolerance;
 		this.shortest = shortest;
-		this.longest = longest;
 	}
 
 	// as the score reading names it
@@ -47,7 +46,4 @@ public enum TGScoringPreset {
 		return this.shortest;
 	}
 
-	public double getLongest() {
-		return this.longest;
-	}
 }

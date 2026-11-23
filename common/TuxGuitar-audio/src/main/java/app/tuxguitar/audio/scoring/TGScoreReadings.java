@@ -74,7 +74,7 @@ public final class TGScoreReadings {
 			off.add((verdict.getOffset() > 0 ? "late " : "early ") + fives(Math.abs(verdict.getOffset())) + " ms");
 		}
 		if (verdict.getLengthCredit() < 1) {
-			off.add((verdict.getHeld() < 1 ? "short " : "long ") + Math.round(verdict.getHeld() * 100) + "%");
+			off.add("short " + Math.round(verdict.getHeld() * 100) + "%");
 		}
 		return (off.isEmpty() ? "right" : String.join(", ", off));
 	}

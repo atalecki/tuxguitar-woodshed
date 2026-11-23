@@ -23,7 +23,6 @@ public final class TGExpectedNote {
 		// its own note, twice the timing windows
 		GRACE,
 		NEVER_SHORT,
-		NEVER_LONG,
 		// its pitch is the played note's median, with more tolerance
 		VIBRATO,
 		// notes played while it glides are not extra

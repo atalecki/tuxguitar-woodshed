@@ -42,9 +42,9 @@ final class Performance {
 	private static final Pattern COUNT_IN = Pattern.compile("an? ([A-G]#?\\d) on the third Count In click for an eighth, then (.+)");
 	private static final Pattern NOTES = Pattern.compile("the notes of track (\\d+)(.*)");
 	private static final Pattern FLAT = Pattern.compile(", (\\d+) cents flat");
-	private static final Pattern WITH = Pattern.compile(" with (m\\d+b[\\d.]+)'s (note|grace note) (.+)");
+	private static final Pattern WITH = Pattern.compile(" with (m\\d+b[\\d.]+)'s (note|grace note)(?: on string (\\d+))? (.+)");
 	private static final Pattern WITHOUT = Pattern.compile(" without (m\\d+b[\\d.]+)'s note(?: on string (\\d+))?");
-	private static final Pattern EXTRA = Pattern.compile(" and an? ([A-G]#?\\d) at (m\\d+b[\\d.]+) \\+(\\d+) ms for an eighth");
+	private static final Pattern EXTRA = Pattern.compile(" and an? (quiet )?([A-G]#?\\d) at (m\\d+b[\\d.]+) \\+(\\d+) ms for an eighth");
 	private static final Pattern NOTE_NAME = Pattern.compile("([A-G]#?)(\\d)");
 	private static final String[] NAMES = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 	// a tone is held this much less than its written length, so repeated notes are heard apart
@@ -169,8 +169,8 @@ final class Performance {
 		// "with m1b2's note <changes>", or "grace note"
 		private void with(Matcher with) {
 			if (with.matches()) {
-				this.named = note -> this.is(note, with.group(1), with.group(2).equals("grace note"));
-				this.changing = (tone, note) -> Changes.apply(with.group(3), tone, this.track, note, this.sixteenth(note));
+				this.named = note -> this.isWith(note, with);
+				this.changing = (tone, note) -> Changes.apply(with.group(4), tone, this.track, note, this.sixteenth(note));
 			}
 		}
 
@@ -180,6 +180,11 @@ final class Performance {
 				this.named = note -> this.isWithout(note, without);
 				this.changing = (tone, note) -> tone.leaveOut();
 			}
+		}
+
+		// the note named, on the string named if one is
+		private boolean isWith(TGExpectedNote note, Matcher with) {
+			return this.is(note, with.group(1), with.group(2).equals("grace note")) && this.onString(note, with.group(3));
 		}
 
 		private boolean isWithout(TGExpectedNote note, Matcher without) {
@@ -231,14 +236,21 @@ final class Performance {
 		void extra() {
 			Matcher extra = EXTRA.matcher(this.change);
 			if (extra.matches()) {
-				SongPosition position = SongPosition.parse(extra.group(2));
+				SongPosition position = SongPosition.parse(extra.group(3));
 				int placed = this.placed(position.measure());
 				long tick = position.tick(world.song()) - this.header(position.measure()).getStart();
-				double start = this.placement.seconds(placed, tick) + Double.parseDouble(extra.group(3)) / 1000;
+				double start = this.placement.seconds(placed, tick) + Double.parseDouble(extra.group(4)) / 1000;
 				double eighth = this.placement.duration(placed, TGDuration.QUARTER_TIME / 2);
-				new Tone(this.base + samples(start), samples(eighth - APART), cents(extra.group(1)), sampleRate).play(tones);
+				Tone tone = new Tone(this.base + samples(start), samples(eighth - APART), cents(extra.group(2)), sampleRate);
+				tone.level = level(extra.group(1));
+				tone.play(tones);
 			}
 		}
+	}
+
+	// "quiet " or none
+	private static double level(String quiet) {
+		return (quiet != null ? PlayerTones.QUIET : PlayerTones.LEVEL);
 	}
 
 	/** A tone being made: where it starts, how long it is held, its pitch moment by moment, and how it repeats. */
@@ -248,6 +260,7 @@ final class Performance {
 		long start;
 		int count;
 		DoubleUnaryOperator cents;
+		double level = PlayerTones.LEVEL;
 		// repeated every so many seconds, at these pitches in turn (none: played once)
 		double every;
 		double[] turns;
@@ -276,7 +289,7 @@ final class Performance {
 
 		void play(PlayerTones tones) {
 			if (this.turns == null) {
-				tones.add(new PlayerTones.Tone(this.start, this.count, this.cents, this.rate));
+				tones.add(new PlayerTones.Tone(this.start, this.count, this.cents, this.rate, this.level));
 			} else {
 				this.playInTurn(tones);
 			}
@@ -286,7 +299,7 @@ final class Performance {
 			int each = (int) Math.round(this.every * this.rate);
 			for (int turn = 0; turn * each < this.count; turn++) {
 				double cents = this.turns[turn % this.turns.length];
-				tones.add(new PlayerTones.Tone(this.start + turn * each, (int) Math.round((this.every - APART) * this.rate), seconds -> cents, this.rate));
+				tones.add(new PlayerTones.Tone(this.start + turn * each, (int) Math.round((this.every - APART) * this.rate), seconds -> cents, this.rate, this.level));
 			}
 		}
 	}
@@ -303,6 +316,7 @@ final class Performance {
 		static {
 			CHANGES.put(Pattern.compile("as written"), (m, tone, track, note, sixteenth) -> { });
 			CHANGES.put(Pattern.compile("left out"), (m, tone, track, note, sixteenth) -> tone.leaveOut());
+			CHANGES.put(Pattern.compile("quiet"), (m, tone, track, note, sixteenth) -> tone.level = PlayerTones.QUIET);
 			CHANGES.put(Pattern.compile("(\\d+) ms (late|early)"), (m, tone, track, note, sixteenth) -> tone.start += tone.samples(m.group(1)) * (m.group(2).equals("late") ? 1 : -1));
 			CHANGES.put(Pattern.compile("held for (\\d+) ms"), (m, tone, track, note, sixteenth) -> tone.count = tone.samples(m.group(1)));
 			CHANGES.put(Pattern.compile("at fret (\\d+)"), (m, tone, track, note, sixteenth) -> tone.cents = constant(100.0 * fretKey(track, note, Integer.parseInt(m.group(1)))));

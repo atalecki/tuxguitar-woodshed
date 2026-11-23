@@ -22,9 +22,9 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * (Normal until another is chosen), which the app keeps in its settings, not in the song; the note detector, given or
  * installed (TuxGuitar's install until another is given) and the offer to download it (declined until the app asks);
  * the question which tab track to score against, and the track chosen last. Turning scoring on goes through the install
- * check: on with a note detector given or installed, else once I accept the offer to download it and it installs.
- * Scoring a take hears it with the note detector (the installed one is loaded the first time, after the same check),
- * judges what it hears against the tab track's expected notes where the take is, and keeps the result with the take
+ * check: refused on a computer the note detector does not run on; on with a note detector given or installed, else once
+ * I accept the offer to download it and it installs. Scoring a take hears it with the note detector (the installed one
+ * is loaded the first time, after the same check), its contour notes read finely from the take (TGFinePitch), judges what it hears against the tab track's expected notes where the take is, and keeps the result with the take
  * on its audio track (in one place: keep).
  */
 public final class TGTakeScoring {
@@ -36,6 +36,7 @@ public final class TGTakeScoring {
 	private volatile TGNoteDetector detector;
 	private volatile TGDetectorInstall install = TGDetectorInstall.production();
 	private volatile TGDetectorOffer offer = TGDetectorOffer.DECLINE;
+	private volatile TGComputer computer = TGComputer.current();
 	private volatile TGScoringQuestion question = TGScoringQuestion.DECLINE;
 	private volatile Clock clock = Clock.systemDefaultZone();
 	private volatile TGTrack chosenLast;
@@ -78,8 +79,17 @@ public final class TGTakeScoring {
 		this.offer = offer;
 	}
 
-	// whether the note detector is installed, once I accept the offer to download it when it is not (or is damaged)
+	// the computer the note detector would run on
+	public void setComputer(TGComputer computer) {
+		this.computer = computer;
+	}
+
+	// whether the note detector is installed, once I accept the offer to download it when it is not (or is damaged);
+	// refused on a computer it does not run on, before anything is offered
 	private boolean installed() throws TGScoringRefusal {
+		if (!this.computer.runsTheDetector()) {
+			throw TGScoringRefusal.of(TGScoringRefusal.UNSUPPORTED);
+		}
 		TGDetectorState state = this.install.state();
 		return (state == TGDetectorState.INSTALLED || this.downloaded(state));
 	}
@@ -145,16 +155,32 @@ public final class TGTakeScoring {
 	// one the take had); refused when the tab track has no notes where the take is, or there is no note detector
 	public TGTakeScore score(TGTrack track, TGTake take, TGTrack tab) throws TGScoringRefusal {
 		TGTakePlacement placement = TGTakePlacement.of(track, take);
+		List<TGExpectedNote> expected = this.expected(tab, placement, take);
+		TGScoringPreset preset = this.preset;
+		TGJudgement judgement = TGJudge.judge(expected, this.hear(take, expected), preset);
+		TGTakeScore score = new TGTakeScore(tab.getNumber(), preset.getName(), this.clock.millis(), judgement.getTuning(), judgement.getVerdicts(), extraNotes(placement, judgement));
+		keep(track, take, score);
+		return score;
+	}
+
+	// the tab track's expected notes where the take is; refused when there are none
+	private List<TGExpectedNote> expected(TGTrack tab, TGTakePlacement placement, TGTake take) throws TGScoringRefusal {
 		List<TGExpectedNote> expected = TGExpectedNotes.of(tab, placement);
 		if (expected.isEmpty()) {
 			throw TGScoringRefusal.of(TGScoringRefusal.NO_NOTES, tab.getNumber(), take.getNumber());
 		}
-		TGNoteDetector detector = this.detector();
-		TGScoringPreset preset = this.preset;
-		TGJudgement judgement = TGJudge.judge(expected, detector.detect(mono(take), take.getSampleRate()), preset);
-		TGTakeScore score = new TGTakeScore(tab.getNumber(), preset.getName(), this.clock.millis(), judgement.getTuning(), judgement.getVerdicts(), extraNotes(placement, judgement));
-		keep(track, take, score);
-		return score;
+		return expected;
+	}
+
+	// the notes played in the take of the audio track, as scoring it against the tab track hears them: by the note
+	// detector, a contour note read finely from the take where it can be (TGFinePitch); refused as scoring is
+	public List<TGPlayedNote> hear(TGTrack track, TGTake take, TGTrack tab) throws TGScoringRefusal {
+		return this.hear(take, this.expected(tab, TGTakePlacement.of(track, take), take));
+	}
+
+	private List<TGPlayedNote> hear(TGTake take, List<TGExpectedNote> expected) throws TGScoringRefusal {
+		float[] mono = mono(take);
+		return TGFinePitch.refine(mono, take.getSampleRate(), expected, this.detector().detect(mono, take.getSampleRate()));
 	}
 
 	// the played notes left over that start inside the take's measures, each where it starts: its measure, the beat

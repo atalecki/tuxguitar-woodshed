@@ -13,7 +13,7 @@ Feature: Measuring the real note detector
     And I have added an audio track recording input channel 1
     And track 1 holds "<tab>"
     And track 2 has a take of track 1 played by Woodshed Guitar's dry voice from measure 1 beat 1 to the end of measure 4
-    When the note detector hears take 1 of track 2 shifted by <cents> cents
+    When the note detector hears take 1 of track 2 against track 1, shifted by <cents> cents
     Then how well it heard track 1 of take 1 of track 2 is written as "<label>"
 
     Examples: the part of the @detector scenarios, at the pitch played and shifted
@@ -60,7 +60,7 @@ Feature: Measuring the real note detector
     And I have armed track 2
     And track 1 holds "<tab>"
     And I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1<played>
-    When the note detector hears take 1 of track 2 shifted by <cents> cents
+    When the note detector hears take 1 of track 2 against track 1, shifted by <cents> cents
     Then how well it heard track 1 of take 1 of track 2 is written as "<label>"
 
     Examples: sine tones (the player's), exactly at pitch, flat by the cents given, or shifted sharp

@@ -169,24 +169,34 @@ public class TestJudge {
 	}
 
 	@Test
-	public void aNoteHeldOutsideTheLengthRangeIsShortOrLong() {
+	public void aNoteHeldShorterThanThePresetsShortestIsShortNeverLong() {
 		TGJudgement shorter = judge(expected(1.0, F_SHARP_4), played(1.0, 1.25, 6600));
 		assertEquals("short 50%", verdict(shorter));
 		assertEquals(0.6667, shorter.getVerdicts().get(0).getLengthCredit(), 1e-4);
 		TGJudgement longer = judge(expected(1.0, F_SHARP_4), played(1.0, 1.9, 6600));
-		assertEquals("long 180%", verdict(longer));
-		assertEquals(0.6944, longer.getVerdicts().get(0).getLengthCredit(), 1e-4);
+		assertEquals("right", verdict(longer));
+		assertEquals(1, longer.getVerdicts().get(0).getLengthCredit());
 		assertEquals("right", verdict(expected(1.0, F_SHARP_4), played(1.0, 1.375, 6600)));
 		assertEquals("right", verdict(expected(1.0, F_SHARP_4), played(1.0, 1.625, 6600)));
 		assertEquals("late 100 ms, short 60%", verdict(expected(1.0, F_SHARP_4), played(1.1, 1.4, 6600)));
 	}
 
 	@Test
-	public void palmMuteAndASlideAreNeverShortLetRingNeverLong() {
+	public void palmMuteAndASlideAreNeverShort() {
 		assertEquals("right", verdict(expected(1.0, F_SHARP_4, Rule.NEVER_SHORT), played(1.0, 1.1, 6600)));
-		assertEquals("long 180%", verdict(expected(1.0, F_SHARP_4, Rule.NEVER_SHORT), played(1.0, 1.9, 6600)));
-		assertEquals("right", verdict(expected(1.0, F_SHARP_4, Rule.NEVER_LONG), played(1.0, 2.5, 6600)));
-		assertEquals("short 50%", verdict(expected(1.0, F_SHARP_4, Rule.NEVER_LONG), played(1.0, 1.25, 6600)));
+		assertEquals("right", verdict(expected(1.0, F_SHARP_4, Rule.NEVER_SHORT), played(1.0, 1.9, 6600)));
+	}
+
+	// two notes on strings 1 and 2 starting together, and one on string 1 later (read the lower string first)
+	@Test
+	public void aChordsNotesAreJudgedByTheLongestHeldOfThoseAtTheirPitch() {
+		List<TGExpectedNote> chord = Arrays.asList(expected(1.0, 1, 64, 0.5), expected(1.0, 2, 59, 0.5), expected(2.0, 1, 64, 0.5));
+		TGJudgement fading = judge(chord, Arrays.asList(played(1.0, 1.1, 6400), played(1.0, 1.45, 5900), played(2.0, 2.1, 6400)), TGScoringPreset.NORMAL);
+		assertEquals("right, right, short 20%", verdict(fading));
+		TGJudgement cut = judge(chord, Arrays.asList(played(1.0, 1.1, 6400), played(1.0, 1.2, 5900), played(2.0, 2.49, 6400)), TGScoringPreset.NORMAL);
+		assertEquals("short 40%, short 40%, right", verdict(cut));
+		TGJudgement wrong = judge(chord, Arrays.asList(played(1.0, 1.1, 6400), played(1.0, 1.45, 6100), played(2.0, 2.49, 6400)), TGScoringPreset.NORMAL);
+		assertEquals("wrong pitch (played C#4), short 20%, right", verdict(wrong));
 	}
 
 	@Test
@@ -283,5 +293,40 @@ public class TestJudge {
 	public void millisecondsAreJudgedToATenth() {
 		assertEquals(625.0, TGJudge.ms(27563 / 44100.0));
 		assertEquals(-50.0, TGJudge.ms(-0.05));
+	}
+	// a played note of the loudness given
+	static TGPlayedNote played(double start, double end, double cents, double loudness) {
+		return new TGPlayedNote(start, end, new double[] {cents}, loudness, false);
+	}
+
+	@Test
+	public void aQuieterNoteAnOctaveAnOctaveAndAFifthOrTwoOctavesAboveALouderNoteItOverlapsIsAnOvertone() {
+		for (double above : new double[] {1200, 1900, 2400, 1240, 1160}) {
+			TGJudgement judgement = judge(Arrays.asList(expected(1.0, 64)), Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 + above, 0.4)), TGScoringPreset.NORMAL);
+			assertEquals(0, judgement.getExtras().size(), "above by " + above);
+		}
+		TGJudgement early = judge(Arrays.asList(expected(1.0, 64)), Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(0.985, 1.3, 7600, 0.4)), TGScoringPreset.NORMAL);
+		assertEquals(0, early.getExtras().size());
+	}
+
+	@Test
+	public void aNoteAtAnotherIntervalNoQuieterOrNotWhileTheOtherSoundsIsAnExtraNote() {
+		List<List<TGPlayedNote>> extras = Arrays.asList(
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 + 1300, 0.4)),
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 + 1260, 0.4)),
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 + 1200, 0.5)),
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.49, 1.6, 6400 + 1200, 0.4)),
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(0.9, 1.0, 6400 + 1200, 0.4)),
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 - 1200, 0.4)));
+		for (List<TGPlayedNote> played : extras) {
+			assertEquals(1, judge(Arrays.asList(expected(1.0, 64)), played, TGScoringPreset.NORMAL).getExtras().size(), String.valueOf(played.get(1).getPitch()));
+		}
+	}
+
+	@Test
+	public void aPlayedNoteTheTabExpectsIsNeverAnOvertone() {
+		TGJudgement judgement = judge(Arrays.asList(expected(1.0, 1, 76, 0.5), expected(1.0, 2, 64, 0.5)), Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.0, 1.49, 7600, 0.1)), TGScoringPreset.NORMAL);
+		assertEquals("right, right", verdict(judgement));
+		assertEquals(0, judgement.getExtras().size());
 	}
 }

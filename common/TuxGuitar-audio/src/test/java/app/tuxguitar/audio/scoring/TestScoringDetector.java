@@ -60,6 +60,7 @@ public class TestScoringDetector {
 			loads++;
 			return installed;
 		}));
+		scoring.setComputer(new TGComputer("Windows 11", "amd64"));
 		scoring.setOffer(offer -> {
 			offered.add(offer + " " + (scoring.isOn() ? "on" : "off"));
 			return accept;
@@ -155,5 +156,24 @@ public class TestScoringDetector {
 		assertEquals(1, offered.size());
 		assertEquals(null, audio.getTakeScore(first));
 		assertEquals(null, audio.getTakeScore(second));
+	}
+	@Test
+	public void onAComputerTheRuntimeDoesNotRunOnTurningOnIsRefusedAndNothingOffered() {
+		scoring.setComputer(new TGComputer("Mac OS X", "x86_64"));
+		accept = true;
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, scoring::turnOn);
+		assertEquals("The note detector is not available on this computer.", refused.getMessage());
+		assertFalse(scoring.isOn());
+		assertEquals(new ArrayList<String>(), offered);
+		assertEquals(new ArrayList<DetectorTestSite.Request>(), site.getRequests());
+		TGTake take = record();
+		assertEquals(refused.getMessage(), assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, song.getTrack(0))).getMessage());
+	}
+
+	@Test
+	public void onAComputerItRunsOnTheOfferIsMade() throws TGScoringRefusal {
+		scoring.setComputer(new TGComputer("Mac OS X", "aarch64"));
+		scoring.turnOn();
+		assertEquals(1, offered.size());
 	}
 }

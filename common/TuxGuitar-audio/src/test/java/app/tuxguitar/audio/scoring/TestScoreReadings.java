@@ -107,7 +107,6 @@ public class TestScoreReadings {
 		assertEquals("right", TGScoreReadings.verdict(right(1)));
 		assertEquals("early 160 ms", TGScoreReadings.verdict(TGNoteVerdict.played(note(1), -162.4, 0.5, 1, 1)));
 		assertEquals("late 165 ms", TGScoreReadings.verdict(TGNoteVerdict.played(note(1), 162.5, 0.5, 1, 1)));
-		assertEquals("long 196%", TGScoreReadings.verdict(TGNoteVerdict.played(note(1), 0, 1, 1.96, 0.6)));
 		assertEquals("short 50%", TGScoreReadings.verdict(TGNoteVerdict.played(note(1), 0, 1, 0.5, 0.6)));
 		assertEquals("missed", TGScoreReadings.verdict(TGNoteVerdict.missed(note(1))));
 		assertEquals("not scored", TGScoreReadings.verdict(TGNoteVerdict.notScored(note(1))));

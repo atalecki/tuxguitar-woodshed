@@ -73,13 +73,13 @@ public class TestDetectorInstall {
 	}
 
 	@Test
-	public void tuxGuitarsPinsAreOnnxRuntime1232FromMavenCentralAndBasicPitch040FromGitHub() {
+	public void tuxGuitarsPinsAreOnnxRuntime1311FromMavenCentralAndBasicPitch040FromGitHub() {
 		TGDetectorPins pins = TGDetectorPins.PRODUCTION;
-		assertEquals("https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.23.2/onnxruntime-1.23.2.jar", pins.getRuntime().getUrl().toString());
-		assertEquals("onnxruntime-1.23.2.jar 75255976 e0ab4a1af57d2da09097202f2dfd691e390c82e81183314788ccde4cf7c3cc38", pinned(pins.getRuntime()));
+		assertEquals("https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.31.1/onnxruntime-1.31.1.jar", pins.getRuntime().getUrl().toString());
+		assertEquals("onnxruntime-1.31.1.jar 50942631 854b4fae9b5202371eb8cd978d2e872eafb75664ef2db2f3c91f2b095b518b62", pinned(pins.getRuntime()));
 		assertEquals("https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx", pins.getModel().getUrl().toString());
 		assertEquals("nmp.onnx 230444 2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec", pinned(pins.getModel()));
-		assertEquals("72.0", pins.megabytes());
+		assertEquals("48.8", pins.megabytes());
 		assertEquals(Arrays.asList(pins.getRuntime(), pins.getModel()), pins.files());
 	}
 
@@ -199,8 +199,8 @@ public class TestDetectorInstall {
 	@Test
 	public void theOfferSaysHowLargeTheDownloadIs() {
 		TGDetectorInstall tuxGuitars = new TGDetectorInstall(TGDetectorPins.PRODUCTION, folder, null);
-		assertEquals("The note detector (Basic Pitch) is not installed. Download it now (72.0 MB)?", tuxGuitars.offer(TGDetectorState.NOT_INSTALLED));
-		assertEquals("The note detector is damaged. Download it again (72.0 MB)?", tuxGuitars.offer(TGDetectorState.DAMAGED));
+		assertEquals("The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?", tuxGuitars.offer(TGDetectorState.NOT_INSTALLED));
+		assertEquals("The note detector is damaged. Download it again (48.8 MB)?", tuxGuitars.offer(TGDetectorState.DAMAGED));
 		assertEquals("0.0", SMALL.megabytes());
 	}
 

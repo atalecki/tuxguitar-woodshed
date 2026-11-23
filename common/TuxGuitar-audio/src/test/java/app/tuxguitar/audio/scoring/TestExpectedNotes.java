@@ -178,7 +178,7 @@ public class TestExpectedNotes {
 		quarter(1, 1, 1, 0).getEffect().setSlide(true);
 		quarter(1, 2, 1, 0).getEffect().setTremoloPicking(factory.newEffectTremoloPicking());
 		quarter(1, 3, 1, 0).getEffect().setHammer(true);
-		assertEquals("[DEAD], [GHOST], [NEVER_SHORT], [NEVER_LONG], [VIBRATO], [NEVER_SHORT, SLIDE], [TREMOLO_PICKING], []",
+		assertEquals("[DEAD], [GHOST], [NEVER_SHORT], [], [VIBRATO], [NEVER_SHORT, SLIDE], [TREMOLO_PICKING], []",
 			expected(0, 1).stream().map(EnumRules::of).collect(Collectors.joining(", ")));
 		assertEquals("false true", expected(0).get(0).getNote().isJudgedOnLength() + " " + expected(0).get(0).getNote().isTimingOnly());
 	}

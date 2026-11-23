@@ -61,7 +61,7 @@ public class HearingSteps {
 		assertTrue(Math.floor(reading.applyAsDouble(score) + 0.5) >= least, whole(score));
 	}
 
-	@Then("take {int} of track {int} has at most {int} extra notes")
+	@Then("take {int} of track {int} has at most {int} extra note(s)")
 	public void atMostExtraNotes(int take, int number, int most) {
 		TGTakeScore score = scoring.result(take, number);
 		assertTrue(score.getExtraNotes().size() <= most, whole(score));

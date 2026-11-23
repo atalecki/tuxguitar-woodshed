@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
@@ -20,6 +21,7 @@ import app.tuxguitar.audio.TGTakes;
 import app.tuxguitar.audio.TGTimeline;
 import app.tuxguitar.audio.action.TGChooseTakeAction;
 import app.tuxguitar.audio.action.TGScoreTakeAction;
+import app.tuxguitar.audio.scoring.TGPlayedNote;
 import app.tuxguitar.audio.scoring.TGScoreReadings;
 import app.tuxguitar.audio.scoring.TGScoringPreset;
 import app.tuxguitar.audio.scoring.TGScoringRefusal;
@@ -76,9 +78,24 @@ public class ScoringSteps {
 		});
 	}
 
-	@Given("the note detector is the Test Detector")
-	public void theTestDetector() {
-		scoring().setDetector(new TestDetector(() -> played));
+	@ParameterType("the Test Detector|the Test Detector hearing by the contour")
+	public TestDetector.Hearing hearing(String text) {
+		return (text.endsWith("contour") ? TestDetector.Hearing.BY_THE_CONTOUR : TestDetector.Hearing.EXACTLY);
+	}
+
+	@Given("the note detector is {hearing}")
+	public void theTestDetector(TestDetector.Hearing hearing) {
+		scoring().setDetector(new TestDetector(() -> played, hearing));
+	}
+
+	// each played note starting in the measure, as scoring the take against its tab track hears it
+	@Then("take {int} of track {int}'s played notes in measure {int} read {string}")
+	public void playedNotesRead(int take, int number, int measure, String expected) throws TGScoringRefusal {
+		TGTakePlacement placement = TGTakePlacement.of(world.track(number), take(take, number));
+		List<TGPlayedNote> heard = scoring().hear(world.track(number), take(take, number), world.track(result(take, number).getTabTrack()));
+		assertEquals(expected, heard.stream().filter(note -> placement.getHeader(placement.placedAt(note.getStart())).getNumber() == measure)
+			.sorted(Comparator.comparingDouble(TGPlayedNote::getStart).thenComparingDouble(TGPlayedNote::getPitch))
+			.map(note -> TGScoreReadings.note((int) Math.round(note.getPitch())) + (note.isContour() ? " contour" : " fine")).collect(Collectors.joining(", ")));
 	}
 
 	@ParameterType("on|off")

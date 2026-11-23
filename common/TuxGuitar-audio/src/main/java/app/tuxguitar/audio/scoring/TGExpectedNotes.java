@@ -41,7 +41,6 @@ public final class TGExpectedNotes {
 		RULES.put(Rule.DEAD, TGNoteEffect::isDeadNote);
 		RULES.put(Rule.GHOST, TGNoteEffect::isGhostNote);
 		RULES.put(Rule.NEVER_SHORT, effect -> effect.isPalmMute() || effect.isSlide());
-		RULES.put(Rule.NEVER_LONG, TGNoteEffect::isLetRing);
 		RULES.put(Rule.VIBRATO, TGNoteEffect::isVibrato);
 		RULES.put(Rule.SLIDE, TGNoteEffect::isSlide);
 		RULES.put(Rule.TRILL, TGNoteEffect::isTrill);

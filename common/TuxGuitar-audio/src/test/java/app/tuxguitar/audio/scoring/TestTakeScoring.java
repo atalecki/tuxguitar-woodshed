@@ -164,6 +164,7 @@ public class TestTakeScoring {
 		TGTake take = record(1, 2);
 		scoring.setDetector(null);
 		scoring.setInstall(new TGDetectorInstall(TGDetectorPins.PRODUCTION, java.nio.file.Files.createTempDirectory("none-"), null));
+		scoring.setComputer(new TGComputer("Windows 11", "amd64"));
 		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, tab));
 		assertEquals("There is no note detector to hear the take with.", refused.getMessage());
 	}

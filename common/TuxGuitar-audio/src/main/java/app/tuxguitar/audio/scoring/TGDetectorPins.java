@@ -8,15 +8,15 @@ import java.util.Locale;
 
 /**
  * The files the note detector is made of, pinned (the README's "pinned files"): ONNX Runtime's jar and Basic Pitch's
- * model. TuxGuitar's are PRODUCTION: ONNX Runtime 1.23.2 from Maven Central (the last whose jar holds macOS on Intel
- * beside Windows, Linux and macOS on arm), and nmp.onnx (ICASSP 2022) from Spotify's basic-pitch at tag v0.4.0.
+ * model. TuxGuitar's are PRODUCTION: ONNX Runtime 1.31.1 from Maven Central (its jar holds Windows x64, Linux x64 and
+ * arm64, macOS arm64: see TGComputer), and nmp.onnx (ICASSP 2022) from Spotify's basic-pitch at tag v0.4.0.
  * Immutable.
  */
 public final class TGDetectorPins {
 
 	public static final TGDetectorPins PRODUCTION = new TGDetectorPins(
-		new TGPinnedFile("onnxruntime-1.23.2.jar", url("https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.23.2/onnxruntime-1.23.2.jar"),
-			75255976L, "e0ab4a1af57d2da09097202f2dfd691e390c82e81183314788ccde4cf7c3cc38"),
+		new TGPinnedFile("onnxruntime-1.31.1.jar", url("https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.31.1/onnxruntime-1.31.1.jar"),
+			50942631L, "854b4fae9b5202371eb8cd978d2e872eafb75664ef2db2f3c91f2b095b518b62"),
 		new TGPinnedFile("nmp.onnx", url("https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx"),
 			230444L, "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec"));
 

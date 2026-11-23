@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import app.tuxguitar.audio.scoring.DetectorTestSite;
+import app.tuxguitar.audio.scoring.TGComputer;
 import app.tuxguitar.audio.scoring.TGDetectorClassLoading;
 import app.tuxguitar.audio.scoring.TGDetectorInstall;
 import app.tuxguitar.audio.scoring.TGDetectorPins;
@@ -63,6 +64,7 @@ public class DetectorSteps {
 		site = new DetectorTestSite(TGDetectorPins.PRODUCTION);
 		folder = Files.createTempDirectory("tuxguitar-").resolve("note-detector");
 		use(new TGDetectorInstall(site.getPins(), folder, new TGDetectorClassLoading(code())));
+		scoring().setComputer(new TGComputer("Windows 11", "amd64"));
 		scoring().setOffer(offer -> {
 			offers.add(offer);
 			whenOffered.add((scoring().isOn() ? "on" : "off") + ", " + site.getRequests().size() + " requests");
@@ -90,6 +92,11 @@ public class DetectorSteps {
 
 	TGDetectorInstall install() {
 		return this.install;
+	}
+
+	@Given("this computer is a Mac with an Intel processor")
+	public void anIntelMac() {
+		scoring().setComputer(new TGComputer("Mac OS X", "x86_64"));
 	}
 
 	void use(TGDetectorInstall install) {
