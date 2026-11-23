@@ -944,7 +944,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   | palm mute | never short |
   | staccato | written length halved |
   | bend, tremolo bar dive or rise | its start pitch pairs it; it is right only if the played pitch also reaches the bend's furthest point (within the pitch tolerance) before the note ends |
-  | bend (or tremolo bar) and vibrato | its start pitch pairs it, with the vibrato's tolerance; it is right only if its **held pitch** is within the pitch tolerance plus 25 cents of the bend's furthest point: the mean of the played pitch while the bend is written at that point (from the bend's first point there to its next point, or the note's end, as shares of the played note; the moment nearest that share when it is only one point), so the vibrato's swing either way evens out; a wrong one reads `bent to` the held pitch |
+  | bend (or tremolo bar) and vibrato | its start pitch pairs it, with the vibrato's tolerance; it is right only if its **held pitch** is within the pitch tolerance plus 25 cents of the bend's furthest point: the mean of the played pitch while the bend is written at that point (from the bend's first point there to the last point of the run of points at that value after it, as shares of the played note, its first moment 0 and its last 1; the moment nearest that share when it is one point alone), so the vibrato's swing either way evens out; a wrong one reads `bent to` the held pitch |
   | slide | start and pitch as any note; never short; played notes that start while it glides are not extra notes |
   | vibrato | its pitch is the played note's median, with 25 cents more tolerance |
   | harmonic | the pitch the harmonic sounds |
