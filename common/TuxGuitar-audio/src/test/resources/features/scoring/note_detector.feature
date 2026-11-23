@@ -1,0 +1,89 @@
+@planned
+Feature: The note detector
+  TuxGuitar hears the notes of a take with the note detector: Spotify's Basic Pitch model, run by ONNX Runtime. It is
+  not part of TuxGuitar's download: the first time I turn on scoring my takes, TuxGuitar offers to download it, checks
+  what it downloaded, and keeps it on this computer. Until it is installed, scoring stays off. The download sends
+  nothing about me or my songs.
+
+  Background:
+    Given a new song with one guitar track and 4 measures of 4/4 at 120 bpm
+    And the detector download site is the test site
+
+  # Installing it
+
+  Scenario: turning on scoring without the detector offers to download it, saying how large it is
+    Given the note detector is not installed
+    When I turn on scoring my takes
+    Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (12.3 MB)?"
+    And scoring my takes is off until I answer
+
+  Scenario: accepting the download installs the detector and turns scoring on
+    Given the note detector is not installed
+    And I will accept the download of the note detector
+    When I turn on scoring my takes
+    Then the note detector is installed
+    And scoring my takes is on
+
+  Scenario: declining the download leaves scoring off
+    Given the note detector is not installed
+    And I will decline the download of the note detector
+    When I turn on scoring my takes
+    Then the note detector is not installed
+    And scoring my takes is off
+
+  Scenario Outline: a download that fails leaves scoring off, saying why, and installs nothing
+    Given the note detector is not installed
+    And the test site <fault>
+    And I will accept the download of the note detector
+    When I turn on scoring my takes
+    Then I am told "<reason>"
+    And the note detector is not installed
+    And scoring my takes is off
+
+    Examples:
+      | fault                                        | reason                                                                       |
+      | serves the model with one byte changed       | The note detector could not be installed: the download is damaged.           |
+      | cannot be reached                            | The note detector could not be installed: the download site cannot be reached. |
+
+  Scenario: the download asks for nothing but the pinned files, and says nothing about me
+    Given the note detector is not installed
+    And I will accept the download of the note detector
+    When I turn on scoring my takes
+    Then the test site was asked only for the pinned ONNX Runtime and Basic Pitch files
+    And no request carried my user name, my song or a cookie
+
+  Scenario: an installed detector whose files were damaged offers to download it again
+    Given the note detector is installed
+    And one byte of its model file has changed
+    When I turn on scoring my takes
+    Then TuxGuitar offers to download the note detector, saying "The note detector is damaged. Download it again (12.3 MB)?"
+
+  # Hearing real notes (Basic Pitch on a plucked string; targets to confirm when the detector is built)
+
+  @detector
+  Scenario: a part played as written by Woodshed Guitar scores at least 95, with no extra notes
+    Given the note detector is installed
+    And the VST3 folders hold the test plugins and TuxGuitar's own plugins
+    And track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0 | m3: w 6:0 5:2 4:2 3:1 2:0 1:0 | m4: h 1:3, h 1:0"
+    And track 2 has a take of track 1 played by Woodshed Guitar's dry voice from measure 1 beat 1 to the end of measure 4
+    When I score take 1 of track 2 against track 1
+    Then take 1 of track 2's score is at least 95
+    And take 1 of track 2 has no extra notes
+
+  @detector
+  Scenario: three wrong notes played by Woodshed Guitar are the three wrong pitches
+    Given the note detector is installed
+    And the VST3 folders hold the test plugins and TuxGuitar's own plugins
+    And track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0 | m3: w 6:0 5:2 4:2 3:1 2:0 1:0 | m4: h 1:3, h 1:0"
+    And track 2 has a take of track 1 played by Woodshed Guitar's dry voice from measure 1 beat 1 to the end of measure 4, with m1b2's note at fret 1, m2b3's at fret 5 and m4b1's at fret 1
+    When I score take 1 of track 2 against track 1
+    Then take 1 of track 2's wrong pitches read "m1b2 1:2 (played F4), m2b3 2:3 (played E4), m4b1 1:3 (played F4)"
+
+  @detector
+  Scenario: a chord played by Woodshed Guitar is heard note by note
+    Given the note detector is installed
+    And the VST3 folders hold the test plugins and TuxGuitar's own plugins
+    And track 1 holds "m1: w 6:0 5:2 4:2 3:1 2:0 1:0 | m2: w 6:3 5:2 4:0 3:0 2:0 1:3 | m3: w 5:0 4:2 3:2 2:2 1:0 | m4: w 4:0 3:2 2:3 1:2"
+    And track 2 has a take of track 1 played by Woodshed Guitar's dry voice from measure 1 beat 1 to the end of measure 4
+    When I score take 1 of track 2 against track 1
+    Then take 1 of track 2's pitch score is at least 90
