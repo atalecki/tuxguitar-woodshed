@@ -3,7 +3,9 @@
 Specification of audio tracks, line-in recording, VST3 effects and instruments, keeping audio in sync, saving and
 exporting it. It is written ahead of the implementation: a scenario not implemented yet is tagged `@planned` (on the
 scenario, on an `Examples` block, or on the whole feature), and the normal run leaves it out
-(`src/test/resources/junit-platform.properties`). Remove the tag from a scenario when you start implementing it.
+(`src/test/resources/junit-platform.properties`). Remove the tag from a scenario when you start implementing it. The
+normal run also leaves out `@detector` scenarios, which hear takes with the real note detector (see the Scoring
+glossary for how to run them).
 Implemented so far, rendered offline on the Test Interface: `tracks/audio_tracks`, `recording/takes`,
 `recording/recording_line_in`, `plugins/hosting_vst3_plugins` and `sync/keeping_audio_in_sync`, but for the scenarios
 still tagged `@planned` in them: takes, General MIDI programs, the mix, time-stretching, input channels and levels, the
@@ -267,7 +269,7 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `practice/interleaved_click_up` | interleaved click-up: sections (measures, lines, pages or beats) added one at a time up a tempo ladder, a Count In at each step's tempo, passes, Repeat step and Previous step, live and offline, takes |
 | `scoring/scoring_takes` | scoring a take against a tab track (planned): turning it on, which tab track, verdicts, the score, presets, tuning, tab effects, scoring again, undo, saving |
 | `scoring/listening_to_takes` | the list of an audio track's takes and listening to one, alone or with the song; using, deleting and scoring a take from the list (planned) |
-| `scoring/note_detector` | the note detector: downloading and installing it, and how well it hears a plucked string (planned) |
+| `scoring/note_detector` | the note detector: the offer, downloading, checking and installing it, loading it, what a download sends, and how well it hears a plucked string (`@detector`) |
 
 ## How the scenarios run
 
@@ -938,7 +940,9 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
 - **Score reading** (a take's result): `score <s>: pitch <p>, timing <t>, length <l>; against track <n>, <preset>`,
   followed by `; the tab has changed in measure <m> since` (or `measures <m1>, <m2>`) when the tab track's notes in those
   measures changed after scoring: their verdicts read `changed since scoring`, and the score stays as it was. **Measures
-  reading**: `m<m>: <score>` for each measure the take covers, joined by `, `.
+  reading**: `m<m>: <score>` for each measure the take covers, joined by `, `. A take's **score**, or its **pitch score**,
+  `is at least <n>` as read (rounded). **Wrong pitches reading**: each expected note with a wrong pitch, in the order
+  they start, as `<name> (played <note>)` (the nearest semitone of the played note's pitch), joined by `, `; `none`.
 - **A scored take's result** is part of the song: saved with the take (with each verdict, the tab track, the preset and
   when it was scored), one undo step when made (scoring when a recording ends makes its own step after the
   recording's), and gone with its take (undoing the recording, deleting the take). A TuxGuitar without scoring opens
@@ -953,19 +957,53 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   not an edit: nothing in the song changes, nothing is undoable. Refused while recording. **Using** a take chooses it
   for the measures it covers (comping); **deleting** it from the list is deleting the take.
 - **The note detector**: what hears the played notes of a take. In TuxGuitar it is Spotify's Basic Pitch model
-  (`nmp.onnx`, ICASSP 2022, Apache-2.0), run by Microsoft's ONNX Runtime for Java (MIT), each at a pinned version with
-  a pinned SHA-256; the take is mixed to mono and resampled to 22050 Hz for it. It is downloaded, not shipped: from
-  Maven Central (ONNX Runtime) and Spotify's basic-pitch repository (the model), into TuxGuitar's folder in the user's
-  home, and checked against those checksums each time it loads. A download carries no user name, song, cookie or
-  identifying header (a generic user agent). **The test site** serves a test manifest's files (a stand-in of 12.3 MB in
-  all) and can be told to change a byte or to refuse connections; it records each request.
+  (`nmp.onnx`, ICASSP 2022, Apache-2.0), run by Microsoft's ONNX Runtime for Java (MIT, CPU); the take is mixed to mono
+  and resampled to 22050 Hz for it (anti-aliased), cut into Basic Pitch's windows with their overlap, and its notes made
+  as Basic Pitch makes them (onsets 0.5, frames 0.3, notes of at least 127.7 ms), each note's pitch moment by moment its
+  pitch contour (a third of a semitone a step, one value per 11.6 ms frame).
+- **The pinned files**: what the note detector downloads, each at a pinned address, size and SHA-256:
+
+  | File | From | Bytes | SHA-256 |
+  |---|---|---|---|
+  | `onnxruntime-1.23.2.jar` | Maven Central, `https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.23.2/onnxruntime-1.23.2.jar` | 75255976 | `e0ab4a1af57d2da09097202f2dfd691e390c82e81183314788ccde4cf7c3cc38` |
+  | `nmp.onnx` | Spotify's basic-pitch at tag `v0.4.0`, `https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx` | 230444 | `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec` |
+
+  72.0 MB in all (a MB is 1048576 bytes; the offer reads one decimal). ONNX Runtime 1.23.2 is the last whose jar holds
+  macOS on Intel (`osx-x64`) beside Windows x64, Linux x64 and arm64 and macOS arm64.
+- **Installing the note detector**: only once I agree to the offer (nothing is asked of the download site before). Each
+  pinned file is downloaded into the **note detector's folder**, `note-detector` in TuxGuitar's user folder (where its
+  settings are), as a part file; once all are there and each has its pinned size and SHA-256, they take their names.
+  A download that fails or is damaged leaves the folder as it was, and turning scoring on again starts it over. **The
+  note detector is installed** when every pinned file is in its folder with its pinned size and SHA-256, **damaged**
+  when one is there but differs, **not installed** when one is missing. **Loading** it (the first time a take is
+  scored) checks the files again, then loads the runtime jar and TuxGuitar's detector code
+  (`TuxGuitar-audio-detector-basicpitch`) in a class loader of their own, so ONNX Runtime's classes come only from the
+  downloaded jar; a damaged file found then is offered again as at turning on. A download asks for each pinned address
+  and nothing else, by GET, with a generic user agent (`TuxGuitar`), no cookie, no query and nothing about the user or
+  the song. **The offer** (`The note detector (Basic Pitch) is not installed. Download it now (<n> MB)?`, or `The note
+  detector is damaged. Download it again (<n> MB)?`) is asked of the app (its download dialog), headless declined;
+  scoring my takes stays off while it is asked. **I am told** the reason a download failed: `The note detector could
+  not be installed: the download is damaged.` (a size or SHA-256 that differs) or `... the download site cannot be
+  reached.` (no connection, or an answer other than the file).
+- **The test site**: a web server of the scenarios on this computer (`127.0.0.1`, a free port), the download site of
+  every scenario but `@detector` ones. It serves stand-ins of the pinned files at the pinned paths, each of its pinned
+  file's size but of made-up bytes (so the offer reads as in TuxGuitar), in a test manifest that pins their own SHA-256;
+  it can change one byte of the model, serve the runtime cut to half, or refuse connections, and records each request
+  (its path and headers). The note detector installed from it is never loaded: scoring there uses the Test Detector,
+  but where a scenario says otherwise.
 - **The Test Detector**: the note detector of the scenarios but `@detector` ones. Like any note detector it is given
   only the take's samples. The player's tones are kept as they are played, on the audio device's clock; a take is the
   dry input, so its samples match what the player played sample for sample from where it starts: the Test Detector
   finds that place, then reports each tone that sounds in the take, cut to the take, in the take's seconds (start and
-  end to the sample), its pitch every 5 ms exactly as played, through a bend, vibrato or glide. `@detector` scenarios use the real one, installed
-  from a cache the test build fills once from the pinned sources (git-ignored, like the native SDKs); their thresholds
-  are to be confirmed when it is built.
+  end to the sample), its pitch every 5 ms exactly as played, through a bend, vibrato or glide.
+- **`@detector` scenarios** use the real one: **installed from the pinned files**, copied from a cache, the git-ignored
+  `common/TuxGuitar-audio-detector-basicpitch/detector-cache/`, which TuxGuitar's own installer fills the first time from
+  the pinned addresses (the network is needed once; a file that cannot be fetched, or differs from its pin, fails the
+  scenario: it is never skipped). They are left out of the normal run, as `@planned` ones are
+  (`junit-platform.properties`), since they need the cache and the detector code built: run
+  `mvn -f common/TuxGuitar-audio-detector-basicpitch/pom.xml package`, then
+  `mvn -f common/TuxGuitar-audio/pom.xml test -Dtest=TestFeatures "-Dcucumber.filter.tags=@detector"`. Their
+  thresholds are measured on Woodshed Guitar's dry voice (to be confirmed).
 - **Played notes** ("the player plays ..."): `the notes of track <n>` is each expected note as a sine of 0.4 at its
   pitch, from where it should start, held for its written length less 10 ms (so repeated notes are heard apart), a
   chord's notes together, as heard by the player at the output (so it lands on the beat in the take); changed by `with
@@ -974,8 +1012,11 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   vibrato of <c> cents either way`, `as <note> and <note> in turn, in sixteenths`, `left out`, `as a <f> Hz tone for <n>
   ms`), `without <name>'s note` (on string <s>, for one note of a chord), `and a <note> at <position> +<n> ms for an
   eighth`, or `, <c> cents flat` for every note. **Track 2 has a take of track 1 played by Woodshed Guitar's dry voice**:
-  the take is track 1's notes rendered offline through Woodshed Guitar with no profile, as if recorded at the song's
-  tempo.
+  the take is track 1's notes rendered offline through Woodshed Guitar with no profile (from where the take starts to
+  where it ends, every other track silent), as if recorded at the song's tempo; `, with <name>'s note at fret <f>`
+  (`, <name>'s at fret <f>` and `and <name>'s at fret <f>` for more) renders those notes at that fret instead, the tab
+  left as written. **The player plays track 1 on Woodshed Guitar's dry voice**: that render, played into the input as the
+  player hears the output, so it lands on the beat in the take recorded.
 - **Shown by the desktop** (checked by hand, not by these scenarios): the Score my takes checkbox and preset in the
   Recording window, the question which track, the scoring progress, the Results window (score, sub-scores, counts,
   measures, tuning, Listen), the tab's notes coloured by verdict (green right; amber early, late, short or long; red wrong
