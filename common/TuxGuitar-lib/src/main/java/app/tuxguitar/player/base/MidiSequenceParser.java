@@ -1,7 +1,6 @@
 package app.tuxguitar.player.base;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +21,6 @@ import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGNote;
 import app.tuxguitar.song.models.TGNoteEffect;
 import app.tuxguitar.song.models.TGSong;
-import app.tuxguitar.song.models.TGStroke;
 import app.tuxguitar.song.models.TGTempo;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.song.models.TGVelocities;
@@ -239,11 +237,10 @@ public class MidiSequenceParser {
 	}
 
 	private void addBeats(MidiSequenceHelper sh, TGChannel channel, TGTrack track, TGMeasure measure, int mIndex, long startMove) {
-		int[] stroke = new int[track.stringCount()];
 		for (int bIndex = 0; bIndex < measure.countBeats(); bIndex++) {
 			TGBeat beat = measure.getBeat(bIndex);
 			if (sh.plays(beat.getStart())) {
-				addNotes( sh, channel, track, beat, measure.getTempo(), mIndex, bIndex, startMove, getStroke(beat, stroke) );
+				addNotes( sh, channel, track, beat, measure.getTempo(), mIndex, bIndex, startMove, MidiNoteSound.strokes(beat, track.stringCount()) );
 			}
 		}
 	}
@@ -252,14 +249,14 @@ public class MidiSequenceParser {
 		for( int vIndex = 0; vIndex < beat.countVoices(); vIndex ++ ){
 			TGVoice voice = beat.getVoice(vIndex);
 
-			MidiTickHelper th = checkTripletFeel(voice,bIndex);
+			MidiNoteSound.BeatTicks th = MidiNoteSound.played(voice, bIndex);
 			for (int noteIdx = 0; noteIdx < voice.countNotes(); noteIdx++) {
 				TGNote note = voice.getNote(noteIdx);
 				if (!note.isTiedNote()) {
 					PlayedNote played = new PlayedNote(sh, tgChannel, track, note, tempo, mIndex, bIndex, startMove);
 					played.key = (this.transpose + MidiNoteSound.fretKey(track, note, note.getValue()));
-					played.start = applyStrokeStart(note, (th.getStart() + startMove) , stroke);
-					played.duration = applyStrokeDuration(note, sh.cut(th.getStart(), getRealNoteDuration(sh, track, note, tempo, th.getDuration(), mIndex,bIndex)), stroke);
+					played.start = MidiNoteSound.strokeStart(note, (th.getStart() + startMove) , stroke);
+					played.duration = MidiNoteSound.strokeDuration(note, sh.cut(th.getStart(), getRealNoteDuration(sh, track, note, tempo, th.getDuration(), mIndex,bIndex)), stroke);
 					played.velocity = getRealVelocity(sh, note, track, tgChannel, mIndex, bIndex);
 					addPlayedNote(played);
 				}
@@ -612,133 +609,6 @@ public class MidiSequenceParser {
 		return ((velocity > 127)?127:velocity);
 	}
 
-	// the delay of each string in the stroke of the beat; a beat without stroke delays none
-	private int[] getStroke(TGBeat beat, int[] stroke){
-		int direction = beat.getStroke().getDirection();
-		if( direction == TGStroke.STROKE_NONE ){
-			Arrays.fill(stroke, 0);
-		}else{
-			int stringsUsed = this.stringsStruck(beat);
-			int strokeMove = 0;
-			int strokeIncrement = beat.getStroke().getIncrementTime(beat);
-			for( int i = 0 ; i < stroke.length ; i ++ ){
-				int index = ( direction == TGStroke.STROKE_DOWN ? (stroke.length - 1) - i : i );
-				if( (stringsUsed & ( 0x01 << index ) ) != 0 ){
-					stroke[ index ] = strokeMove;
-					strokeMove += strokeIncrement;
-				}
-			}
-		}
-		return stroke;
-	}
-
-	// the strings of the notes of the beat that are not tied, one bit each, string 1 the lowest bit
-	private int stringsStruck(TGBeat beat) {
-		int stringsUsed = 0;
-		for( int vIndex = 0; vIndex < beat.countVoices(); vIndex ++ ){
-			TGVoice voice = beat.getVoice(vIndex);
-			for (int nIndex = 0; nIndex < voice.countNotes(); nIndex++) {
-				TGNote note = voice.getNote(nIndex);
-				if( !note.isTiedNote() ){
-					stringsUsed |= 0x01 << ( note.getString() - 1 );
-				}
-			}
-		}
-		return stringsUsed;
-	}
-
-	private long applyStrokeStart( TGNote note, long start , int[] stroke){
-		return (start + stroke[ note.getString() - 1 ]);
-	}
-
-	private long applyStrokeDuration( TGNote note, long duration , int[] stroke){
-		return (duration > stroke[note.getString() - 1] ? (duration - stroke[ note.getString() - 1 ]) : duration );
-	}
-
-	private MidiTickHelper checkTripletFeel(TGVoice voice,int bIndex){
-		int tripletFeel = voice.getBeat().getMeasure().getTripletFeel();
-		if (tripletFeel == TGMeasureHeader.TRIPLET_FEEL_EIGHTH) {
-			return applyTripletFeel(voice, bIndex, TGDuration.EIGHTH, TGDuration.QUARTER_TIME);
-		}
-		if (tripletFeel == TGMeasureHeader.TRIPLET_FEEL_SIXTEENTH) {
-			return applyTripletFeel(voice, bIndex, TGDuration.SIXTEENTH, (TGDuration.QUARTER_TIME / 2));
-		}
-		return new MidiTickHelper(voice.getBeat().getStart(), voice.getDuration().getTime());
-	}
-
-	// a pair of notes of the given duration value, the first one starting on a multiple of pairLength,
-	// is played as a triplet quarter followed by a triplet eighth (relative to that value)
-	private MidiTickHelper applyTripletFeel(TGVoice voice, int bIndex, int value, long pairLength){
-		long bStart = voice.getBeat().getStart();
-		long bDuration = voice.getDuration().getTime();
-		if (!voice.getDuration().isEqual(newDuration(value))) {
-			return new MidiTickHelper(bStart, bDuration);
-		}
-		long tripletTime = newTripletDuration(value).getTime();
-		if ((bStart % pairLength) == 0) {
-			// first time
-			if (isFirstOfTripletPair(voice, bIndex, value)) {
-				bDuration = (tripletTime * 2);
-			}
-		} else if ((bStart % (pairLength / 2)) == 0 && isSecondOfTripletPair(voice, bIndex, value)) {
-			// second time
-			bStart = ((bStart - bDuration) + (tripletTime * 2));
-			bDuration = tripletTime;
-		}
-		return new MidiTickHelper(bStart, bDuration);
-	}
-
-	// no next note in the voice, or it starts after a gap, or it has the same duration
-	private boolean isFirstOfTripletPair(TGVoice voice, int bIndex, int value){
-		TGVoice next = getNextBeat(voice, bIndex);
-		return (next == null || next.getBeat().getStart() > (voice.getBeat().getStart() + voice.getDuration().getTime()) || next.getDuration().isEqual(newDuration(value)));
-	}
-
-	// no previous note in the voice, or it starts more than one such duration earlier, or it has the same duration
-	private boolean isSecondOfTripletPair(TGVoice voice, int bIndex, int value){
-		TGVoice previous = getPreviousBeat(voice, bIndex);
-		return (previous == null || previous.getBeat().getStart() < (voice.getBeat().getStart() - voice.getDuration().getTime()) || previous.getDuration().isEqual(newDuration(value)));
-	}
-
-	private TGDuration newTripletDuration(int value){
-		TGDuration duration = newDuration(value);
-		duration.getDivision().setEnters(3);
-		duration.getDivision().setTimes(2);
-		return duration;
-	}
-
-	private TGDuration newDuration(int value){
-		TGDuration duration = this.songManager.getFactory().newDuration();
-		duration.setValue(value);
-		return duration;
-	}
-
-	private TGVoice getPreviousBeat(TGVoice beat,int bIndex){
-		TGVoice previous = null;
-		for (int b = bIndex - 1; b >= 0; b--) {
-			TGBeat current = beat.getBeat().getMeasure().getBeat( b );
-			if(current.getStart() < beat.getBeat().getStart() && !current.getVoice(beat.getIndex()).isEmpty()){
-				if(previous == null || current.getStart() > previous.getBeat().getStart()){
-					previous = current.getVoice(beat.getIndex());
-				}
-			}
-		}
-		return previous;
-	}
-
-	private TGVoice getNextBeat(TGVoice beat,int bIndex){
-		TGVoice next = null;
-		for (int b = bIndex + 1; b < beat.getBeat().getMeasure().countBeats(); b++) {
-			TGBeat current = beat.getBeat().getMeasure().getBeat( b );
-			if(current.getStart() > beat.getBeat().getStart() && !current.getVoice(beat.getIndex()).isEmpty()){
-				if(next == null || current.getStart() < next.getBeat().getStart()){
-					next = current.getVoice(beat.getIndex());
-				}
-			}
-		}
-		return next;
-	}
-
 	private MidiNoteHelper getNextNote(MidiSequenceHelper sh, TGNote note,TGTrack track, int mIndex, int bIndex, boolean breakAtRest){
 		int nextBIndex = (bIndex + 1);
 		int measureCount = sh.getMeasureHelpers().size();
@@ -825,24 +695,6 @@ public class MidiSequenceParser {
 		// the point as played, its pitch within the MIDI range (its semitones are exact)
 		public PitchPoint played() {
 			return new PitchPoint(this.start, fix(this.pitch), this.semitones);
-		}
-	}
-
-	private class MidiTickHelper{
-		private long start;
-		private long duration;
-
-		public MidiTickHelper(long start,long duration){
-			this.start = start;
-			this.duration = duration;
-		}
-
-		public long getDuration() {
-			return this.duration;
-		}
-
-		public long getStart() {
-			return this.start;
 		}
 	}
 

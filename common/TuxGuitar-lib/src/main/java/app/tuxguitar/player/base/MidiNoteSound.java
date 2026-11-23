@@ -1,9 +1,12 @@
 package app.tuxguitar.player.base;
 
+import app.tuxguitar.song.factory.TGFactory;
 import app.tuxguitar.song.models.TGBeat;
 import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasure;
+import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGNote;
+import app.tuxguitar.song.models.TGStroke;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.song.models.TGVoice;
 import app.tuxguitar.song.models.effects.TGEffectGrace;
@@ -11,13 +14,16 @@ import app.tuxguitar.song.models.effects.TGEffectHarmonic;
 
 /**
  * How TuxGuitar sounds a note of the tab: the key of a fret, the key a harmonic sounds, whether a grace note goes on
- * the beat, how long a note sounds through its tied notes and letting ring, and staccato. MidiSequenceParser plays notes
- * by these rules; whoever must know what the player plays (scoring a take against the tab) asks them here.
+ * the beat, where a beat sounds and for how long under its measure's triplet feel, how a stroke delays each string, how
+ * long a note sounds through its tied notes and letting ring, and staccato. MidiSequenceParser plays notes by these
+ * rules; whoever must know what the player plays (scoring a take against the tab) asks them here.
  */
 public final class MidiNoteSound {
 
 	// staccato sounds this share of the note, in percent
 	private static final double STACCATO_PERCENT = 50.00;
+	// makes the durations a triplet feel compares and plays with
+	private static final TGFactory FACTORY = new TGFactory();
 
 	private MidiNoteSound() {
 	}
@@ -29,6 +35,25 @@ public final class MidiNoteSound {
 		int indexOf(int played);
 
 		long moveOf(int played);
+	}
+
+	/** Where a beat sounds, in ticks of the song, and for how long. Immutable. */
+	public static final class BeatTicks {
+		private final long start;
+		private final long duration;
+
+		public BeatTicks(long start, long duration) {
+			this.start = start;
+			this.duration = duration;
+		}
+
+		public long getStart() {
+			return this.start;
+		}
+
+		public long getDuration() {
+			return this.duration;
+		}
 	}
 
 	// key of a fret on the note's string, without transposition
@@ -59,6 +84,141 @@ public final class MidiNoteSound {
 	// is no room before the note (it would start before the song)
 	public static boolean isGraceOnBeat(TGEffectGrace grace, long noteStart) {
 		return (grace.isOnBeat() || (noteStart - grace.getDurationTime()) < TGDuration.QUARTER_TIME);
+	}
+
+	// where the voice of the bIndex-th beat of its measure sounds and for how long: as written, but under its measure's
+	// triplet feel of eighths (or sixteenths), where a pair of them is played as a triplet quarter and a triplet eighth
+	public static BeatTicks played(TGVoice voice, int bIndex) {
+		int tripletFeel = voice.getBeat().getMeasure().getTripletFeel();
+		if (tripletFeel == TGMeasureHeader.TRIPLET_FEEL_EIGHTH) {
+			return tripletFeel(voice, bIndex, TGDuration.EIGHTH, TGDuration.QUARTER_TIME);
+		}
+		if (tripletFeel == TGMeasureHeader.TRIPLET_FEEL_SIXTEENTH) {
+			return tripletFeel(voice, bIndex, TGDuration.SIXTEENTH, (TGDuration.QUARTER_TIME / 2));
+		}
+		return new BeatTicks(voice.getBeat().getStart(), voice.getDuration().getTime());
+	}
+
+	// a pair of notes of the given duration value, the first one starting on a multiple of pairLength,
+	// is played as a triplet quarter followed by a triplet eighth (relative to that value)
+	private static BeatTicks tripletFeel(TGVoice voice, int bIndex, int value, long pairLength) {
+		long bStart = voice.getBeat().getStart();
+		long bDuration = voice.getDuration().getTime();
+		if (!voice.getDuration().isEqual(newDuration(value))) {
+			return new BeatTicks(bStart, bDuration);
+		}
+		long tripletTime = newTripletDuration(value).getTime();
+		if ((bStart % pairLength) == 0) {
+			// first time
+			if (isFirstOfTripletPair(voice, bIndex, value)) {
+				bDuration = (tripletTime * 2);
+			}
+		} else if ((bStart % (pairLength / 2)) == 0 && isSecondOfTripletPair(voice, bIndex, value)) {
+			// second time
+			bStart = ((bStart - bDuration) + (tripletTime * 2));
+			bDuration = tripletTime;
+		}
+		return new BeatTicks(bStart, bDuration);
+	}
+
+	// no next note in the voice, or it starts after a gap, or it has the same duration
+	private static boolean isFirstOfTripletPair(TGVoice voice, int bIndex, int value) {
+		TGVoice next = nextBeat(voice, bIndex);
+		return (next == null || next.getBeat().getStart() > (voice.getBeat().getStart() + voice.getDuration().getTime()) || next.getDuration().isEqual(newDuration(value)));
+	}
+
+	// no previous note in the voice, or it starts more than one such duration earlier, or it has the same duration
+	private static boolean isSecondOfTripletPair(TGVoice voice, int bIndex, int value) {
+		TGVoice previous = previousBeat(voice, bIndex);
+		return (previous == null || previous.getBeat().getStart() < (voice.getBeat().getStart() - voice.getDuration().getTime()) || previous.getDuration().isEqual(newDuration(value)));
+	}
+
+	private static TGDuration newTripletDuration(int value) {
+		TGDuration duration = newDuration(value);
+		duration.getDivision().setEnters(3);
+		duration.getDivision().setTimes(2);
+		return duration;
+	}
+
+	private static TGDuration newDuration(int value) {
+		TGDuration duration = FACTORY.newDuration();
+		duration.setValue(value);
+		return duration;
+	}
+
+	// the voice of the latest beat before this one in the measure that is not empty; none when there is none
+	private static TGVoice previousBeat(TGVoice beat, int bIndex) {
+		TGVoice previous = null;
+		for (int b = bIndex - 1; b >= 0; b--) {
+			TGBeat current = beat.getBeat().getMeasure().getBeat( b );
+			if(current.getStart() < beat.getBeat().getStart() && !current.getVoice(beat.getIndex()).isEmpty()){
+				if(previous == null || current.getStart() > previous.getBeat().getStart()){
+					previous = current.getVoice(beat.getIndex());
+				}
+			}
+		}
+		return previous;
+	}
+
+	// the voice of the earliest beat after this one in the measure that is not empty; none when there is none
+	private static TGVoice nextBeat(TGVoice beat, int bIndex) {
+		TGVoice next = null;
+		for (int b = bIndex + 1; b < beat.getBeat().getMeasure().countBeats(); b++) {
+			TGBeat current = beat.getBeat().getMeasure().getBeat( b );
+			if(current.getStart() > beat.getBeat().getStart() && !current.getVoice(beat.getIndex()).isEmpty()){
+				if(next == null || current.getStart() < next.getBeat().getStart()){
+					next = current.getVoice(beat.getIndex());
+				}
+			}
+		}
+		return next;
+	}
+
+	// the delay in ticks of each string (string 1 first) in the beat's stroke, of a track with so many strings: a down
+	// stroke strikes the strings of its notes that are not tied from the lowest up, an up stroke from the highest down,
+	// each one its increment after the one before; a beat without stroke delays none
+	public static int[] strokes(TGBeat beat, int stringCount) {
+		int[] stroke = new int[stringCount];
+		int direction = beat.getStroke().getDirection();
+		if (direction != TGStroke.STROKE_NONE) {
+			int stringsUsed = stringsStruck(beat);
+			int strokeMove = 0;
+			int strokeIncrement = beat.getStroke().getIncrementTime(beat);
+			for (int i = 0; i < stroke.length; i++) {
+				int index = (direction == TGStroke.STROKE_DOWN ? (stroke.length - 1) - i : i);
+				if ((stringsUsed & (0x01 << index)) != 0) {
+					stroke[index] = strokeMove;
+					strokeMove += strokeIncrement;
+				}
+			}
+		}
+		return stroke;
+	}
+
+	// the strings of the notes of the beat that are not tied, one bit each, string 1 the lowest bit
+	private static int stringsStruck(TGBeat beat) {
+		int stringsUsed = 0;
+		for (int vIndex = 0; vIndex < beat.countVoices(); vIndex++) {
+			TGVoice voice = beat.getVoice(vIndex);
+			for (int nIndex = 0; nIndex < voice.countNotes(); nIndex++) {
+				TGNote note = voice.getNote(nIndex);
+				if (!note.isTiedNote()) {
+					stringsUsed |= 0x01 << (note.getString() - 1);
+				}
+			}
+		}
+		return stringsUsed;
+	}
+
+	// where the note starts, its beat starting there, delayed by its string's place in the stroke
+	public static long strokeStart(TGNote note, long start, int[] strokes) {
+		return (start + strokes[note.getString() - 1]);
+	}
+
+	// how long the note sounds, sounding that long unstroked: its string's delay in the stroke taken off, when it is
+	// longer than that
+	public static long strokeDuration(TGNote note, long duration, int[] strokes) {
+		return (duration > strokes[note.getString() - 1] ? (duration - strokes[note.getString() - 1]) : duration);
 	}
 
 	// how long a staccato note sounds

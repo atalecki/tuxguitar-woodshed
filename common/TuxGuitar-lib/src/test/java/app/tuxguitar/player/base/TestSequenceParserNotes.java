@@ -753,6 +753,32 @@ public class TestSequenceParserNotes {
 		assertEquals(events(note(1440, 1760, 64), note(2720, 2880, 59, 95, 2, 0)), song.notes());
 	}
 
+	// the measure's first beat, a sixteenth just before it, is the off-beat eighth's previous note: not a pair
+	@Test
+	public void eighthTripletFeelKeepsAnOffBeatEighthRightAfterAnotherDurationOnTheMeasuresFirstBeat() {
+		tripletFeel(TGMeasureHeader.TRIPLET_FEEL_EIGHTH);
+		song.note(1, TGDuration.SIXTEENTH, 2, 0);
+		song.note(2, TGDuration.EIGHTH, 1, 0);
+		assertEquals(events(note(1200, 1440, 59, 95, 2, 0), note(1440, 1920, 64)), song.notes());
+	}
+
+	// a beat whose voice is empty is no note of that voice, before or after
+	@Test
+	public void eighthTripletFeelPairsByTheNotesOfTheSameVoiceOnly() {
+		tripletFeel(TGMeasureHeader.TRIPLET_FEEL_EIGHTH);
+		song.note(0, 0, TGDuration.EIGHTH, 2, 0, 1);
+		song.note(2, TGDuration.EIGHTH, 1, 0);
+		assertEquals(events(note(960, 1600, 59, 95, 2, 0), note(1600, 1920, 64)), song.notes());
+	}
+
+	@Test
+	public void eighthTripletFeelLengthensAFirstEighthFollowedOnlyByAnotherVoice() {
+		tripletFeel(TGMeasureHeader.TRIPLET_FEEL_EIGHTH);
+		song.note(0, TGDuration.EIGHTH, 1, 0);
+		song.note(0, 2, TGDuration.EIGHTH, 2, 0, 1);
+		assertEquals(events(note(960, 1600, 64), note(1600, 1920, 59, 95, 2, 0)), song.notes());
+	}
+
 	@Test
 	public void noTripletFeelKeepsEighths() {
 		song.note(0, TGDuration.EIGHTH, 1, 0);
