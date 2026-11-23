@@ -884,10 +884,13 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
 - **Fine pitch**: when the note detector gives a note's pitch only by its contour (the real one: thirds of a semitone),
   TuxGuitar reads the note's pitch itself from the take's own samples, at the take's rate: YIN (the cumulative mean
   normalised difference of 30 ms of samples, its lowest dip read between lags by a parabola) at each moment the contour
-  gives, looking only within a semitone either side of the contour there, so it follows a bend, a vibrato or a slide; a
-  moment whose dip is not below 0.15 does not lock and takes the pitch of the nearest moment that did. A note keeps the
-  contour's pitch (a **contour** note, the fallback) when two or more expected notes sound at once while it sounds (a
-  chord, notes let ring together), or when fewer than half its moments lock. The real detector's contour is corrected
+  gives, looking only within a semitone either side of the contour there, so it follows a bend, a vibrato or a slide.
+  A note is read only while it **sounds alone**: until half a window (15 ms) before another played note starts, as a
+  string rings on into the next note. A moment whose dip is not below 0.15 (and lower than the lags beside it) does not
+  lock, and every moment not read or not locked takes the pitch of the nearest moment that locked. A note keeps the
+  contour's pitch (a **contour** note, the fallback) when two or more expected notes sound at once (overlapping by more
+  than a millisecond) while it sounds alone (a chord, notes let ring together), or when fewer than half the moments read
+  lock (or none can be read). The real detector's contour is corrected
   down by one step (33.3 cents: measured a step sharp) first. **Played notes reading** (of a measure): each played note
   that starts in it, in the order they start (a lower pitch first), as `<note> fine` or `<note> contour`, joined by `, `.
 - **Tuning**: the take's tuning offset is the median, over its played notes, of each one's cents from the nearest
