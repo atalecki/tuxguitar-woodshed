@@ -47,9 +47,10 @@ final class PlayerTones {
 			return this.cents.applyAsDouble(seconds);
 		}
 
+		// none before it or after it (a clock before it is, counted unsigned from its start, past its length)
 		double at(long clock) {
 			long index = clock - this.start;
-			return (index >= 0 && index < this.samples.length ? this.samples[(int) index] : 0);
+			return (Long.compareUnsigned(index, this.samples.length) < 0 ? this.samples[(int) index] : 0);
 		}
 	}
 

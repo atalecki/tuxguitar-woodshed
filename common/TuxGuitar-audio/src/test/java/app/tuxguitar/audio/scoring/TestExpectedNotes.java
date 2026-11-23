@@ -206,13 +206,7 @@ public class TestExpectedNotes {
 	/** The rules a note has, in the order they are declared. */
 	private static final class EnumRules {
 		static String of(TGExpectedNote note) {
-			List<Rule> rules = new ArrayList<Rule>();
-			for (Rule rule : Rule.values()) {
-				if (note.has(rule)) {
-					rules.add(rule);
-				}
-			}
-			return rules.toString();
+			return java.util.Arrays.stream(Rule.values()).filter(note::has).collect(Collectors.toList()).toString();
 		}
 	}
 }

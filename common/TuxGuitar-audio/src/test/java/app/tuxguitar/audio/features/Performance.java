@@ -1,12 +1,17 @@
 package app.tuxguitar.audio.features;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.DoubleUnaryOperator;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import app.tuxguitar.audio.TGCountIn;
 import app.tuxguitar.audio.TGPlayedMeasure;
@@ -59,45 +64,53 @@ final class Performance {
 	// the tones of what the player plays along the timeline
 	static PlayerTones play(AudioWorld world, TGTimeline timeline, String text) {
 		Performance performance = new Performance(world, timeline);
-		Matcher passes = PASSES.matcher(text);
+		List<String> passes = passes(text);
 		List<Integer> firsts = performance.stretches();
 		for (int stretch = 0; stretch < firsts.size() - 1; stretch++) {
-			String played = (!passes.matches() ? text : passes.group(stretch == 0 ? 1 : 2));
-			performance.stretch(firsts.get(stretch), firsts.get(stretch + 1) - 1, played);
+			performance.stretch(firsts.get(stretch), firsts.get(stretch + 1) - 1, passes.get(Math.min(stretch, passes.size() - 1)));
 		}
 		return performance.tones;
 	}
 
+	// what is played on each pass: the same on all, or on the first and on the others
+	private static List<String> passes(String text) {
+		Matcher passes = PASSES.matcher(text);
+		return (passes.matches() ? Arrays.asList(passes.group(1), passes.group(2)) : Arrays.asList(text));
+	}
+
 	// the first measure of each stretch, then the number of measures
 	private List<Integer> stretches() {
-		List<Integer> firsts = new ArrayList<Integer>();
-		for (int index = 0; index < this.timeline.count(); index++) {
-			if (index == 0 || this.timeline.get(index).isJump()) {
-				firsts.add(index);
-			}
-		}
+		List<Integer> firsts = IntStream.range(0, this.timeline.count()).filter(this::startsStretch).boxed().collect(Collectors.toList());
 		firsts.add(this.timeline.count());
 		return firsts;
 	}
 
+	private boolean startsStretch(int index) {
+		return (index == 0 || this.timeline.get(index).isJump());
+	}
+
 	private void stretch(int first, int last, String text) {
-		Matcher countIn = COUNT_IN.matcher(text);
-		if (countIn.matches()) {
-			this.countIn(cents(countIn.group(1)));
-			text = countIn.group(2);
-		}
-		Matcher notes = NOTES.matcher(text);
-		if (!notes.matches()) {
-			throw new IllegalArgumentException(text);
-		}
+		Matcher notes = matching(NOTES, this.afterTheCountIn(text));
 		TGTrack track = this.world.track(Integer.parseInt(notes.group(1)));
 		TGTakePlacement placement = this.placement(first, last);
-		long base = this.timeline.getClock() + this.timeline.start(first);
-		Played played = new Played(track, placement, base, notes.group(2));
-		for (TGExpectedNote note : TGExpectedNotes.of(track, placement)) {
-			played.note(note);
-		}
+		Played played = new Played(track, placement, this.timeline.getClock() + this.timeline.start(first), notes.group(2));
+		TGExpectedNotes.of(track, placement).forEach(played::note);
 		played.extra();
+	}
+
+	// what is played after a note on the Count In, which it plays
+	private String afterTheCountIn(String text) {
+		Matcher countIn = COUNT_IN.matcher(text);
+		return (countIn.matches() ? this.countIn(countIn) : text);
+	}
+
+	// the matcher of the text, which must match
+	private static Matcher matching(Pattern pattern, String text) {
+		Matcher matcher = pattern.matcher(text);
+		if (!matcher.matches()) {
+			throw new IllegalArgumentException(text);
+		}
+		return matcher;
 	}
 
 	// the measures of the stretch as a take of them would hold them
@@ -114,13 +127,16 @@ final class Performance {
 	}
 
 	// a tone on the third Count In click before the first measure, for an eighth at its tempo
-	private void countIn(double cents) {
+	// ("a <note> on the third Count In click for an eighth, then <played>"); returns what is played then
+	private String countIn(Matcher played) {
+		double cents = cents(played.group(1));
 		List<TGPlayedMeasure> measures = new ArrayList<TGPlayedMeasure>();
 		measures.add(this.timeline.get(0));
 		TGCountIn countIn = TGCountIn.before(MidiPlayer.getInstance(this.world.fixture().context).getCountDown(), measures, this.sampleRate);
 		long[] clicks = countIn.clicks(this.timeline.getClock() + this.timeline.start(0) - countIn.length()).positions();
 		double eighth = 30.0 / this.timeline.get(0).getTempo();
 		this.tones.add(new PlayerTones.Tone(clicks[2], this.samples(eighth - APART), seconds -> cents, this.sampleRate));
+		return played.group(2);
 	}
 
 	private int samples(double seconds) {
@@ -135,6 +151,9 @@ final class Performance {
 		private final long base;
 		private final String change;
 		private final double flat;
+		// the note the change names, and what it does to it (none: no note is changed)
+		private Predicate<TGExpectedNote> named = note -> false;
+		private BiConsumer<Tone, TGExpectedNote> changing;
 
 		Played(TGTrack track, TGTakePlacement placement, long base, String change) {
 			this.track = track;
@@ -143,25 +162,47 @@ final class Performance {
 			this.change = change;
 			Matcher flat = FLAT.matcher(change);
 			this.flat = (flat.matches() ? Double.parseDouble(flat.group(1)) : 0);
+			this.with(WITH.matcher(change));
+			this.without(WITHOUT.matcher(change));
+		}
+
+		// "with m1b2's note <changes>", or "grace note"
+		private void with(Matcher with) {
+			if (with.matches()) {
+				this.named = note -> this.is(note, with.group(1), with.group(2).equals("grace note"));
+				this.changing = (tone, note) -> Changes.apply(with.group(3), tone, this.track, note, this.sixteenth(note));
+			}
+		}
+
+		// "without m1b2's note", or "on string <s>"
+		private void without(Matcher without) {
+			if (without.matches()) {
+				this.named = note -> this.isWithout(note, without);
+				this.changing = (tone, note) -> tone.leaveOut();
+			}
+		}
+
+		private boolean isWithout(TGExpectedNote note, Matcher without) {
+			return this.is(note, without.group(1), false) && this.onString(note, without.group(2));
 		}
 
 		void note(TGExpectedNote note) {
 			Tone tone = new Tone(this.base + samples(note.getStart()), samples(note.getLength() - APART), note.getCents() - this.flat, sampleRate);
-			Matcher with = WITH.matcher(this.change);
-			Matcher without = WITHOUT.matcher(this.change);
-			if (with.matches() && this.is(note, with.group(1), with.group(2).equals("grace note"), null)) {
-				Changes.apply(with.group(3), tone, this.track, note, this.sixteenth(note));
-			} else if (without.matches() && this.is(note, without.group(1), false, without.group(2))) {
-				tone.leaveOut();
+			if (this.named.test(note)) {
+				this.changing.accept(tone, note);
 			}
 			tone.play(tones);
 		}
 
-		// whether the note is the one named: its position, grace or not, and its string when one is given
-		private boolean is(TGExpectedNote note, String position, boolean grace, String string) {
+		// whether the note is the one named: its position, grace or not
+		private boolean is(TGExpectedNote note, String position, boolean grace) {
 			TGScoredNote scored = note.getNote();
-			return position(scored.getMeasure(), scored.getBeat()).equals(position) && scored.isGrace() == grace
-				&& (string == null || scored.getString() == Integer.parseInt(string));
+			return position(scored.getMeasure(), scored.getBeat()).equals(position) && scored.isGrace() == grace;
+		}
+
+		// on the string given, if one is
+		private boolean onString(TGExpectedNote note, String string) {
+			return (string == null || note.getNote().getString() == Integer.parseInt(string));
 		}
 
 		private String position(int measure, long tick) {
@@ -210,7 +251,6 @@ final class Performance {
 		// repeated every so many seconds, at these pitches in turn (none: played once)
 		double every;
 		double[] turns;
-		boolean left;
 
 		Tone(long start, int count, double cents, int rate) {
 			this.rate = rate;
@@ -229,18 +269,20 @@ final class Performance {
 			return this.count / 2.0 / this.rate;
 		}
 
+		// held for no time: not played
 		void leaveOut() {
-			this.left = true;
+			this.count = 0;
 		}
 
 		void play(PlayerTones tones) {
-			if (this.left) {
-				return;
-			}
 			if (this.turns == null) {
 				tones.add(new PlayerTones.Tone(this.start, this.count, this.cents, this.rate));
-				return;
+			} else {
+				this.playInTurn(tones);
 			}
+		}
+
+		private void playInTurn(PlayerTones tones) {
 			int each = (int) Math.round(this.every * this.rate);
 			for (int turn = 0; turn * each < this.count; turn++) {
 				double cents = this.turns[turn % this.turns.length];
@@ -286,14 +328,9 @@ final class Performance {
 		}
 
 		private static void applyOne(String one, Tone tone, TGTrack track, TGExpectedNote note, double sixteenth) {
-			for (Map.Entry<Pattern, Change> change : CHANGES.entrySet()) {
-				Matcher matcher = change.getKey().matcher(one);
-				if (matcher.matches()) {
-					change.getValue().apply(matcher, tone, track, note, sixteenth);
-					return;
-				}
-			}
-			throw new IllegalArgumentException(one);
+			Map.Entry<Pattern, Change> change = CHANGES.entrySet().stream().filter(entry -> entry.getKey().matcher(one).matches()).findFirst()
+				.orElseThrow(() -> new IllegalArgumentException(one));
+			change.getValue().apply(matching(change.getKey(), one), tone, track, note, sixteenth);
 		}
 
 		private static DoubleUnaryOperator constant(double cents) {

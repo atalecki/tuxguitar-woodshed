@@ -117,13 +117,18 @@ public class TabSteps {
 		world.fixture().songManager.getMeasureManager().addBeat(measure, added);
 		Matcher note = NOTE.matcher(beat.group(2));
 		while (note.find()) {
-			TGNote written = world.fixture().note(added, Integer.parseInt(note.group(1)), Integer.parseInt(note.group(2)));
-			written.setTiedNote(note.group(3).contains("tied"));
-			if (note.group(3).contains("natural harmonic")) {
-				written.getEffect().setHarmonic(naturalHarmonic());
-			}
+			this.note(added, note);
 		}
 		return voice.getDuration().getTime();
+	}
+
+	// "1:0", "1:0 tied", "6:12 natural harmonic"
+	private void note(TGBeat beat, Matcher note) {
+		TGNote written = world.fixture().note(beat, Integer.parseInt(note.group(1)), Integer.parseInt(note.group(2)));
+		written.setTiedNote(note.group(3).contains("tied"));
+		if (note.group(3).contains("natural harmonic")) {
+			written.getEffect().setHarmonic(naturalHarmonic());
+		}
 	}
 
 	private TGEffectHarmonic naturalHarmonic() {

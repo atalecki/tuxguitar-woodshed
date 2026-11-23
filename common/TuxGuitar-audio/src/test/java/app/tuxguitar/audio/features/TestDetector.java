@@ -1,8 +1,14 @@
 package app.tuxguitar.audio.features;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 
 import app.tuxguitar.audio.scoring.TGNoteDetector;
 import app.tuxguitar.audio.scoring.TGPlayedNote;
@@ -25,52 +31,39 @@ final class TestDetector implements TGNoteDetector {
 
 	public List<TGPlayedNote> detect(float[] samples, int sampleRate) {
 		PlayerTones tones = this.played.get();
-		long at = where(tones, samples);
-		List<TGPlayedNote> notes = new ArrayList<TGPlayedNote>();
-		for (PlayerTones.Tone tone : tones.tones()) {
-			long start = Math.max(tone.start(), at);
-			long end = Math.min(tone.end(), at + samples.length);
-			if (at != Long.MIN_VALUE && start < end) {
-				notes.add(note(tone, start - at, end - at, (start - tone.start()) / (double) sampleRate, sampleRate));
-			}
-		}
-		notes.sort((a, b) -> Double.compare(a.getStart(), b.getStart()));
-		return notes;
+		OptionalLong at = where(tones, samples);
+		return (at.isPresent() ? heard(tones, at.getAsLong(), samples.length, sampleRate) : new ArrayList<TGPlayedNote>());
 	}
 
-	// from the take's sample to the other, its pitch every hop from where the take hears it start
-	private static TGPlayedNote note(PlayerTones.Tone tone, long start, long end, double into, int sampleRate) {
-		double seconds = (end - start) / (double) sampleRate;
-		double[] cents = new double[Math.max(1, (int) Math.ceil(seconds / HOP))];
-		for (int hop = 0; hop < cents.length; hop++) {
-			cents[hop] = tone.cents(into + hop * HOP);
-		}
-		return new TGPlayedNote(start / (double) sampleRate, end / (double) sampleRate, cents);
+	// the tones that sound in the take, its first sample the device's clock given, in the order they start
+	private static List<TGPlayedNote> heard(PlayerTones tones, long at, int length, int sampleRate) {
+		return tones.tones().stream().filter(tone -> Math.max(tone.start(), at) < Math.min(tone.end(), at + length))
+			.map(tone -> note(tone, Math.max(tone.start(), at), Math.min(tone.end(), at + length), at, sampleRate))
+			.sorted(Comparator.comparingDouble(TGPlayedNote::getStart)).collect(Collectors.toList());
 	}
 
-	// the sample of the device's clock the take's first sample is, or Long.MIN_VALUE when it holds nothing played: its
-	// first sound must be in a tone, and from there every sample must match
-	private static long where(PlayerTones tones, float[] samples) {
-		int first = 0;
-		while (first < samples.length && samples[first] == 0) {
-			first++;
-		}
-		for (PlayerTones.Tone tone : (first < samples.length ? tones.tones() : new ArrayList<PlayerTones.Tone>())) {
-			for (long clock = tone.start(); clock < tone.end(); clock++) {
-				if ((float) tones.at(clock) == samples[first] && matches(tones, samples, clock - first)) {
-					return clock - first;
-				}
-			}
-		}
-		return Long.MIN_VALUE;
+	// from a sample of the device's clock to another, the take's first sample at the clock given, in the take's seconds:
+	// its pitch every hop from where the take hears it start
+	private static TGPlayedNote note(PlayerTones.Tone tone, long start, long end, long at, int sampleRate) {
+		double into = (start - tone.start()) / (double) sampleRate;
+		double[] cents = IntStream.range(0, Math.max(1, (int) Math.ceil((end - start) / (double) sampleRate / HOP))).mapToDouble(hop -> tone.cents(into + hop * HOP)).toArray();
+		return new TGPlayedNote((start - at) / (double) sampleRate, (end - at) / (double) sampleRate, cents);
+	}
+
+	// the sample of the device's clock the take's first sample is, none when it holds nothing played: its first sound
+	// must be in a tone, and from there every sample must match
+	private static OptionalLong where(PlayerTones tones, float[] samples) {
+		OptionalInt first = IntStream.range(0, samples.length).filter(sample -> samples[sample] != 0).findFirst();
+		return tones.tones().stream().flatMapToLong(tone -> LongStream.range(tone.start(), tone.end()))
+			.filter(clock -> first.isPresent() && fits(tones, samples, first.getAsInt(), clock)).map(clock -> clock - first.getAsInt()).findFirst();
+	}
+
+	// whether the take's first sound is at the clock, and every sample around it matches
+	private static boolean fits(PlayerTones tones, float[] samples, int first, long clock) {
+		return (float) tones.at(clock) == samples[first] && matches(tones, samples, clock - first);
 	}
 
 	private static boolean matches(PlayerTones tones, float[] samples, long at) {
-		for (int sample = 0; sample < samples.length; sample++) {
-			if ((float) tones.at(at + sample) != samples[sample]) {
-				return false;
-			}
-		}
-		return true;
+		return IntStream.range(0, samples.length).allMatch(sample -> (float) tones.at(at + sample) == samples[sample]);
 	}
 }

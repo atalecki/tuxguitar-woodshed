@@ -6,10 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 import app.tuxguitar.audio.TGSongTime;
 import app.tuxguitar.audio.TGTakes;
@@ -45,9 +46,8 @@ public class ScoringSteps {
 	private PlayerTones played = new PlayerTones();
 	// each time TuxGuitar asked which track: what it offered, and the one chosen first
 	private final List<String> asked = new ArrayList<String>();
-	// the answer: the track named, or (none) the one chosen first; declined
-	private Integer answer;
-	private boolean decline;
+	// the answer to the question, given the track chosen first: that one, unless I decline or name another
+	private UnaryOperator<TGTrack> answer = UnaryOperator.identity();
 
 	public ScoringSteps(AudioWorld world, RecordingSteps recording) {
 		this.world = world;
@@ -64,7 +64,7 @@ public class ScoringSteps {
 		scoring().setQuestion((offered, first) -> {
 			asked.add("offering \"" + offered.stream().map(track -> "track " + track.getNumber() + ": " + track.getName()).collect(Collectors.joining(", "))
 				+ "\", track " + first.getNumber() + " chosen first");
-			return (decline ? null : (answer != null ? world.track(answer) : first));
+			return answer.apply(first);
 		});
 	}
 
@@ -73,14 +73,14 @@ public class ScoringSteps {
 		scoring().setDetector(new TestDetector(() -> played));
 	}
 
-	@Given("I have turned on scoring my takes")
-	public void turnScoringOn() {
-		scoring().setOn(true);
+	@ParameterType("on|off")
+	public Boolean onOrOff(String text) {
+		return text.equals("on");
 	}
 
-	@Given("I have turned off scoring my takes")
-	public void turnScoringOff() {
-		scoring().setOn(false);
+	@Given("I have turned {onOrOff} scoring my takes")
+	public void turnScoring(Boolean on) {
+		scoring().setOn(on);
 	}
 
 	@Given("I have set the scoring preset to {word}")
@@ -90,32 +90,23 @@ public class ScoringSteps {
 
 	@Given("I will decline the question which track to score against")
 	public void decline() {
-		decline = true;
-	}
-
-	@ParameterType("the notes of track .+|an? [A-G]#?\\d on the third Count In click .+")
-	public String played(String text) {
-		return text;
+		answer = first -> null;
 	}
 
 	// the player plays along with what is about to be played (on the input channel of each audio track), as recording
 	// plays it
-	@When("I record from {position} {stop} while the player plays {played}")
+	@When("I record from {position} {stop} while the player plays {}")
 	public void recordWhilePlaying(SongPosition from, RecordingStop stop, String text) {
 		TGTimeline timeline = new TGTimeline(world.song(), TGSongTime.play(world.song(), MidiPlayer.getInstance(world.fixture().context).getMode(),
 			from.tick(world.song()), stop.tick(world.song()), stop.passes()), world.device().getSampleRate());
 		played = Performance.play(world, timeline, text);
-		Iterator<TGTrack> tracks = world.song().getTracks();
-		while (tracks.hasNext()) {
-			TGTrack track = tracks.next();
-			if (track.isAudio()) {
-				world.device().play(world.channel(track).getAudioInput().getChannel(0), played.signal());
-			}
-		}
+		Iterable<TGTrack> tracks = world.song()::getTracks;
+		StreamSupport.stream(tracks.spliterator(), false).filter(TGTrack::isAudio)
+			.forEach(track -> world.device().play(world.channel(track).getAudioInput().getChannel(0), played.signal()));
 		recording.record(from, stop);
 	}
 
-	@Given("I have recorded from {position} {stop} while the player plays {played}")
+	@Given("I have recorded from {position} {stop} while the player plays {}")
 	public void haveRecordedWhilePlaying(SongPosition from, RecordingStop stop, String text) {
 		recordWhilePlaying(from, stop, text);
 		assertTrue(world.succeeded());
@@ -124,11 +115,11 @@ public class ScoringSteps {
 	// a recording asked which track, answered with the one named; the asking is not what the scenario checks
 	@Given("I have recorded from {position} {stop}, scored against track {int}")
 	public void haveRecordedScoredAgainst(SongPosition from, RecordingStop stop, int number) {
-		answer = number;
+		answer = first -> world.track(number);
 		recording.haveRecorded(from, stop);
 		assertEquals(1, asked.size(), "asked which track");
 		asked.clear();
-		answer = null;
+		answer = UnaryOperator.identity();
 	}
 
 	@Then("TuxGuitar did not ask which track to score against")
@@ -191,18 +182,9 @@ public class ScoringSteps {
 		assertEquals(expected, TGScoreReadings.verdicts(world.song(), verdicts));
 	}
 
-	// "m1b2 1:2", "m1b2 grace 1:4"
-	@Then("the verdict of {word} {word} in take {int} of track {int} reads {string}")
-	public void verdictReads(String position, String note, int take, int number, String expected) {
-		verdictOfReads(position + " " + note, take, number, expected);
-	}
-
-	@Then("the verdict of {word} grace {word} in take {int} of track {int} reads {string}")
-	public void graceVerdictReads(String position, String note, int take, int number, String expected) {
-		verdictOfReads(position + " grace " + note, take, number, expected);
-	}
-
-	private void verdictOfReads(String name, int take, int number, String expected) {
+	// an expected note's name: "m1b2 1:2", "m1b2 grace 1:4"
+	@Then("the verdict of {} in take {int} of track {int} reads {string}")
+	public void verdictReads(String name, int take, int number, String expected) {
 		List<String> verdicts = result(take, number).getVerdicts().stream().filter(verdict -> TGScoreReadings.name(world.song(), verdict.getNote()).equals(name))
 			.map(TGScoreReadings::verdict).collect(Collectors.toList());
 		assertEquals(List.of(expected), verdicts, name);
