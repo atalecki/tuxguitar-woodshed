@@ -1042,7 +1042,14 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   sharp reads 33.3 sharp, 20 cents sharp reads 66.7 sharp (Woodshed Guitar itself is within 1 cent of its pitch). So
   the semitone is right, but a tuning offset under a third of a semitone is not heard (the take's tuning reads about
   35 cents sharp in tune). These are the figures before the fine pitch, the overtones and the length rule (2026-11-23,
-  ONNX Runtime 1.23.2); the figures after them follow.
+  ONNX Runtime 1.23.2). **After them** (ONNX Runtime 1.31.1; notes, onsets and lengths heard as before): the notes
+  pitched finely read within 0.5 cents of their pitch on Woodshed Guitar and sine tones, in tune or shifted by 10 to 40
+  cents either way (within 10 cents at 167 ms, 15 at 62.5 ms, 39 at 50 ms); every single note was read finely but one of
+  the 16-note part's ten (the chord's six keep the contour, as do power chords); fast runs read finely too, alternating
+  two pitches or repeating one. Extra notes, overtones taken away: 1 in the 16-note part (E1, an octave below the chord's
+  open E2), 5 in four six-string chords (each an octave below a low string), none from power chords, runs, low strings
+  or sine tones. In the @detector part played as written: score 97, pitch, timing and length 100 (was
+  87; length 96, 4 extra notes).
 - **Played notes** ("the player plays ..."): `the notes of track <n>` is each expected note as a sine of 0.4 at its
   pitch, from where it should start, held for its written length less 10 ms (so repeated notes are heard apart), a
   chord's notes together, as heard by the player at the output (so it lands on the beat in the take); changed by `with

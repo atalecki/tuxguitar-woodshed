@@ -124,8 +124,8 @@ Feature: The note detector
 
   # Hearing real notes: Basic Pitch on a plucked string, installed from the pinned files (see the README, @detector).
   # Thresholds are measured on Woodshed Guitar's dry voice (README, "How well the note detector hears"), to be
-  # confirmed: it hears every note of these parts at its pitch and on time, but also a few notes an octave or a fifth
-  # away from those played (extra notes), and the top notes of a ringing chord as shorter than they ring.
+  # confirmed: it hears every note of these parts at its pitch and on time; of the notes it hears that were not played,
+  # overtones are not extra notes, but a note an octave below a low string (E1 under the open E2) is.
 
   @detector
   Scenario: once installed, the real detector scores a take recorded through the Test Interface
@@ -138,13 +138,13 @@ Feature: The note detector
     And I have armed track 2
     And I have turned on scoring my takes
     When I record from measure 1 beat 1 to the end of measure 4 while the player plays track 1 on Woodshed Guitar's dry voice
-    Then take 1 of track 2's score is at least 85
+    Then take 1 of track 2's score is at least 95
     And take 1 of track 2's pitch score is at least 95
     And take 1 of track 2's timing score is at least 95
-    And take 1 of track 2 has at most 4 extra notes
+    And take 1 of track 2 has at most 1 extra note
 
   @detector
-  Scenario: a part played as written by Woodshed Guitar scores at least 85, every note at its pitch and on time
+  Scenario: a part played as written by Woodshed Guitar scores at least 95, every note at its pitch and on time
     Given the note detector is installed from the pinned files
     And the VST3 folders hold the test plugins and TuxGuitar's own plugins
     And I have set the MIDI Port to "TuxGuitar Synthesizer"
@@ -153,10 +153,10 @@ Feature: The note detector
     And track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0 | m3: w 6:0 5:2 4:2 3:1 2:0 1:0 | m4: h 1:3, h 1:0"
     And track 2 has a take of track 1 played by Woodshed Guitar's dry voice from measure 1 beat 1 to the end of measure 4
     When I score take 1 of track 2 against track 1
-    Then take 1 of track 2's score is at least 85
+    Then take 1 of track 2's score is at least 95
     And take 1 of track 2's pitch score is at least 95
     And take 1 of track 2's timing score is at least 95
-    And take 1 of track 2 has at most 4 extra notes
+    And take 1 of track 2 has at most 1 extra note
 
   @detector
   Scenario: three wrong notes played by Woodshed Guitar are the three wrong pitches
