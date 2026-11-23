@@ -17,7 +17,8 @@ import app.tuxguitar.song.managers.TGSongManager;
 
 /**
  * A take's score is kept by its audio track, per take, and goes along when the track is copied (cloned, or kept for
- * undo); a score holds what each note of the tab was judged, the extra notes and the tuning, as given.
+ * undo); a score holds what each note of the tab was judged, the extra notes, the tuning and what the tab held in each
+ * measure, as given.
  */
 public class TestTakeScore {
 
@@ -29,7 +30,7 @@ public class TestTakeScore {
 	private static final TGScoredNote NOTE = new TGScoredNote(1, 480, 1, 2, false, 66, true, false);
 
 	private static TGTakeScore score(List<TGNoteVerdict> verdicts, List<TGExtraNote> extras) {
-		return new TGTakeScore(1, "Normal", 1000L, -20.0, verdicts, extras);
+		return new TGTakeScore(1, "Normal", 1000L, -20.0, verdicts, extras, Collections.emptyMap());
 	}
 
 	@Test
@@ -77,8 +78,13 @@ public class TestTakeScore {
 	public void aScoreHoldsWhatItWasGiven() {
 		TGNoteVerdict missed = TGNoteVerdict.missed(NOTE);
 		TGExtraNote extra = new TGExtraNote(2, 960, 100.0, 6900);
-		TGTakeScore score = new TGTakeScore(3, "Strict", 1234L, 15.5, Arrays.asList(missed), Arrays.asList(extra));
+		java.util.Map<Integer, String> digests = new java.util.LinkedHashMap<Integer, String>();
+		digests.put(3, "c0ffee");
+		digests.put(2, "beef");
+		TGTakeScore score = new TGTakeScore(3, "Strict", 1234L, 15.5, Arrays.asList(missed), Arrays.asList(extra), digests);
+		digests.clear();
 		assertEquals("3 Strict 1234 15.5", score.getTabTrack() + " " + score.getPreset() + " " + score.getScoredAt() + " " + score.getTuning());
+		assertEquals("{3=c0ffee, 2=beef}", score.getTabDigests().toString());
 		assertEquals(Arrays.asList(missed), score.getVerdicts());
 		assertEquals(Arrays.asList(extra), score.getExtraNotes());
 		assertEquals("2 960 100.0 6900", extra.getMeasure() + " " + extra.getBeat() + " " + extra.getOffset() + " " + extra.getCents());
@@ -89,6 +95,7 @@ public class TestTakeScore {
 		TGTakeScore score = score(new java.util.ArrayList<TGNoteVerdict>(Arrays.asList(TGNoteVerdict.missed(NOTE))), new java.util.ArrayList<TGExtraNote>());
 		assertThrows(UnsupportedOperationException.class, () -> score.getVerdicts().clear());
 		assertThrows(UnsupportedOperationException.class, () -> score.getExtraNotes().clear());
+		assertThrows(UnsupportedOperationException.class, () -> score.getTabDigests().clear());
 	}
 
 	@Test
