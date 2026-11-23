@@ -24,8 +24,9 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * the question which tab track to score against, and the track chosen last. Turning scoring on goes through the install
  * check: refused on a computer the note detector does not run on; on with a note detector given or installed, else once
  * I accept the offer to download it and it installs. Scoring a take hears it with the note detector (the installed one
- * is loaded the first time, after the same check), its contour notes read finely from the take (TGFinePitch), judges what it hears against the tab track's expected notes where the take is, and keeps the result with the take
- * on its audio track (in one place: keep).
+ * is loaded the first time, after the same check), its contour notes read finely from the take (TGFinePitch), judges
+ * what it hears against the tab track's expected notes where the take is, and keeps the result with the take on its
+ * audio track through the keeping given (an undo step).
  */
 public final class TGTakeScoring {
 
@@ -151,15 +152,17 @@ public final class TGTakeScoring {
 		return chosen;
 	}
 
-	// scores the take of the audio track against the tab track, with the preset, and keeps the result (it replaces the
-	// one the take had); refused when the tab track has no notes where the take is, or there is no note detector
-	public TGTakeScore score(TGTrack track, TGTake take, TGTrack tab) throws TGScoringRefusal {
+	// scores the take of the audio track against the tab track, with the preset, and keeps the result through the keeping
+	// (it replaces the one the take had); refused when the tab track has no notes where the take is, or there is no note
+	// detector
+	public TGTakeScore score(TGTrack track, TGTake take, TGTrack tab, TGScoreKeeping keeping) throws TGScoringRefusal {
 		TGTakePlacement placement = TGTakePlacement.of(track, take);
 		List<TGExpectedNote> expected = this.expected(tab, placement, take);
 		TGScoringPreset preset = this.preset;
 		TGJudgement judgement = TGJudge.judge(expected, this.hear(take, expected), preset);
-		TGTakeScore score = new TGTakeScore(tab.getNumber(), preset.getName(), this.clock.millis(), judgement.getTuning(), judgement.getVerdicts(), extraNotes(placement, judgement));
-		keep(track, take, score);
+		TGTakeScore score = new TGTakeScore(tab.getNumber(), preset.getName(), this.clock.millis(), judgement.getTuning(), judgement.getVerdicts(), extraNotes(placement, judgement),
+			TGTabChange.digests(placement, expected));
+		keeping.keep(track, take, score);
 		return score;
 	}
 
@@ -198,15 +201,11 @@ public final class TGTakeScoring {
 		return extras;
 	}
 
-	// the one place a take's result is kept with it
-	private static void keep(TGTrack track, TGTake take, TGTakeScore score) {
-		track.setTakeScore(take, score);
-	}
-
 	// when scoring my takes is on: the takes a recording made (on each armed track, those numbered from the number given
 	// on), oldest first, each scored on its own against the tab track chosen once (not asked when it made none), with the
-	// note detector found once (none: all are left unscored); a take that cannot be scored is left unscored
-	public void scoreRecording(TGSong song, Map<TGTrack, Integer> firstTakes) {
+	// note detector found once (none: all are left unscored); a take that cannot be scored is left unscored; the results
+	// kept through the keeping
+	public void scoreRecording(TGSong song, Map<TGTrack, Integer> firstTakes, TGScoreKeeping keeping) {
 		List<TGTake> made = new ArrayList<TGTake>();
 		List<TGTrack> on = new ArrayList<TGTrack>();
 		firstTakes.forEach((track, first) -> TGTakes.list(track).stream().map(TGTakeSpan::getTake).filter(take -> take.getNumber() >= first).forEach(take -> {
@@ -216,7 +215,7 @@ public final class TGTakeScoring {
 		TGTrack tab = (this.on && !made.isEmpty() ? this.tabTrackOf(song) : null);
 		boolean heard = (tab != null && this.hasDetector());
 		for (int index = 0; index < made.size() && heard; index++) {
-			this.scoreQuietly(on.get(index), made.get(index), tab);
+			this.scoreQuietly(on.get(index), made.get(index), tab, keeping);
 		}
 	}
 
@@ -239,9 +238,9 @@ public final class TGTakeScoring {
 		}
 	}
 
-	private void scoreQuietly(TGTrack track, TGTake take, TGTrack tab) {
+	private void scoreQuietly(TGTrack track, TGTake take, TGTrack tab, TGScoreKeeping keeping) {
 		try {
-			this.score(track, take, tab);
+			this.score(track, take, tab, keeping);
 		} catch (TGScoringRefusal refused) {
 			LOG.info("take " + take.getNumber() + " not scored: " + refused.getMessage());
 		}

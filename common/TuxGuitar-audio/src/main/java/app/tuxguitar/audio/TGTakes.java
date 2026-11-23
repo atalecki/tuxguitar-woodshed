@@ -81,11 +81,13 @@ public final class TGTakes {
 		return covers;
 	}
 
+	// the take's clips and its result go
 	public static void delete(TGTrack track, TGTake take) {
 		Iterator<TGMeasure> measures = track.getMeasures();
 		while (measures.hasNext()) {
 			measures.next().removeTake(take);
 		}
+		track.setTakeScore(take, null);
 	}
 
 	// which take the measure plays, from where to where: one segment per change

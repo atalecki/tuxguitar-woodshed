@@ -128,8 +128,8 @@ public class TestScoringDetector {
 	public void scoringATakeHearsItWithTheInstalledDetectorLoadedOnce() throws TGScoringRefusal {
 		accept = true;
 		TGTake take = record();
-		scoring.score(audio, take, song.getTrack(0));
-		scoring.score(audio, take, song.getTrack(0));
+		scoring.score(audio, take, song.getTrack(0), TGTrack::setTakeScore);
+		scoring.score(audio, take, song.getTrack(0), TGTrack::setTakeScore);
 		assertEquals(1, loads);
 		assertEquals(1, offered.size());
 		assertEquals("right", TGScoreReadings.verdict(audio.getTakeScore(take).getVerdicts().get(0)));
@@ -138,7 +138,7 @@ public class TestScoringDetector {
 	@Test
 	public void scoringATakeWithoutTheDetectorDeclinedIsRefused() {
 		TGTake take = record();
-		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, song.getTrack(0)));
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, song.getTrack(0), TGTrack::setTakeScore));
 		assertEquals("There is no note detector to hear the take with.", refused.getMessage());
 		assertEquals(0, loads);
 	}
@@ -152,7 +152,7 @@ public class TestScoringDetector {
 		TGTake second = record();
 		Map<TGTrack, Integer> firstTakes = new LinkedHashMap<TGTrack, Integer>();
 		firstTakes.put(audio, 1);
-		scoring.scoreRecording(song, firstTakes);
+		scoring.scoreRecording(song, firstTakes, TGTrack::setTakeScore);
 		assertEquals(1, offered.size());
 		assertEquals(null, audio.getTakeScore(first));
 		assertEquals(null, audio.getTakeScore(second));
@@ -167,7 +167,7 @@ public class TestScoringDetector {
 		assertEquals(new ArrayList<String>(), offered);
 		assertEquals(new ArrayList<DetectorTestSite.Request>(), site.getRequests());
 		TGTake take = record();
-		assertEquals(refused.getMessage(), assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, song.getTrack(0))).getMessage());
+		assertEquals(refused.getMessage(), assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, song.getTrack(0), TGTrack::setTakeScore)).getMessage());
 	}
 
 	@Test

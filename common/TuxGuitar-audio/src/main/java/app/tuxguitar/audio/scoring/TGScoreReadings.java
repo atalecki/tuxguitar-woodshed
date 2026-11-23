@@ -2,9 +2,13 @@ package app.tuxguitar.audio.scoring;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import app.tuxguitar.song.models.TGExtraNote;
 import app.tuxguitar.song.models.TGMeasureHeader;
@@ -14,8 +18,9 @@ import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTakeScore;
 
 /**
- * A take's result read as the README's Scoring glossary writes it: the score reading, the measures reading, a verdict,
- * the verdicts reading, the extra notes reading and the tuning reading. Notes are named with sharps, octave from C (E4
+ * A take's result read as the README's Scoring glossary writes it: the score reading (saying in which measures the tab
+ * has changed since scoring, TGTabChange), the measures reading, a verdict, the verdicts reading (of a measure that
+ * has changed: "changed since scoring"), the extra notes reading, the tuning reading and when it was scored. Notes are named with sharps, octave from C (E4
  * = MIDI 64); positions are `m<measure>b<beat>`, a beat being the unit of the measure's time signature. Scores are read
  * rounded to whole numbers, halves up; milliseconds rounded to 5.
  */
@@ -28,10 +33,32 @@ public final class TGScoreReadings {
 	private TGScoreReadings() {
 	}
 
-	// "score 99: pitch 100, timing 97, length 100; against track 1, Normal"
+	// "score 99: pitch 100, timing 97, length 100; against track 1, Normal", the tab not having changed since
 	public static String score(TGTakeScore score) {
+		return score(score, java.util.Collections.emptyList());
+	}
+
+	// "score 99: pitch 100, timing 97, length 100; against track 1, Normal", then, the tab having changed in measures
+	// since scoring, "; the tab has changed in measure 2 since" (or "measures 2, 3")
+	public static String score(TGTakeScore score, List<Integer> changed) {
 		return "score " + whole(TGScoreTotals.score(score)) + ": pitch " + whole(TGScoreTotals.pitch(score)) + ", timing " + whole(TGScoreTotals.timing(score))
-			+ ", length " + whole(TGScoreTotals.length(score)) + "; against track " + score.getTabTrack() + ", " + score.getPreset();
+			+ ", length " + whole(TGScoreTotals.length(score)) + "; against track " + score.getTabTrack() + ", " + score.getPreset() + changedSince(changed);
+	}
+
+	private static String changedSince(List<Integer> changed) {
+		String measures = changed.stream().map(String::valueOf).collect(Collectors.joining(", "));
+		return (changed.isEmpty() ? "" : "; the tab has changed in measure" + (changed.size() > 1 ? "s " : " ") + measures + " since");
+	}
+
+	// the verdicts of the measure's expected notes; "changed since scoring" when its tab has changed since
+	public static String verdicts(TGSong song, TGTakeScore score, int measure, List<Integer> changed) {
+		List<TGNoteVerdict> verdicts = score.getVerdicts().stream().filter(verdict -> verdict.getNote().getMeasure() == measure).collect(Collectors.toList());
+		return (changed.contains(measure) ? "changed since scoring" : verdicts(song, verdicts));
+	}
+
+	// "2026-11-23 10:15": when it was scored, by the clock of the zone
+	public static String scoredAt(TGTakeScore score, ZoneId zone) {
+		return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(Instant.ofEpochMilli(score.getScoredAt()).atZone(zone));
 	}
 
 	// "m1: 100, m2: 83" for each measure given; a measure without expected notes reads "none"

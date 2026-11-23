@@ -153,6 +153,12 @@ public class SavingSteps {
 		return (element.getParameters().containsKey("vst3.state") ? new TreeMap<String, String>(element.getParameters()).toString() : null);
 	}
 
+	@When("I save the song and open it again")
+	public void saveAndOpenAgain() {
+		save();
+		openAgain();
+	}
+
 	@Given("I have opened it again")
 	@When("I open it again")
 	public void openAgain() {

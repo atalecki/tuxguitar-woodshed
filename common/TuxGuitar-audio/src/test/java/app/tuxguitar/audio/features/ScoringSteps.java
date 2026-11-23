@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -25,11 +29,12 @@ import app.tuxguitar.audio.scoring.TGPlayedNote;
 import app.tuxguitar.audio.scoring.TGScoreReadings;
 import app.tuxguitar.audio.scoring.TGScoringPreset;
 import app.tuxguitar.audio.scoring.TGScoringRefusal;
+import app.tuxguitar.audio.scoring.TGTabChange;
 import app.tuxguitar.audio.scoring.TGTakePlacement;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
+import app.tuxguitar.audio.undo.TGUndoableScoreController;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.player.base.MidiPlayer;
-import app.tuxguitar.song.models.TGNoteVerdict;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.models.TGTakeScore;
 import app.tuxguitar.song.models.TGTrack;
@@ -56,6 +61,7 @@ public class ScoringSteps {
 	private final List<String> asked = new ArrayList<String>();
 	// the answer to the question, given the track chosen first: that one, unless I decline or name another
 	private UnaryOperator<TGTrack> answer = UnaryOperator.identity();
+	private static final DateTimeFormatter MINUTES = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
 	public ScoringSteps(AudioWorld world, RecordingSteps recording, PluginSteps plugins, PlaySteps play) {
 		this.world = world;
@@ -192,11 +198,37 @@ public class ScoringSteps {
 		score(take, number, world.track(tab));
 	}
 
+	// as the app maps scoring a take: its own undo step
 	private void score(int take, int number, TGTrack tab) {
+		world.rememberUndoHistory();
 		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, world.track(number));
 		world.fixture().actionContext.setAttribute(TGChooseTakeAction.ATTRIBUTE_TAKE, take);
 		world.fixture().actionContext.setAttribute(TGScoreTakeAction.ATTRIBUTE_TAB_TRACK, tab);
-		world.attempt(new TGScoreTakeAction(world.fixture().context));
+		world.attemptUndoable(new TGScoreTakeAction(world.fixture().context), new TGUndoableScoreController());
+	}
+
+	@Given("I have scored take {int} of track {int} against track {int}")
+	public void haveScoredAgainst(int take, int number, int tab) {
+		scoreAgainst(take, number, tab);
+		assertTrue(world.succeeded(), world.refusal());
+	}
+
+	// the clock, in this computer's time zone, reads "2026-11-23 10:15" while the recording is made and scored
+	@Given("the clock read {} when I recorded from {position} {stop} while the player plays {}")
+	public void recordedAt(String time, SongPosition from, RecordingStop stop, String text) {
+		ZoneId zone = ZoneId.systemDefault();
+		scoring().setClock(Clock.fixed(LocalDateTime.parse(time, MINUTES).atZone(zone).toInstant(), zone));
+		haveRecordedWhilePlaying(from, stop, text);
+	}
+
+	@Then("take {int} of track {int} was scored at {}")
+	public void scoredAt(int take, int number, String time) {
+		assertEquals(time, TGScoreReadings.scoredAt(result(take, number), ZoneId.systemDefault()));
+	}
+
+	// the measures of the take's result whose tab has changed since it was scored
+	private List<Integer> changed(int take, int number) {
+		return TGTabChange.changed(world.song(), world.track(number), take(take, number), result(take, number));
 	}
 
 	private TGTake take(int take, int number) {
@@ -218,7 +250,7 @@ public class ScoringSteps {
 
 	@Then("take {int} of track {int} reads {string}")
 	public void reads(int take, int number, String expected) {
-		assertEquals(expected, TGScoreReadings.score(result(take, number)));
+		assertEquals(expected, TGScoreReadings.score(result(take, number), changed(take, number)));
 	}
 
 	@Then("take {int} of track {int}'s verdicts read {string}")
@@ -228,8 +260,7 @@ public class ScoringSteps {
 
 	@Then("take {int} of track {int}'s verdicts for measure {int} read {string}")
 	public void verdictsOfAMeasureRead(int take, int number, int measure, String expected) {
-		List<TGNoteVerdict> verdicts = result(take, number).getVerdicts().stream().filter(verdict -> verdict.getNote().getMeasure() == measure).collect(Collectors.toList());
-		assertEquals(expected, TGScoreReadings.verdicts(world.song(), verdicts));
+		assertEquals(expected, TGScoreReadings.verdicts(world.song(), result(take, number), measure, changed(take, number)));
 	}
 
 	// an expected note's name: "m1b2 1:2", "m1b2 grace 1:4"

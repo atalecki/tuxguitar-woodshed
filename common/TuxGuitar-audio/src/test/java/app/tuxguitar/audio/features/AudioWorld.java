@@ -28,6 +28,7 @@ import app.tuxguitar.editor.practice.TGPracticeEdits;
 import app.tuxguitar.editor.action.measure.TGPasteMeasureAction;
 import app.tuxguitar.editor.action.measure.TGRemoveMeasureRangeAction;
 import app.tuxguitar.editor.action.note.TGChangeNoteAction;
+import app.tuxguitar.editor.action.measure.TGCopyMeasureFromAction;
 import app.tuxguitar.editor.action.track.TGAddNewTrackAction;
 import app.tuxguitar.editor.action.track.TGSetTrackChannelAction;
 import app.tuxguitar.document.TGDocumentContextAttributes;
@@ -97,6 +98,8 @@ public class AudioWorld {
 
 	private final SongActionFixture fixture = SongActionFixture.onDocument();
 	private final TGUndoableBuffer undoHistory = new TGUndoableBuffer();
+	// the undo history remembered last
+	private List<Object> historyBefore;
 	private final TestInterface device = new TestInterface();
 	private final ReportingEffects reporting = new ReportingEffects();
 	private final KeptThreads threads = new KeptThreads();
@@ -122,7 +125,7 @@ public class AudioWorld {
 			new TGRemoveMeasureAction(this.fixture.context), new TGInsertMeasuresAction(this.fixture.context),
 			new TGCopySongFromAction(this.fixture.context), new TGChangeTempoAction(this.fixture.context),
 			new TGUpdateChannelAction(this.fixture.context), new TGWriteSongAction(this.fixture.context),
-			new TGReadSongAction(this.fixture.context), new TGLoadSongAction(this.fixture.context));
+			new TGReadSongAction(this.fixture.context), new TGLoadSongAction(this.fixture.context), new TGCopyMeasureFromAction(this.fixture.context));
 		TGAudioSaving.install(this.fixture.context);
 		// as the app sounds a note entered (the threads the player starts for it are kept until a step runs them)
 		TGNoteEntry.install(this.fixture.context);
@@ -321,6 +324,17 @@ public class AudioWorld {
 		}
 	}
 
+	// as executeUndoable, for an action that may refuse saying why (as attempt): its message is kept, and a refused action
+	// is no undo step
+	public void attemptUndoable(TGActionBase action, TGUndoableActionController controller) {
+		this.refusal = null;
+		try {
+			this.executeUndoable(action, controller);
+		} catch (TGActionException refused) {
+			this.refusal = refused.getMessage();
+		}
+	}
+
 	// the player (the scenario's musician) plays along with what is about to be played, as the output sounds it
 	public void playAlong(long start, long stop, int passes) {
 		MidiPlayerMode mode = MidiPlayer.getInstance(this.fixture.context).getMode();
@@ -384,6 +398,15 @@ public class AudioWorld {
 
 	public boolean succeeded() {
 		return Boolean.TRUE.equals(this.fixture.actionContext.getAttribute(TGActionBase.ATTRIBUTE_SUCCESS));
+	}
+
+	// remembers the undo history as it stands, before what a scenario checks leaves it as it was
+	void rememberUndoHistory() {
+		this.historyBefore = this.undoHistory();
+	}
+
+	List<Object> rememberedUndoHistory() {
+		return this.historyBefore;
 	}
 
 	// the undo history as it stands: its edits, then where the next one goes

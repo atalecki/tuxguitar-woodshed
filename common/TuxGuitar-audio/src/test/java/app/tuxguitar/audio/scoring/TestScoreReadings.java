@@ -43,7 +43,7 @@ public class TestScoreReadings {
 	}
 
 	private static TGTakeScore score(List<TGNoteVerdict> verdicts, TGExtraNote... extras) {
-		return new TGTakeScore(1, "Normal", 0, 0, verdicts, Arrays.asList(extras));
+		return new TGTakeScore(1, "Normal", 0, 0, verdicts, Arrays.asList(extras), Collections.emptyMap());
 	}
 
 	private static TGExtraNote extra(int measure) {
@@ -121,6 +121,24 @@ public class TestScoreReadings {
 		TGNoteVerdict grace = TGNoteVerdict.missed(new TGScoredNote(2, 1440, 1, 4, true, 68, false, false));
 		assertEquals("m1b2 1:2 right, m2b2.5 grace 1:4 missed", TGScoreReadings.verdicts(song, Arrays.asList(right(1), grace)));
 		assertEquals("m1b1.167", TGScoreReadings.position(song.getMeasureHeader(0), 160));
+	}
+
+	@Test
+	public void aResultWhoseTabChangedSaysInWhichMeasuresAndTheirVerdictsSaySo() {
+		TGTakeScore score = score(Arrays.asList(right(1), right(2)));
+		assertEquals("score 100: pitch 100, timing 100, length 100; against track 1, Normal; the tab has changed in measure 2 since",
+			TGScoreReadings.score(score, Arrays.asList(2)));
+		assertEquals("score 100: pitch 100, timing 100, length 100; against track 1, Normal; the tab has changed in measures 1, 2 since",
+			TGScoreReadings.score(score, Arrays.asList(1, 2)));
+		assertEquals("changed since scoring | m1b2 1:2 right", TGScoreReadings.verdicts(song, score, 2, Arrays.asList(2)) + " | "
+			+ TGScoreReadings.verdicts(song, score, 1, Arrays.asList(2)));
+	}
+
+	@Test
+	public void whenAResultWasScoredReadsInTheZoneGiven() {
+		TGTakeScore score = new TGTakeScore(1, "Normal", java.time.Instant.parse("2026-11-23T15:15:00Z").toEpochMilli(), 0, right(1, 1), Collections.emptyList(),
+			Collections.emptyMap());
+		assertEquals("2026-11-23 10:15", TGScoreReadings.scoredAt(score, java.time.ZoneId.of("America/New_York")));
 	}
 
 	@Test

@@ -5,6 +5,7 @@ import app.tuxguitar.action.TGActionException;
 import app.tuxguitar.audio.TGTakes;
 import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
+import app.tuxguitar.audio.undo.TGUndoableTakeScores;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.song.models.TGSong;
@@ -15,7 +16,8 @@ import app.tuxguitar.util.TGContext;
 /**
  * Scores a take of the track (its number, TGChooseTakeAction.ATTRIBUTE_TAKE) against a tab track
  * (ATTRIBUTE_TAB_TRACK; without one, the one chosen as after a recording: the only one, or the one I choose when asked,
- * nothing done when I decline), whether scoring my takes is on or not; the result replaces the one the take had.
+ * nothing done when I decline), whether scoring my takes is on or not; the result replaces the one the take had, kept
+ * as an undo step of its own (TGUndoableScoreController).
  * Refused, saying why in TuxGuitar's language (a TGActionException, whose message an app shows), when there is no tab
  * track, the tab track has no notes where the take is, or there is no note detector (TGScoringRefusal).
  */
@@ -39,7 +41,7 @@ public class TGScoreTakeAction extends TGActionBase {
 			TGTrack tab = context.getAttribute(ATTRIBUTE_TAB_TRACK);
 			tab = (tab != null ? tab : scoring.chooseTabTrack(song));
 			if (take != null && tab != null) {
-				scoring.score(track, take, tab);
+				scoring.score(track, take, tab, TGUndoableTakeScores.of(getContext(), context));
 				context.setAttribute(ATTRIBUTE_SUCCESS, Boolean.TRUE);
 			}
 		} catch (TGScoringRefusal refused) {

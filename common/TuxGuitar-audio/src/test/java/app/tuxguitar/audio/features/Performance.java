@@ -242,11 +242,15 @@ final class Performance {
 			this.track = track;
 			this.placement = placement;
 			this.base = base;
-			this.change = change;
-			Matcher flat = FLAT.matcher(change);
+			// an extra note comes last: "with m1b2's note 100 ms late and an A4 at m2b3 +100 ms for an eighth"
+			Matcher extra = EXTRA.matcher(change);
+			int cut = (extra.find() ? extra.start() : change.length());
+			this.change = change.substring(cut);
+			String changes = change.substring(0, cut);
+			Matcher flat = FLAT.matcher(changes);
 			this.flat = (flat.matches() ? Double.parseDouble(flat.group(1)) : 0);
-			this.with(WITH.matcher(change));
-			this.without(WITHOUT.matcher(change));
+			this.with(WITH.matcher(changes));
+			this.without(WITHOUT.matcher(changes));
 		}
 
 		// "with m1b2's note <changes>", or "grace note"

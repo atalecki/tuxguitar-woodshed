@@ -91,6 +91,11 @@ public class TakeSteps {
 	}
 
 	// newest first: "take 2: m2b1 to m4b1, take 1: m1b1 to m3b1"
+	@Then("track {int} has no takes")
+	public void hasNoTakes(int number) {
+		assertEquals(0, TGTakes.list(world.track(number)).size());
+	}
+
 	@Then("track {int}'s takes read {string}")
 	public void takesRead(int number, String expected) {
 		List<String> takes = new ArrayList<String>();

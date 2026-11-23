@@ -8,6 +8,9 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import app.tuxguitar.document.TGDocumentContextAttributes;
+import app.tuxguitar.editor.action.note.TGChangeNoteAction;
+import app.tuxguitar.editor.undo.impl.measure.TGUndoableMeasureGenericController;
 import app.tuxguitar.song.factory.TGFactory;
 import app.tuxguitar.song.models.TGBeat;
 import app.tuxguitar.song.models.TGDuration;
@@ -24,6 +27,7 @@ import app.tuxguitar.song.models.effects.TGEffectHarmonic;
 import app.tuxguitar.song.models.effects.TGEffectTremoloPicking;
 import app.tuxguitar.song.models.effects.TGEffectTrill;
 import io.cucumber.java.en.Given;
+import io.cucumber.java.en.When;
 
 /**
  * Steps that write the tab of a track: what it holds (the README's tab reading), a note's effects, a beat strummed, a
@@ -163,6 +167,26 @@ public class TabSteps {
 		TGMeasure measure = track.getMeasure(Integer.parseInt(on.group(1)) - 1);
 		long start = measure.getStart() + (Integer.parseInt(on.group(2)) - 1) * measure.getTimeSignature().getDenominator().getTime();
 		return world.fixture().songManager.getMeasureManager().getBeat(measure, start);
+	}
+
+	// as the app changes a note's fret: entering the fret on its string where its beat is, one undo step for its measure
+	@Given("I have changed track {int}'s note on {word} string {int} to fret {int}")
+	@When("I change track {int}'s note on {word} string {int} to fret {int}")
+	public void changeTheFret(int number, String at, int string, int fret) {
+		TGTrack track = world.track(number);
+		TGBeat beat = this.beat(track, at);
+		TGNote note = this.note(track, at, string);
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, track);
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_MEASURE, beat.getMeasure());
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_BEAT, beat);
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_VOICE, beat.getVoice(0));
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_STRING, track.getString(string));
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_POSITION, beat.getStart());
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_FRET, fret);
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_VELOCITY, note.getVelocity());
+		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_DURATION, beat.getVoice(0).getDuration().clone(world.fixture().songManager.getFactory()));
+		world.executeUndoable(new TGChangeNoteAction(world.fixture().context), new TGUndoableMeasureGenericController());
+		assertTrue(world.succeeded(), "changed");
 	}
 
 	// as the stroke dialog strums by default: a stroke of a sixteenth
