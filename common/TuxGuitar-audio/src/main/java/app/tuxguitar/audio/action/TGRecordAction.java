@@ -1,6 +1,8 @@
 package app.tuxguitar.audio.action;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.audio.TGAudioSession;
@@ -11,6 +13,7 @@ import app.tuxguitar.audio.TGRecordRefusal;
 import app.tuxguitar.audio.TGStatusHint;
 import app.tuxguitar.audio.TGRecording;
 import app.tuxguitar.audio.TGRender;
+import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.player.base.MidiPlayer;
@@ -27,7 +30,7 @@ import app.tuxguitar.util.log.TGLog;
  * open): refused without one of them, quietly, saying why on the app's status line (TGRecordRefusal, TGStatusHint) and
  * in the log; else it succeeds, whether or not it made a take (ATTRIBUTE_TAKES says how many). What was
  * heard while recording is left in the context as TGPlayAction.ATTRIBUTE_RENDER. While it runs, the session says a
- * recording is under way.
+ * recording is under way. When it ends, with scoring my takes on, the takes it made are scored (TGTakeScoring).
  *
  * On the live audio device (TGLiveDevice the session's device) it records live instead: it plays the song from the
  * start position until the player stops (I stop it, the song or the last pass of Play looped ends), the recording
@@ -62,6 +65,8 @@ public class TGRecordAction extends TGActionBase {
 			return;
 		}
 		List<TGTrack> tracks = session.getArmedTracks(song);
+		Map<TGTrack, Integer> firstTakes = new LinkedHashMap<TGTrack, Integer>();
+		tracks.forEach(track -> firstTakes.put(track, track.getNextTakeNumber()));
 		TGRecordingVeto.getInstance(getContext());
 		session.setRecording(true);
 		try {
@@ -73,6 +78,7 @@ public class TGRecordAction extends TGActionBase {
 		} finally {
 			session.setRecording(false);
 		}
+		TGTakeScoring.getInstance(getContext()).scoreRecording(song, firstTakes);
 	}
 
 	private int record(TGActionContext context, TGSong song, TGAudioSession session, List<TGTrack> tracks) {
