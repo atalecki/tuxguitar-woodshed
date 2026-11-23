@@ -21,7 +21,7 @@
 
 	<properties>
 		<!-- the version TGDetectorPins pins -->
-		<onnxruntime.version>1.23.2</onnxruntime.version>
+		<onnxruntime.version>1.31.1</onnxruntime.version>
 	</properties>
 
 	<build>

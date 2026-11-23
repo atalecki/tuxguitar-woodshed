@@ -2,6 +2,7 @@ package app.tuxguitar.audio.detector.basicpitch;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -222,11 +223,13 @@ public class TestBasicPitchNotes {
 		assertEquals(2, notes.size());
 		assertEquals(TGBasicPitchNotes.time(10), notes.get(0).getStart());
 		assertEquals(TGBasicPitchNotes.time(41), notes.get(0).getEnd());
-		assertEquals(4100, notes.get(0).getStartPitch(), 1e-9);
+		assertEquals(4100 - 100.0 / 3, notes.get(0).getStartPitch(), 1e-9);
+		assertEquals(0.8, notes.get(0).getLoudness(), 1e-6);
+		assertTrue(notes.get(0).isContour());
 		assertEquals(TGBasicPitchNotes.time(30), notes.get(1).getStart());
-		assertEquals(6100, notes.get(1).getStartPitch(), 1e-9);
-		assertEquals(6100 - 100.0 / 3, notes.get(1).getPitch(), 1e-9);
-		assertArrayEquals(new double[] {6100, 6100 - 100.0 / 3}, new double[] {notes.get(1).getFurthest(true), notes.get(1).getFurthest(false)}, 1e-9);
+		assertEquals(6100 - 100.0 / 3, notes.get(1).getStartPitch(), 1e-9);
+		assertEquals(6100 - 200.0 / 3, notes.get(1).getPitch(), 1e-9);
+		assertArrayEquals(new double[] {6100 - 100.0 / 3, 6100 - 200.0 / 3}, new double[] {notes.get(1).getFurthest(true), notes.get(1).getFurthest(false)}, 1e-9);
 	}
 	@Test
 	public void aRiseCountsForTheLowestNoteAndEveryOnsetIsKeptFromFrameZero() {
@@ -354,5 +357,12 @@ public class TestBasicPitchNotes {
 		onsets[50][10] = 0.5f;
 		float[][] inferred = TGBasicPitchNotes.inferredOnsets(onsets, frames);
 		assertEquals(0.1f, inferred[22][41], 1e-6);
+	}
+	@Test
+	public void aNotesLoudnessIsTheMeanOfItsOwnFrames() {
+		on(40, 10, 21, 0.8f);
+		on(40, 15, 16, 0.3f);
+		frames[21][40] = 0.2f;
+		assertEquals((0.8f * 10 + 0.3f) / 11, TGBasicPitchNotes.amplitude(frames, new TGBasicPitchNotes.Event(10, 21, 61)), 1e-6);
 	}
 }

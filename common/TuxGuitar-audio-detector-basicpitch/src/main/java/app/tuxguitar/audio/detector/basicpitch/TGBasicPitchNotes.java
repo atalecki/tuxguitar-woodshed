@@ -12,7 +12,8 @@
  * Changed by TuxGuitar: translated from Python, NumPy and SciPy to Java; only predict's defaults (onset threshold 0.5,
  * frame threshold 0.3, notes of more than 11 frames, onsets inferred, the melodia trick, no frequency limits, pitch
  * bends); a note is given as TuxGuitar's TGPlayedNote (its start and end in seconds, its pitch each frame in cents:
- * the MIDI note's plus its pitch bend in thirds of a semitone), not as MIDI; no MIDI file, sonification or amplitude.
+ * the MIDI note's plus its pitch bend in thirds of a semitone, less one third: measured a third sharp; its loudness
+ * Basic Pitch's amplitude, a contour note), not as MIDI; no MIDI file or sonification.
  */
 package app.tuxguitar.audio.detector.basicpitch;
 
@@ -29,7 +30,9 @@ import app.tuxguitar.audio.scoring.TGPlayedNote;
  * its frames stay at 0.3 or more (a dip shorter than 11 frames does not end it); then the melodia trick makes notes of
  * the strongest frames left, both ways from each; a note of 11 frames or fewer is dropped, and each note found clears
  * its frames and its neighbours' (a semitone either side). Each frame of a note has the pitch the contour peaks at near
- * it (within 25 thirds of a semitone, weighted by a Gaussian of 5). Frame n is at n × 256 ÷ 22050 s, less 10.3 ms for
+ * it (within 25 thirds of a semitone, weighted by a Gaussian of 5), less one third of a semitone (the contour reads a
+ * third sharp, measured on sines and plucked strings); its loudness is its frames' mean activation (Basic Pitch's
+ * amplitude). Frame n is at n × 256 ÷ 22050 s, less 10.3 ms for
  * each whole window of 172 frames before it (Basic Pitch's model_frames_to_time).
  */
 final class TGBasicPitchNotes {
@@ -43,6 +46,8 @@ final class TGBasicPitchNotes {
 	static final int NOTES = 88;
 	static final int CONTOUR_BINS = 264;
 	static final int BEND_REACH = 25;
+	// the contour's steps the bends are read sharp by
+	static final int CONTOUR_SHARP = 1;
 	// the window's offset model_frames_to_time takes away for each window of frames, with Basic Pitch's own 1.8 ms
 	static final double WINDOW_OFFSET = (TGBasicPitchWindows.FFT_HOP / (double) TGBasicPitchWindows.SAMPLE_RATE)
 		* (TGBasicPitchWindows.WINDOW_FRAMES - TGBasicPitchWindows.WINDOW / (double) TGBasicPitchWindows.FFT_HOP) + 0.0018;
@@ -78,7 +83,7 @@ final class TGBasicPitchNotes {
 	static List<TGPlayedNote> notes(TGPitchOutput output) {
 		List<TGPlayedNote> notes = new ArrayList<TGPlayedNote>();
 		for (Event event : events(output.frames, output.onsets)) {
-			notes.add(new TGPlayedNote(time(event.start), time(event.end), cents(output.contours, event)));
+			notes.add(new TGPlayedNote(time(event.start), time(event.end), cents(output.contours, event), amplitude(output.frames, event), true));
 		}
 		notes.sort(Comparator.comparingDouble(TGPlayedNote::getStart));
 		return notes;
@@ -243,9 +248,18 @@ final class TGBasicPitchNotes {
 	static double[] cents(float[][] contours, Event event) {
 		double[] cents = new double[event.end - event.start];
 		for (int frame = event.start; frame < event.end; frame++) {
-			cents[frame - event.start] = 100.0 * event.pitch + 100.0 / 3 * bend(contours[frame], event.pitch);
+			cents[frame - event.start] = 100.0 * event.pitch + 100.0 / 3 * (bend(contours[frame], event.pitch) - CONTOUR_SHARP);
 		}
 		return cents;
+	}
+
+	// Basic Pitch's amplitude: the mean of the note's frames
+	static float amplitude(float[][] frames, Event event) {
+		float sum = 0;
+		for (int frame = event.start; frame < event.end; frame++) {
+			sum += frames[frame][event.pitch - MIDI_OFFSET];
+		}
+		return sum / (event.end - event.start);
 	}
 
 	// in thirds of a semitone from the note: where the contour peaks within reach of it, weighted (the first of equals)

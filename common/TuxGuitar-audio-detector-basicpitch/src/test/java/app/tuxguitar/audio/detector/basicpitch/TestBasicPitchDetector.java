@@ -28,7 +28,7 @@ public class TestBasicPitchDetector {
 		for (int frame = 1; frame < TGBasicPitchWindows.WINDOW_FRAMES; frame++) {
 			frames[frame][48] = level(window[Math.min(frame * 256, window.length - 1)]);
 			onsets[frame][48] = Math.max(0, frames[frame][48] - frames[frame - 1][48]);
-			contours[frame][3 * 48] = 1;
+			contours[frame][3 * 48 + 1] = 1;
 		}
 		return new TGPitchOutput(frames, onsets, contours);
 	}
