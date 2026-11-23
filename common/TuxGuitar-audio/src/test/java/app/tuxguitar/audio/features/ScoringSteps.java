@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
+import java.util.function.LongToDoubleFunction;
 import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -19,6 +22,7 @@ import app.tuxguitar.audio.action.TGChooseTakeAction;
 import app.tuxguitar.audio.action.TGScoreTakeAction;
 import app.tuxguitar.audio.scoring.TGScoreReadings;
 import app.tuxguitar.audio.scoring.TGScoringPreset;
+import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakePlacement;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentContextAttributes;
@@ -42,6 +46,8 @@ public class ScoringSteps {
 
 	private final AudioWorld world;
 	private final RecordingSteps recording;
+	private final PluginSteps plugins;
+	private final PlaySteps play;
 	// what the player played last
 	private PlayerTones played = new PlayerTones();
 	// each time TuxGuitar asked which track: what it offered, and the one chosen first
@@ -49,9 +55,11 @@ public class ScoringSteps {
 	// the answer to the question, given the track chosen first: that one, unless I decline or name another
 	private UnaryOperator<TGTrack> answer = UnaryOperator.identity();
 
-	public ScoringSteps(AudioWorld world, RecordingSteps recording) {
+	public ScoringSteps(AudioWorld world, RecordingSteps recording, PluginSteps plugins, PlaySteps play) {
 		this.world = world;
 		this.recording = recording;
+		this.plugins = plugins;
+		this.play = play;
 	}
 
 	private TGTakeScoring scoring() {
@@ -78,9 +86,20 @@ public class ScoringSteps {
 		return text.equals("on");
 	}
 
+	// turned on through the install check (a note detector given, or installed), which must turn it on
 	@Given("I have turned {onOrOff} scoring my takes")
-	public void turnScoring(Boolean on) {
-		scoring().setOn(on);
+	public void turnScoring(Boolean on) throws TGScoringRefusal {
+		if (on) {
+			scoring().turnOn();
+		} else {
+			scoring().turnOff();
+		}
+		scoringIs(on);
+	}
+
+	@Then("scoring my takes is {onOrOff}")
+	public void scoringIs(Boolean on) {
+		assertEquals(on, scoring().isOn());
 	}
 
 	@Given("I have set the scoring preset to {word}")
@@ -94,16 +113,30 @@ public class ScoringSteps {
 	}
 
 	// the player plays along with what is about to be played (on the input channel of each audio track), as recording
-	// plays it
+	// plays it: notes as tones (Performance), or a track on Woodshed Guitar's dry voice (rendered first)
 	@When("I record from {position} {stop} while the player plays {}")
 	public void recordWhilePlaying(SongPosition from, RecordingStop stop, String text) {
+		Matcher woodshed = WoodshedVoice.PLAYS.matcher(text);
+		Function<TGTimeline, LongToDoubleFunction> playing = (woodshed.matches() ? this.woodshed(Integer.parseInt(woodshed.group(1)), from, stop) : timeline -> this.tones(timeline, text));
 		TGTimeline timeline = new TGTimeline(world.song(), TGSongTime.play(world.song(), MidiPlayer.getInstance(world.fixture().context).getMode(),
 			from.tick(world.song()), stop.tick(world.song()), stop.passes()), world.device().getSampleRate());
-		played = Performance.play(world, timeline, text);
+		LongToDoubleFunction signal = playing.apply(timeline);
 		Iterable<TGTrack> tracks = world.song()::getTracks;
 		StreamSupport.stream(tracks.spliterator(), false).filter(TGTrack::isAudio)
-			.forEach(track -> world.device().play(world.channel(track).getAudioInput().getChannel(0), played.signal()));
+			.forEach(track -> world.device().play(world.channel(track).getAudioInput().getChannel(0), signal));
 		recording.record(from, stop);
+	}
+
+	// the notes the text says, as tones the Test Detector knows
+	private LongToDoubleFunction tones(TGTimeline timeline, String text) {
+		played = Performance.play(world, timeline, text);
+		return played.signal();
+	}
+
+	// the track rendered now, played from where the timeline's first measure sounds
+	private Function<TGTimeline, LongToDoubleFunction> woodshed(int track, SongPosition from, RecordingStop stop) {
+		WoodshedVoice voice = WoodshedVoice.render(world, plugins, play, track, from, stop.tick(world.song()), "");
+		return timeline -> voice.at(timeline.getClock() + timeline.start(0));
 	}
 
 	@Given("I have recorded from {position} {stop} while the player plays {}")
@@ -155,7 +188,7 @@ public class ScoringSteps {
 		return found;
 	}
 
-	private TGTakeScore result(int take, int number) {
+	TGTakeScore result(int take, int number) {
 		TGTakeScore score = world.track(number).getTakeScore(take(take, number));
 		assertNotNull(score, "take " + take + " of track " + number + " is scored");
 		return score;

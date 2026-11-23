@@ -160,9 +160,10 @@ public class TestTakeScoring {
 	}
 
 	@Test
-	public void withoutANoteDetectorScoringIsRefusedSayingWhy() {
+	public void withoutANoteDetectorScoringIsRefusedSayingWhy() throws java.io.IOException {
 		TGTake take = record(1, 2);
 		scoring.setDetector(null);
+		scoring.setInstall(new TGDetectorInstall(TGDetectorPins.PRODUCTION, java.nio.file.Files.createTempDirectory("none-"), null));
 		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, tab));
 		assertEquals("There is no note detector to hear the take with.", refused.getMessage());
 	}
@@ -216,7 +217,7 @@ public class TestTakeScoring {
 	}
 
 	@Test
-	public void withScoringOnTheTakesARecordingMadeAreScoredEachOnItsOwnAgainstTheTrackChosenOnce() {
+	public void withScoringOnTheTakesARecordingMadeAreScoredEachOnItsOwnAgainstTheTrackChosenOnce() throws TGScoringRefusal {
 		TGTrack lead = addTrack();
 		answer(tab);
 		TGTake older = record(1, 2);
@@ -226,7 +227,7 @@ public class TestTakeScoring {
 		TGTake second = record(2, 3, second2);
 		// the take of measure 2 begins with an F#4, the others hear it on beat 2
 		scoring.setDetector((samples, rate) -> Arrays.asList(new TGPlayedNote(samples[0] == 0.2f ? 0.0 : 0.5, 0.99, new double[] {6600})));
-		scoring.setOn(true);
+		scoring.turnOn();
 		scoring.scoreRecording(song, firstTakes(2));
 		assertEquals(Arrays.asList("1 3 first 1"), asked);
 		assertNull(audio.getTakeScore(older));
@@ -236,10 +237,10 @@ public class TestTakeScoring {
 	}
 
 	@Test
-	public void aRecordingThatMadeNoTakeAsksNothingAndATakeThatCannotBeScoredIsLeftUnscored() {
+	public void aRecordingThatMadeNoTakeAsksNothingAndATakeThatCannotBeScoredIsLeftUnscored() throws TGScoringRefusal {
 		addTrack();
 		answer(tab);
-		scoring.setOn(true);
+		scoring.turnOn();
 		scoring.scoreRecording(song, firstTakes(1));
 		assertEquals(new ArrayList<String>(), asked);
 		TGTake take = record(3, 4);
@@ -249,10 +250,10 @@ public class TestTakeScoring {
 	}
 
 	@Test
-	public void declinedOrWithoutATabTrackARecordingsTakesAreNotScored() {
+	public void declinedOrWithoutATabTrackARecordingsTakesAreNotScored() throws TGScoringRefusal {
 		addTrack();
 		answer(null);
-		scoring.setOn(true);
+		scoring.turnOn();
 		TGTake take = record(1, 2);
 		scoring.scoreRecording(song, firstTakes(1));
 		assertNull(audio.getTakeScore(take));

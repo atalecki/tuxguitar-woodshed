@@ -19,8 +19,11 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
  * Scoring takes against the tab, one per TuxGuitar: the setting scoring my takes (off until turned on) and its preset
- * (Normal until another is chosen), which the app keeps in its settings, not in the song; the note detector; the
- * question which tab track to score against, and the track chosen last. Scoring a take hears it with the note detector,
+ * (Normal until another is chosen), which the app keeps in its settings, not in the song; the note detector, given or
+ * installed (TuxGuitar's install until another is given) and the offer to download it (declined until the app asks);
+ * the question which tab track to score against, and the track chosen last. Turning scoring on goes through the install
+ * check: on with a note detector given or installed, else once I accept the offer to download it and it installs.
+ * Scoring a take hears it with the note detector (the installed one is loaded the first time, after the same check),
  * judges what it hears against the tab track's expected notes where the take is, and keeps the result with the take
  * on its audio track (in one place: keep).
  */
@@ -31,6 +34,8 @@ public final class TGTakeScoring {
 	private volatile boolean on;
 	private volatile TGScoringPreset preset = TGScoringPreset.NORMAL;
 	private volatile TGNoteDetector detector;
+	private volatile TGDetectorInstall install = TGDetectorInstall.production();
+	private volatile TGDetectorOffer offer = TGDetectorOffer.DECLINE;
 	private volatile TGScoringQuestion question = TGScoringQuestion.DECLINE;
 	private volatile Clock clock = Clock.systemDefaultZone();
 	private volatile TGTrack chosenLast;
@@ -43,8 +48,14 @@ public final class TGTakeScoring {
 		return this.on;
 	}
 
-	public void setOn(boolean on) {
-		this.on = on;
+	// on once there is a note detector: one given, or the one installed; when it is not installed (or is damaged), only
+	// once I accept the offer to download it and it installs; refused, saying why, when that download fails
+	public void turnOn() throws TGScoringRefusal {
+		this.on = (this.detector != null || this.installed());
+	}
+
+	public void turnOff() {
+		this.on = false;
 	}
 
 	public TGScoringPreset getPreset() {
@@ -57,6 +68,40 @@ public final class TGTakeScoring {
 
 	public void setDetector(TGNoteDetector detector) {
 		this.detector = detector;
+	}
+
+	public void setInstall(TGDetectorInstall install) {
+		this.install = install;
+	}
+
+	public void setOffer(TGDetectorOffer offer) {
+		this.offer = offer;
+	}
+
+	// whether the note detector is installed, once I accept the offer to download it when it is not (or is damaged)
+	private boolean installed() throws TGScoringRefusal {
+		TGDetectorState state = this.install.state();
+		return (state == TGDetectorState.INSTALLED || this.downloaded(state));
+	}
+
+	private boolean downloaded(TGDetectorState state) throws TGScoringRefusal {
+		if (!this.offer.accept(this.install.offer(state))) {
+			return false;
+		}
+		this.install.install();
+		return true;
+	}
+
+	// the note detector to hear with: the one given, else the one installed, loaded the first time; refused when there
+	// is none (not installed, and I decline the offer)
+	private TGNoteDetector detector() throws TGScoringRefusal {
+		if (this.detector == null && this.installed()) {
+			this.detector = this.install.load();
+		}
+		if (this.detector == null) {
+			throw TGScoringRefusal.of(TGScoringRefusal.NO_DETECTOR);
+		}
+		return this.detector;
 	}
 
 	public void setQuestion(TGScoringQuestion question) {
@@ -104,10 +149,7 @@ public final class TGTakeScoring {
 		if (expected.isEmpty()) {
 			throw TGScoringRefusal.of(TGScoringRefusal.NO_NOTES, tab.getNumber(), take.getNumber());
 		}
-		TGNoteDetector detector = this.detector;
-		if (detector == null) {
-			throw TGScoringRefusal.of(TGScoringRefusal.NO_DETECTOR);
-		}
+		TGNoteDetector detector = this.detector();
 		TGScoringPreset preset = this.preset;
 		TGJudgement judgement = TGJudge.judge(expected, detector.detect(mono(take), take.getSampleRate()), preset);
 		TGTakeScore score = new TGTakeScore(tab.getNumber(), preset.getName(), this.clock.millis(), judgement.getTuning(), judgement.getVerdicts(), extraNotes(placement, judgement));
@@ -136,8 +178,8 @@ public final class TGTakeScoring {
 	}
 
 	// when scoring my takes is on: the takes a recording made (on each armed track, those numbered from the number given
-	// on), oldest first, each scored on its own against the tab track chosen once (not asked when it made none); a take
-	// that cannot be scored is left unscored
+	// on), oldest first, each scored on its own against the tab track chosen once (not asked when it made none), with the
+	// note detector found once (none: all are left unscored); a take that cannot be scored is left unscored
 	public void scoreRecording(TGSong song, Map<TGTrack, Integer> firstTakes) {
 		List<TGTake> made = new ArrayList<TGTake>();
 		List<TGTrack> on = new ArrayList<TGTrack>();
@@ -146,7 +188,8 @@ public final class TGTakeScoring {
 			on.add(0, track);
 		}));
 		TGTrack tab = (this.on && !made.isEmpty() ? this.tabTrackOf(song) : null);
-		for (int index = 0; index < made.size() && tab != null; index++) {
+		boolean heard = (tab != null && this.hasDetector());
+		for (int index = 0; index < made.size() && heard; index++) {
 			this.scoreQuietly(on.get(index), made.get(index), tab);
 		}
 	}
@@ -157,6 +200,16 @@ public final class TGTakeScoring {
 		} catch (TGScoringRefusal refused) {
 			LOG.info("takes not scored: " + refused.getMessage());
 			return null;
+		}
+	}
+
+	// whether there is a note detector to hear with, found the first time (offering its download when it is not installed)
+	private boolean hasDetector() {
+		try {
+			return this.detector() != null;
+		} catch (TGScoringRefusal refused) {
+			LOG.info("takes not scored: " + refused.getMessage());
+			return false;
 		}
 	}
 

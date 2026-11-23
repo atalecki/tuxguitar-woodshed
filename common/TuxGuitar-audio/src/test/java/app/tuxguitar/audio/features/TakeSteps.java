@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.LongToDoubleFunction;
 
 import app.tuxguitar.audio.TGAudioSession;
@@ -54,12 +55,17 @@ public class TakeSteps {
 	// nothing armed)
 	@Given("track {int} has a take of {signal} from {position} to {position}")
 	public void hasATake(int number, String signal, SongPosition from, SongPosition to) {
+		hasATake(number, from, to.tick(world.song()), (device, timeline) -> Signals.parse(signal, world.song(), device, from.measure()));
+	}
+
+	// as above, the player playing what the signal gives, on the device and along the timeline of what is played
+	void hasATake(int number, SongPosition from, long stop, BiFunction<TestInterface, TGTimeline, LongToDoubleFunction> signal) {
 		TestInterface device = new TestInterface();
 		device.setSampleRate(world.device().getSampleRate());
 		device.hearNoChain();
-		TGTimeline timeline = new TGTimeline(world.song(), TGSongTime.play(world.song(), new MidiPlayerMode(), from.tick(world.song()), to.tick(world.song()), 1), device.getSampleRate());
+		TGTimeline timeline = new TGTimeline(world.song(), TGSongTime.play(world.song(), new MidiPlayerMode(), from.tick(world.song()), stop, 1), device.getSampleRate());
 		device.setPlayed(timeline);
-		device.play(world.channel(world.track(number)).getAudioInput().getChannel(0), Signals.parse(signal, world.song(), device, from.measure()));
+		device.play(world.channel(world.track(number)).getAudioInput().getChannel(0), signal.apply(device, timeline));
 		TGAudioSession session = TGAudioSession.getInstance(new TGContext());
 		session.setDevice(device);
 		TGRecording recording = new TGRecording(world.fixture().songManager, world.song(), session, 0);

@@ -4,7 +4,9 @@ import app.tuxguitar.util.TGMessagesManager;
 
 /**
  * Why a take cannot be scored, in TuxGuitar's language (the translation files' audio.scoring.refusal.*): there is no
- * tab track, the tab track has no notes where the take is, or there is no note detector to hear the take with.
+ * tab track, the tab track has no notes where the take is, or there is no note detector to hear the take with; the
+ * note detector could not be installed (its folder cannot be written, the download site cannot be reached, a download
+ * is damaged) or loaded.
  */
 public final class TGScoringRefusal extends Exception {
 
@@ -14,6 +16,12 @@ public final class TGScoringRefusal extends Exception {
 	// {0} the tab track's number, {1} the take's
 	static final String NO_NOTES = "audio.scoring.refusal.no-notes";
 	static final String NO_DETECTOR = "audio.scoring.refusal.no-detector";
+	// {0} the folder
+	static final String FOLDER = "audio.scoring.refusal.detector-folder";
+	static final String UNREACHABLE = "audio.scoring.refusal.download-unreachable";
+	static final String DAMAGED = "audio.scoring.refusal.download-damaged";
+	// {0} what went wrong
+	static final String NOT_LOADED = "audio.scoring.refusal.detector-not-loaded";
 
 	private TGScoringRefusal(String message) {
 		super(message);

@@ -996,14 +996,26 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   dry input, so its samples match what the player played sample for sample from where it starts: the Test Detector
   finds that place, then reports each tone that sounds in the take, cut to the take, in the take's seconds (start and
   end to the sample), its pitch every 5 ms exactly as played, through a bend, vibrato or glide.
-- **`@detector` scenarios** use the real one: **installed from the pinned files**, copied from a cache, the git-ignored
-  `common/TuxGuitar-audio-detector-basicpitch/detector-cache/`, which TuxGuitar's own installer fills the first time from
-  the pinned addresses (the network is needed once; a file that cannot be fetched, or differs from its pin, fails the
-  scenario: it is never skipped). They are left out of the normal run, as `@planned` ones are
+- **`@detector` scenarios** use the real one: **installed from the pinned files**, a note detector whose folder is a
+  cache, the git-ignored `common/TuxGuitar-audio-detector-basicpitch/detector-cache/`, which TuxGuitar's own installer
+  fills the first time from the pinned addresses (the network is needed once; a file that cannot be fetched, or differs
+  from its pin, fails the scenario: it is never skipped), with the detector code its module's build makes
+  (`target/classes`). They are left out of the normal run, as `@planned` ones are
   (`junit-platform.properties`), since they need the cache and the detector code built: run
   `mvn -f common/TuxGuitar-audio-detector-basicpitch/pom.xml package`, then
   `mvn -f common/TuxGuitar-audio/pom.xml test -Dtest=TestFeatures "-Dcucumber.filter.tags=@detector"`. Their
   thresholds are measured on Woodshed Guitar's dry voice (to be confirmed).
+- **How well the note detector hears** (measured 2026-11-23 by `MeasureDetector`, `src/test/resources/measure`, which
+  writes `target/detector-accuracy.txt`; Woodshed Guitar's dry voice, 44100 Hz, matched within 50 ms at the semitone):
+  every note of single-note parts, chords (20 of 21) and power chords heard at its semitone; onsets 1 to 8 ms early on
+  average, 35 ms at worst; extra notes an octave or a fifth from those played (4 in the 16-note part, 7 in four
+  six-string chords, none from sine tones); the top notes of a ringing chord heard about half as long as they ring, and
+  short notes about twice as long as written (the string's ring). Shortest notes: alternating two pitches, all at 100 ms,
+  14 of 16 at 75 ms, half at 62.5 ms; one pitch repeated, 15 of 16 at 167 ms, half at 125 ms (pairs merge). Pitch: the
+  contour's steps of 33.3 cents, and a step sharp: sine tones in tune, or 10 cents flat, read 33.3 cents sharp, 10 cents
+  sharp reads 33.3 sharp, 20 cents sharp reads 66.7 sharp (Woodshed Guitar itself is within 1 cent of its pitch). So
+  the semitone is right, but a tuning offset under a third of a semitone is not heard (the take's tuning reads about
+  35 cents sharp in tune): the `@detector @planned` scenario waits for a decision on how the pitch is found.
 - **Played notes** ("the player plays ..."): `the notes of track <n>` is each expected note as a sine of 0.4 at its
   pitch, from where it should start, held for its written length less 10 ms (so repeated notes are heard apart), a
   chord's notes together, as heard by the player at the output (so it lands on the beat in the take); changed by `with
