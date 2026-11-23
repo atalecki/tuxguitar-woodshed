@@ -901,9 +901,9 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   limit. An expected note left without one pairs, as a **wrong pitch**, with the played note not yet paired that
   starts nearest it within its early/late limit. Any left after that is **missed**. A played note left unpaired is an
   **extra note** when it starts inside the take's measures; a note played before them (during the Count In) is not,
-  nor is an **overtone**: a played note left unpaired that starts while a louder played note sounds, 12, 19 or 24
-  semitones above it (an octave, an octave and a fifth, two octaves), within 50 cents. The trade-off: a stray note
-  played exactly that far above a louder note that sounds is not caught. A played note paired with an expected note is
+  nor is an **overtone**: a played note left unpaired that sounds at the same moment as a louder played note (the two
+  overlap in time), 12, 19 or 24 semitones above it (an octave, an octave and a fifth, two octaves), within 50 cents.
+  The trade-off: a stray note played exactly that far above a louder note that still sounds is not caught. A played note paired with an expected note is
   never an overtone.
 - **Presets**:
 
