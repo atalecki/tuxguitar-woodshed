@@ -877,9 +877,19 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   take, and its **written length**, how long it sounds in seconds at the tempo it was recorded at (Percentage of Tempo
   included), a tied note's added, letting ring through what it rings through, staccato halved (a palm mute or a dead
   note, which TuxGuitar plays shorter, keeps its note's own length).
-- **Played note**: a note the note detector hears in the take: its start, its end (**held** is end minus start) and its
-  pitch, moment by moment, in cents. Its pitch, where one pitch is meant (tuning, pairing, a wrong pitch's reading), is
-  the median of those; a bend pairs by its start pitch.
+- **Played note**: a note the note detector hears in the take: its start, its end (**held** is end minus start), its
+  pitch, moment by moment, in cents, its **loudness** (from 0 to 1: the real detector's note activation; a Test
+  Detector tone's level) and whether its pitch is **fine** or the **contour's** (see Fine pitch). Its pitch, where one
+  pitch is meant (tuning, pairing, a wrong pitch's reading), is the median of those; a bend pairs by its start pitch.
+- **Fine pitch**: when the note detector gives a note's pitch only by its contour (the real one: thirds of a semitone),
+  TuxGuitar reads the note's pitch itself from the take's own samples, at the take's rate: YIN (the cumulative mean
+  normalised difference of 30 ms of samples, its lowest dip read between lags by a parabola) at each moment the contour
+  gives, looking only within a semitone either side of the contour there, so it follows a bend, a vibrato or a slide; a
+  moment whose dip is not below 0.15 does not lock and takes the pitch of the nearest moment that did. A note keeps the
+  contour's pitch (a **contour** note, the fallback) when two or more expected notes sound at once while it sounds (a
+  chord, notes let ring together), or when fewer than half its moments lock. The real detector's contour is corrected
+  down by one step (33.3 cents: measured a step sharp) first. **Played notes reading** (of a measure): each played note
+  that starts in it, in the order they start (a lower pitch first), as `<note> fine` or `<note> contour`, joined by `, `.
 - **Tuning**: the take's tuning offset is the median, over its played notes, of each one's cents from the nearest
   semitone (A4 = 440 Hz). Pitches are judged after taking it away. **Tuning reading**: `in tune` under 10 cents, else
   `about <n> cents flat` (or `sharp`), n rounded to 5.
@@ -887,20 +897,26 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   pitch (within the preset's pitch tolerance) not yet paired whose start is nearest its own, within the early/late
   limit. An expected note left without one pairs, as a **wrong pitch**, with the played note not yet paired that
   starts nearest it within its early/late limit. Any left after that is **missed**. A played note left unpaired is an
-  **extra note** when it starts inside the take's measures; a note played before them (during the Count In) is not.
+  **extra note** when it starts inside the take's measures; a note played before them (during the Count In) is not,
+  nor is an **overtone**: a played note left unpaired that starts while a louder played note sounds, 12, 19 or 24
+  semitones above it (an octave, an octave and a fifth, two octaves), within 50 cents. The trade-off: a stray note
+  played exactly that far above a louder note that sounds is not caught. A played note paired with an expected note is
+  never an overtone.
 - **Presets**:
 
-  | Preset | On time | Early/late limit | Pitch tolerance | Length range |
+  | Preset | On time | Early/late limit | Pitch tolerance | Shortest |
   |---|---|---|---|---|
-  | Relaxed | 80 ms either way | 250 ms | 50 cents | 60% to 150% |
-  | Normal | 50 ms | 150 ms | 50 cents | 75% to 125% |
-  | Strict | 30 ms | 100 ms | 30 cents | 85% to 115% |
+  | Relaxed | 80 ms either way | 250 ms | 50 cents | 60% |
+  | Normal | 50 ms | 150 ms | 50 cents | 75% |
+  | Strict | 30 ms | 100 ms | 30 cents | 85% |
 
   Windows are in milliseconds as heard, whatever the Percentage of Tempo; bounds belong to the inside.
 - **Timing credit**: 1 when the note starts within the on-time window; beyond it, falling in a straight line to 0 at the
   early/late limit.
-- **Length credit**: 1 when held within the length range of the written length; held shorter, held divided by the
-  range's low end; held longer, the range's high end divided by held.
+- **Length credit**: 1 when held at least the preset's shortest share of the written length; held shorter, held divided
+  by that share. No note is judged long: every note is judged as if let ring (a string rings on after it is played). A
+  chord's notes (expected notes that start together) are each judged by the longest held of the chord's notes played at
+  their pitch, since its top strings fade first.
 - **A note's points**: 0 for a wrong pitch or a missed note; else 0.6 + 0.25 × timing credit + 0.15 × length credit.
 - **Score**: (the expected notes' points − 0.5 per extra note) ÷ the number of expected notes × 100, at least 0.
   **Pitch**: the expected notes with the right pitch ÷ the expected notes × 100. **Timing**: the timing credits (0 for a
@@ -918,7 +934,6 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   | ghost note | left out when missed (not counted at all, read `not scored`); scored as any note when played |
   | palm mute | never short |
   | staccato | written length halved |
-  | let ring | never long |
   | bend, tremolo bar dive or rise | its start pitch pairs it; it is right only if the played pitch also reaches the bend's furthest point (within the pitch tolerance) before the note ends |
   | slide | start and pitch as any note; never short; played notes that start while it glides are not extra notes |
   | vibrato | its pitch is the played note's median, with 25 cents more tolerance |
@@ -930,7 +945,8 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
 
   Dead notes, grace notes, trills and tremolo picking are not judged on length.
 - **Verdict reading**: `right`; else what is off, joined by `, `: `early <n> ms` or `late <n> ms` (beyond the on-time
-  window, n rounded to 5), `short <p>%` or `long <p>%` (held ÷ written length, whole percent); or `wrong pitch (played
+  window, n rounded to 5), `short <p>%` (held ÷ written length, whole percent; a chord's note, its chord's longest held);
+  or `wrong pitch (played
   <note>)` (the nearest semitone, `+<c> cents` or `-<c> cents` added when within a semitone of the expected pitch but
   outside the tolerance), `wrong pitch (bent to <note>, expected <note>)`, `wrong pitch (trill without <note>)`;
   `missed`; `not scored`; `changed since scoring`. Notes are named with sharps, octave from C (E4 = MIDI 64).
@@ -960,16 +976,20 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   (`nmp.onnx`, ICASSP 2022, Apache-2.0), run by Microsoft's ONNX Runtime for Java (MIT, CPU); the take is mixed to mono
   and resampled to 22050 Hz for it (anti-aliased), cut into Basic Pitch's windows with their overlap, and its notes made
   as Basic Pitch makes them (onsets 0.5, frames 0.3, notes of at least 127.7 ms), each note's pitch moment by moment its
-  pitch contour (a third of a semitone a step, one value per 11.6 ms frame).
+  pitch contour (a third of a semitone a step, one value per 11.6 ms frame) corrected down by one step, its loudness
+  Basic Pitch's amplitude (the note's mean frame activation): contour notes, whose fine pitch TuxGuitar then reads.
 - **The pinned files**: what the note detector downloads, each at a pinned address, size and SHA-256:
 
   | File | From | Bytes | SHA-256 |
   |---|---|---|---|
-  | `onnxruntime-1.23.2.jar` | Maven Central, `https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.23.2/onnxruntime-1.23.2.jar` | 75255976 | `e0ab4a1af57d2da09097202f2dfd691e390c82e81183314788ccde4cf7c3cc38` |
+  | `onnxruntime-1.31.1.jar` | Maven Central, `https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.31.1/onnxruntime-1.31.1.jar` | 50942631 | `854b4fae9b5202371eb8cd978d2e872eafb75664ef2db2f3c91f2b095b518b62` |
   | `nmp.onnx` | Spotify's basic-pitch at tag `v0.4.0`, `https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx` | 230444 | `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec` |
 
-  72.0 MB in all (a MB is 1048576 bytes; the offer reads one decimal). ONNX Runtime 1.23.2 is the last whose jar holds
-  macOS on Intel (`osx-x64`) beside Windows x64, Linux x64 and arm64 and macOS arm64.
+  48.8 MB in all (a MB is 1048576 bytes; the offer reads one decimal). ONNX Runtime 1.31.1 holds Windows x64, Linux x64
+  and arm64, and macOS arm64 only. On **a computer it does not hold** (an Intel Mac, Windows on arm, any other) the note
+  detector is not available: turning on scoring my takes, or scoring a take without a note detector, is refused saying
+  `The note detector is not available on this computer.`, and nothing is offered or downloaded. Which computer it is
+  (the system's name and processor) is a seam the scenarios set ("this computer is a Mac with an Intel processor").
 - **Installing the note detector**: only once I agree to the offer (nothing is asked of the download site before). Each
   pinned file is downloaded into the **note detector's folder**, `note-detector` in TuxGuitar's user folder (where its
   settings are), as a part file; once all are there and each has its pinned size and SHA-256, they take their names.
@@ -995,7 +1015,10 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   only the take's samples. The player's tones are kept as they are played, on the audio device's clock; a take is the
   dry input, so its samples match what the player played sample for sample from where it starts: the Test Detector
   finds that place, then reports each tone that sounds in the take, cut to the take, in the take's seconds (start and
-  end to the sample), its pitch every 5 ms exactly as played, through a bend, vibrato or glide.
+  end to the sample), its pitch every 5 ms exactly as played, through a bend, vibrato or glide (fine notes), its
+  loudness the tone's level. **The Test Detector hearing by the contour** reports the same tones as the real detector
+  pitches them: every 11.6 ms, the tone's pitch then rounded to a third of a semitone, contour notes, so TuxGuitar's fine
+  pitch reads them from the take.
 - **`@detector` scenarios** use the real one: **installed from the pinned files**, a note detector whose folder is a
   cache, the git-ignored `common/TuxGuitar-audio-detector-basicpitch/detector-cache/`, which TuxGuitar's own installer
   fills the first time from the pinned addresses (the network is needed once; a file that cannot be fetched, or differs
@@ -1015,15 +1038,17 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   contour's steps of 33.3 cents, and a step sharp: sine tones in tune, or 10 cents flat, read 33.3 cents sharp, 10 cents
   sharp reads 33.3 sharp, 20 cents sharp reads 66.7 sharp (Woodshed Guitar itself is within 1 cent of its pitch). So
   the semitone is right, but a tuning offset under a third of a semitone is not heard (the take's tuning reads about
-  35 cents sharp in tune): the `@detector @planned` scenario waits for a decision on how the pitch is found.
+  35 cents sharp in tune). These are the figures before the fine pitch, the overtones and the length rule (2026-11-23,
+  ONNX Runtime 1.23.2); the figures after them follow.
 - **Played notes** ("the player plays ..."): `the notes of track <n>` is each expected note as a sine of 0.4 at its
   pitch, from where it should start, held for its written length less 10 ms (so repeated notes are heard apart), a
   chord's notes together, as heard by the player at the output (so it lands on the beat in the take); changed by `with
   <name>'s note <change>` (`<n> ms late` or `early`, `at fret <f>`, `held for <n> ms`, `<c> cents sharp` or `flat`,
   `as <note>`, `bent up <n> semitones over its first half`, `gliding up to fret <f> over its last half`, `with a
   vibrato of <c> cents either way`, `as <note> and <note> in turn, in sixteenths`, `left out`, `as a <f> Hz tone for <n>
-  ms`), `without <name>'s note` (on string <s>, for one note of a chord), `and a <note> at <position> +<n> ms for an
-  eighth`, or `, <c> cents flat` for every note. **Track 2 has a take of track 1 played by Woodshed Guitar's dry voice**:
+  ms`, `quiet`: at a level of 0.1), `with <name>'s note on string <s> <change>` (one note of a chord), `without
+  <name>'s note` (on string <s>, for one note of a chord), `and a <note> at <position> +<n> ms for an eighth` (`and a
+  quiet <note> ...`: at a level of 0.1), or `, <c> cents flat` for every note. **Track 2 has a take of track 1 played by Woodshed Guitar's dry voice**:
   the take is track 1's notes rendered offline through Woodshed Guitar with no profile (from where the take starts to
   where it ends, every other track silent), as if recorded at the song's tempo; `, with <name>'s note at fret <f>`
   (`, <name>'s at fret <f>` and `and <name>'s at fret <f>` for more) renders those notes at that fret instead, the tab

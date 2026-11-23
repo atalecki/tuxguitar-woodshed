@@ -14,7 +14,7 @@ Feature: The note detector
   Scenario: turning on scoring without the detector offers to download it, saying how large it is
     Given the note detector is not installed
     When I turn on scoring my takes
-    Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (72.0 MB)?"
+    Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?"
     And scoring my takes is off until I answer
     And the test site was asked for nothing until I answered
 
@@ -79,7 +79,17 @@ Feature: The note detector
     Given the note detector has been installed
     And one byte of its model file has changed
     When I turn on scoring my takes
-    Then TuxGuitar offers to download the note detector, saying "The note detector is damaged. Download it again (72.0 MB)?"
+    Then TuxGuitar offers to download the note detector, saying "The note detector is damaged. Download it again (48.8 MB)?"
+
+  Scenario: on a computer ONNX Runtime does not run on, turning on scoring is refused and nothing is downloaded
+    Given this computer is a Mac with an Intel processor
+    And the note detector is not installed
+    And I will accept the download of the note detector
+    When I turn on scoring my takes
+    Then I am told "The note detector is not available on this computer."
+    And TuxGuitar did not offer to download the note detector
+    And the test site was asked for nothing
+    And scoring my takes is off
 
   # Scoring a take with it
 
@@ -93,7 +103,7 @@ Feature: The note detector
     And the note detector is not installed
     And I will decline the download of the note detector
     When I score take 1 of track 2 against track 1
-    Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (72.0 MB)?"
+    Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?"
     And the action is refused, saying "There is no note detector to hear the take with."
     And the test site was asked for nothing
 
@@ -109,7 +119,7 @@ Feature: The note detector
     And one byte of its model file has changed
     And I will decline the download of the note detector
     When I score take 1 of track 2 against track 1
-    Then TuxGuitar offers to download the note detector, saying "The note detector is damaged. Download it again (72.0 MB)?"
+    Then TuxGuitar offers to download the note detector, saying "The note detector is damaged. Download it again (48.8 MB)?"
     And the action is refused, saying "There is no note detector to hear the take with."
 
   # Hearing real notes: Basic Pitch on a plucked string, installed from the pinned files (see the README, @detector).
@@ -185,9 +195,9 @@ Feature: The note detector
     Then take 1 of track 2's pitch score is at least 95
     And take 1 of track 2's timing score is at least 95
 
-  # The real detector's pitch is its contour's: a third of a semitone a step, and measured a step sharp (README), so
-  # an in-tune guitar reads about 35 cents sharp. Planned until the user decides how the pitch is to be found.
-  @detector @planned
+  # The real detector's contour is a third of a semitone a step; TuxGuitar reads each single note's pitch finely from
+  # the take (README, Fine pitch)
+  @detector
   Scenario: a part played in tune by Woodshed Guitar reads in tune
     Given the note detector is installed from the pinned files
     And the VST3 folders hold the test plugins and TuxGuitar's own plugins
@@ -198,3 +208,35 @@ Feature: The note detector
     And track 2 has a take of track 1 played by Woodshed Guitar's dry voice from measure 1 beat 1 to the end of measure 4
     When I score take 1 of track 2 against track 1
     Then take 1 of track 2's tuning reads "in tune"
+
+  @detector
+  Scenario: a take played 20 cents flat reads about 20 cents flat
+    Given the note detector is installed from the pinned files
+    And I have set the MIDI Port to "TuxGuitar Synthesizer"
+    And I have set the audio device to "Test Interface"
+    And track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0 | m3: q 3:0, q 3:2, q 4:2, q 4:0 | m4: h 1:3, h 1:0"
+    And I have added an audio track recording input channel 1
+    And I have armed track 2
+    And I have turned on scoring my takes
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1, 20 cents flat
+    Then take 1 of track 2's pitch score is at least 95
+    And take 1 of track 2's tuning reads "about 20 cents flat"
+
+  @detector
+  Scenario Outline: one note 40 cents sharp is read 40 cents sharp
+    Given the note detector is installed from the pinned files
+    And I have set the MIDI Port to "TuxGuitar Synthesizer"
+    And I have set the audio device to "Test Interface"
+    And track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0 | m3: q 3:0, q 3:2, q 4:2, q 4:0 | m4: h 1:3, h 1:0"
+    And I have added an audio track recording input channel 1
+    And I have armed track 2
+    And I have turned on scoring my takes
+    And I have set the scoring preset to <preset>
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b2's note 40 cents sharp
+    Then the verdict of m1b2 1:2 in take 1 of track 2 reads "<verdict>"
+    And take 1 of track 2's tuning reads "in tune"
+
+    Examples:
+      | preset | verdict                            |
+      | Normal | right                              |
+      | Strict | wrong pitch (played F#4 +40 cents) |

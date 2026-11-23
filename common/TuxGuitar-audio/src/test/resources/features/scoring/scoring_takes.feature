@@ -1,6 +1,6 @@
 Feature: Scoring takes against the tab
   When I have turned on scoring my takes, every take a recording makes is compared with a tab track: TuxGuitar hears
-  the notes I played and gives each note of the tab a verdict (right, early or late, short or long, wrong pitch,
+  the notes I played and gives each note of the tab a verdict (right, early or late, short, wrong pitch,
   missed), counts the notes I played that the tab does not have (extra notes), and gives the take a score from 0 to
   100. Which tab track it compares with is asked once per recording. The result is part of the song: it is saved,
   undoable, and replaced when I score the take again.
@@ -129,7 +129,7 @@ Feature: Scoring takes against the tab
       | 375 ms | right      | score 100: pitch 100, timing 100, length 100; against track 1, Normal |
       | 625 ms | right      | score 100: pitch 100, timing 100, length 100; against track 1, Normal |
       | 250 ms | short 50%  | score 100: pitch 100, timing 100, length 98; against track 1, Normal  |
-      | 900 ms | long 180%  | score 100: pitch 100, timing 100, length 98; against track 1, Normal  |
+      | 900 ms | right      | score 100: pitch 100, timing 100, length 100; against track 1, Normal |
 
   Scenario: a chord is scored note by note
     When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 without m3b1's note on string 4
@@ -175,6 +175,90 @@ Feature: Scoring takes against the tab
     And take 1 of track 2's measures read "m1: 100, m2: 100"
     And the verdict of m2b1 2:0 in take 2 of track 2 reads "wrong pitch (played C4)"
 
+  Scenario: a chord's notes are judged short by its longest-heard note, as its top strings fade first
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m3b1's note on string 1 held for 300 ms
+    Then take 1 of track 2's verdicts for measure 3 read "m3b1 6:0 right, m3b1 5:2 right, m3b1 4:2 right, m3b1 3:1 right, m3b1 2:0 right, m3b1 1:0 right"
+
+  Scenario: a chord whose every note is cut short is short
+    Given track 1 holds "m1: w 6:0 5:2 4:2 3:1 2:0 1:0"
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b1's note held for 500 ms
+    Then take 1 of track 2's verdicts for measure 1 read "m1b1 6:0 short 25%, m1b1 5:2 short 25%, m1b1 4:2 short 25%, m1b1 3:1 short 25%, m1b1 2:0 short 25%, m1b1 1:0 short 25%"
+
+  # Overtones: a note heard above a louder one sounding
+
+  Scenario Outline: a quieter note an octave, an octave and a fifth or two octaves above a louder note sounding is an overtone, not an extra note
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 and a quiet <note> at m2b4 +20 ms for an eighth
+    Then take 1 of track 2 has no extra notes
+    And take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+
+    Examples:
+      | note |
+      | E5   |
+      | B5   |
+      | E6   |
+
+  Scenario: a quieter note at another interval above a louder note sounding is an extra note
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 and a quiet F5 at m2b4 +20 ms for an eighth
+    Then take 1 of track 2's extra notes read "F5 at m2b4 +20 ms"
+
+  Scenario: a note an octave above a note no louder is an extra note
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 and an E5 at m2b4 +20 ms for an eighth
+    Then take 1 of track 2's extra notes read "E5 at m2b4 +20 ms"
+
+  Scenario: a note an octave above a louder note that has stopped sounding is an extra note
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 and a quiet F#5 at m1b3 +20 ms for an eighth
+    Then take 1 of track 2's extra notes read "F#5 at m1b3 +20 ms"
+
+  # the trade-off of ignoring overtones
+  Scenario: a stray note played exactly an octave above a louder note sounding is not caught
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 and a quiet E5 at m1b1 +100 ms for an eighth
+    Then take 1 of track 2 has no extra notes
+
+  Scenario: a note the tab has is never taken for an overtone, even an octave above a louder one
+    Given track 1 holds "m1: w 4:2 1:0 | m2: w 1:2 | m3: w 1:3 | m4: w 1:5"
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b1's note on string 1 quiet
+    Then take 1 of track 2's verdicts for measure 1 read "m1b1 4:2 right, m1b1 1:0 right"
+
+  # The fine pitch: a note detector that gives only the contour (thirds of a semitone), read finely from the take
+
+  Scenario: a take played 20 cents flat and heard by the contour reads about 20 cents flat, its notes pitched finely
+    Given the note detector is the Test Detector hearing by the contour
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1, 20 cents flat
+    Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+    And take 1 of track 2's tuning reads "about 20 cents flat"
+    And take 1 of track 2's played notes in measure 1 read "E4 fine, F#4 fine, G4 fine, A4 fine"
+
+  Scenario Outline: one note 40 cents sharp, heard by the contour, is read 40 cents sharp
+    Given the note detector is the Test Detector hearing by the contour
+    And I have set the scoring preset to <preset>
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b2's note 40 cents sharp
+    Then the verdict of m1b2 1:2 in take 1 of track 2 reads "<verdict>"
+    And take 1 of track 2's tuning reads "in tune"
+
+    Examples:
+      | preset | verdict                            |
+      | Normal | right                              |
+      | Strict | wrong pitch (played F#4 +40 cents) |
+
+  Scenario: the notes of a chord, heard by the contour, keep the contour's pitch
+    Given the note detector is the Test Detector hearing by the contour
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
+    Then take 1 of track 2's played notes in measure 3 read "E2 contour, B2 contour, E3 contour, G#3 contour, B3 contour, E4 contour"
+    And take 1 of track 2's played notes in measure 4 read "G4 fine, E4 fine"
+    And take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+
+  Scenario Outline: a bend and a vibrato heard by the contour are judged by the fine pitch moment by moment
+    Given the note detector is the Test Detector hearing by the contour
+    And track 1's note on m1b2 string 1 has <effect>
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b2's note <played>
+    Then the verdict of m1b2 1:2 in take 1 of track 2 reads "<verdict>"
+
+    Examples:
+      | effect      | played                                  | verdict                                |
+      | a full bend | bent up 2 semitones over its first half | right                                  |
+      | a full bend | bent up 1 semitone over its first half  | wrong pitch (bent to G4, expected G#4) |
+      | vibrato     | with a vibrato of 40 cents either way   | right                                  |
+
   # Tab effects
 
   Scenario Outline: tab effects are scored by their own rules
@@ -190,7 +274,7 @@ Feature: Scoring takes against the tab
       | a ghost note                        | as written                                 | right                                  | none   |
       | palm mute                           | held for 100 ms                            | right                                  | none   |
       | staccato                            | held for 250 ms                            | right                                  | none   |
-      | staccato                            | held for 490 ms                            | long 196%                              | none   |
+      | staccato                            | held for 490 ms                            | right                                  | none   |
       | let ring                            | held for 1500 ms                           | right                                  | none   |
       | a full bend                         | bent up 2 semitones over its first half    | right                                  | none   |
       | a full bend                         | bent up 1 semitone over its first half     | wrong pitch (bent to G4, expected G#4) | none   |
