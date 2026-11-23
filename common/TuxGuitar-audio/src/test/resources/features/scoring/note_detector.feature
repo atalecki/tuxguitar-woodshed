@@ -125,7 +125,7 @@ Feature: The note detector
   # Hearing real notes: Basic Pitch on a plucked string, installed from the pinned files (see the README, @detector).
   # Thresholds are measured on Woodshed Guitar's dry voice (README, "How well the note detector hears"), to be
   # confirmed: it hears every note of these parts at its pitch and on time; of the notes it hears that were not played,
-  # overtones are not extra notes, but a note an octave below a low string (E1 under the open E2) is.
+  # overtones are not extra notes, nor are ghosts an octave below a low string (E1 under the open E2).
 
   @detector
   Scenario: once installed, the real detector scores a take recorded through the Test Interface
@@ -141,10 +141,10 @@ Feature: The note detector
     Then take 1 of track 2's score is at least 95
     And take 1 of track 2's pitch score is at least 95
     And take 1 of track 2's timing score is at least 95
-    And take 1 of track 2 has at most 1 extra note
+    And take 1 of track 2 has no extra notes
 
   @detector
-  Scenario: a part played as written by Woodshed Guitar scores at least 95, every note at its pitch and on time
+  Scenario: a part played as written by Woodshed Guitar scores at least 95 with no extra notes, every note at its pitch and on time
     Given the note detector is installed from the pinned files
     And the VST3 folders hold the test plugins and TuxGuitar's own plugins
     And I have set the MIDI Port to "TuxGuitar Synthesizer"
@@ -156,7 +156,7 @@ Feature: The note detector
     Then take 1 of track 2's score is at least 95
     And take 1 of track 2's pitch score is at least 95
     And take 1 of track 2's timing score is at least 95
-    And take 1 of track 2 has at most 1 extra note
+    And take 1 of track 2 has no extra notes
 
   @detector
   Scenario: three wrong notes played by Woodshed Guitar are the three wrong pitches

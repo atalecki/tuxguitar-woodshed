@@ -219,6 +219,42 @@ Feature: Scoring takes against the tab
     When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b1's note on string 1 quiet
     Then take 1 of track 2's verdicts for measure 1 read "m1b1 4:2 right, m1b1 1:0 right"
 
+  # Ghosts: a note heard an octave below a louder one sounding (the real detector hears one under a low string)
+
+  Scenario: a quieter note an octave below a louder note sounding is a ghost, not an extra note
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 and a quiet E3 at m2b4 +20 ms for an eighth
+    Then take 1 of track 2 has no extra notes
+    And take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+
+  Scenario: a quieter note two octaves below a louder note sounding is an extra note
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 and a quiet E2 at m2b4 +20 ms for an eighth
+    Then take 1 of track 2's extra notes read "E2 at m2b4 +20 ms"
+
+  Scenario: a tab note heard only as a ghost an octave below a louder note is missed, not a wrong pitch
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m3b1's note on string 1 as E1 and quiet
+    Then take 1 of track 2's verdicts for measure 3 read "m3b1 6:0 right, m3b1 5:2 right, m3b1 4:2 right, m3b1 3:1 right, m3b1 2:0 right, m3b1 1:0 missed"
+    And take 1 of track 2 has no extra notes
+
+  # the trade-off of ignoring ghosts
+  Scenario: a stray note played exactly an octave below a louder note sounding is not caught
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 and a quiet E3 at m1b1 +100 ms for an eighth
+    Then take 1 of track 2 has no extra notes
+
+  # When the notes start: where TuxGuitar plays them
+
+  Scenario: a measure of swung eighths, played as TuxGuitar plays it, is all on time
+    Given track 1 holds "m1: e 1:0, e 1:2, e 1:3, e 1:5, e 1:3, e 1:2, e 1:0, e 1:2"
+    And measure 1 has a triplet feel of eighths
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes TuxGuitar plays for track 1
+    Then take 1 of track 2's verdicts for measure 1 read "m1b1 1:0 right, m1b1.5 1:2 right, m1b2 1:3 right, m1b2.5 1:5 right, m1b3 1:3 right, m1b3.5 1:2 right, m1b4 1:0 right, m1b4.5 1:2 right"
+    And take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+
+  Scenario: a chord strummed down, played as TuxGuitar plays it, is all on time
+    Given track 1's beat m3b1 is strummed down
+    When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes TuxGuitar plays for track 1
+    Then take 1 of track 2's verdicts for measure 3 read "m3b1 6:0 right, m3b1 5:2 right, m3b1 4:2 right, m3b1 3:1 right, m3b1 2:0 right, m3b1 1:0 right"
+    And take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+
   # The fine pitch: a note detector that gives only the contour (thirds of a semitone), read finely from the take
 
   Scenario: a take played 20 cents flat and heard by the contour reads about 20 cents flat, its notes pitched finely
@@ -280,7 +316,9 @@ Feature: Scoring takes against the tab
       | a full bend                         | bent up 1 semitone over its first half     | wrong pitch (bent to G4, expected G#4) | none   |
       | a slide                             | gliding up to fret 3 over its last half    | right                                  | none   |
       | vibrato                             | with a vibrato of 40 cents either way      | right                                  | none   |
-      | a trill with fret 3                 | as F#4 and G4 in turn, in sixteenths       | right                                  | none   |
+      | a full bend and vibrato             | bent up 2 semitones over its first half and with a vibrato of 60 cents either way | right | none |
+      | a full bend and vibrato             | bent up 1 semitone over its first half and with a vibrato of 60 cents either way  | wrong pitch (bent to G4, expected G#4) | none |
+      | a trill with fret 3                | as F#4 and G4 in turn, in sixteenths       | right                                  | none   |
       | a trill with fret 3                 | as F#4 only                                | wrong pitch (trill without G4)         | none   |
       | tremolo picking                     | as F#4 in sixteenths                       | right                                  | none   |
       | a hammer-on                         | as written                                 | right                                  | none   |

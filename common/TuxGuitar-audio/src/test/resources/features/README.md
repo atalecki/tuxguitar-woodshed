@@ -869,14 +869,18 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   any time, whether the setting is on or not.
 - **Tab reading** (what a track holds): measures joined by ` | `, each `m<n>:` and its beats joined by `, `; a beat is
   its duration (`w` whole, `h` half, `q` quarter, `e` eighth, `s` sixteenth) and its notes as `<string>:<fret>`
-  joined by spaces (a chord), each note followed by its effects in words (`tied`, `natural harmonic`). Strings count
+  joined by spaces (a chord), each note followed by its effects in words (`tied`, `natural harmonic`). A measure may
+  have a **triplet feel** of eighths (or sixteenths); a beat **strummed down** (or up) has a stroke of a sixteenth,
+  the stroke dialog's default. Strings count
   from 1, the highest; a new guitar track is in standard tuning (string 1 E4, 2 B3, 3 G3, 4 D3, 5 A2, 6 E2).
 - **Expected note**: a note of the tab track where the take is (in the measures the take covers, as the pass that
   recorded it played them), named `m<m>b<b> <string>:<fret>` (`m1b2 1:2`; a grace note `m1b2 grace 1:4`): its
   **pitch**, the one TuxGuitar plays for it (fret, string tuning and the track's transposition), its **start** in the
-  take, and its **written length**, how long it sounds in seconds at the tempo it was recorded at (Percentage of Tempo
-  included), a tied note's added, letting ring through what it rings through, staccato halved (a palm mute or a dead
-  note, which TuxGuitar plays shorter, keeps its note's own length).
+  take, where TuxGuitar plays it (a measure's triplet feel swinging its beat, a beat's stroke delaying each string as
+  TuxGuitar strums it), and its **written length**, how long it sounds in seconds at the tempo it was recorded at (Percentage of Tempo
+  included), as TuxGuitar plays it (a triplet feel's swung length, a stroke's delay taken off), a tied note's added,
+  letting ring through what it rings through, staccato halved (a palm mute or a dead note, which TuxGuitar plays
+  shorter, keeps its note's own length).
 - **Played note**: a note the note detector hears in the take: its start, its end (**held** is end minus start), its
   pitch, moment by moment, in cents, its **loudness** (from 0 to 1: the real detector's note activation; a Test
   Detector tone's level) and whether its pitch is **fine** or the **contour's** (see Fine pitch). Its pitch, where one
@@ -899,12 +903,14 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
 - **Pairing**: each expected note, in the order they start (a lower string first), pairs with the played note at its
   pitch (within the preset's pitch tolerance) not yet paired whose start is nearest its own, within the early/late
   limit. An expected note left without one pairs, as a **wrong pitch**, with the played note not yet paired that
-  starts nearest it within its early/late limit. Any left after that is **missed**. A played note left unpaired is an
-  **extra note** when it starts inside the take's measures; a note played before them (during the Count In) is not,
-  nor is an **overtone**: a played note left unpaired that sounds at the same moment as a louder played note (the two
-  overlap in time), 12, 19 or 24 semitones above it (an octave, an octave and a fifth, two octaves), within 50 cents.
-  The trade-off: a stray note played exactly that far above a louder note that still sounds is not caught. A played note paired with an expected note is
-  never an overtone.
+  starts nearest it within its early/late limit, but for an overtone (it never pairs as a wrong pitch). Any left after
+  that is **missed**. A played note left unpaired is an **extra note** when it starts inside the take's measures; a
+  note played before them (during the Count In) is not, nor is an **overtone**: a played note that sounds at the same
+  moment as a louder played note (the two overlap in time), 12, 19 or 24 semitones above it (an octave, an octave and
+  a fifth, two octaves), or 12 below it (a **ghost** an octave below: the real detector hears one under a low string),
+  within 50 cents. The trade-off: a stray note played exactly that far above, or an octave below, a louder note that
+  still sounds is not caught, and a tab note heard only as such a note is missed. A played note paired with an expected
+  note at its pitch is never an overtone.
 - **Presets**:
 
   | Preset | On time | Early/late limit | Pitch tolerance | Shortest |
@@ -938,6 +944,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   | palm mute | never short |
   | staccato | written length halved |
   | bend, tremolo bar dive or rise | its start pitch pairs it; it is right only if the played pitch also reaches the bend's furthest point (within the pitch tolerance) before the note ends |
+  | bend (or tremolo bar) and vibrato | its start pitch pairs it, with the vibrato's tolerance; it is right only if its **held pitch** is within the pitch tolerance plus 25 cents of the bend's furthest point: the mean of the played pitch while the bend is written at that point (from the bend's first point there to its next point, or the note's end, as shares of the played note; the moment nearest that share when it is only one point), so the vibrato's swing either way evens out; a wrong one reads `bent to` the held pitch |
   | slide | start and pitch as any note; never short; played notes that start while it glides are not extra notes |
   | vibrato | its pitch is the played note's median, with 25 cents more tolerance |
   | harmonic | the pitch the harmonic sounds |
@@ -1056,9 +1063,11 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   <name>'s note <change>` (`<n> ms late` or `early`, `at fret <f>`, `held for <n> ms`, `<c> cents sharp` or `flat`,
   `as <note>`, `bent up <n> semitones over its first half`, `gliding up to fret <f> over its last half`, `with a
   vibrato of <c> cents either way`, `as <note> and <note> in turn, in sixteenths`, `left out`, `as a <f> Hz tone for <n>
-  ms`, `quiet`: at a level of 0.1), `with <name>'s note on string <s> <change>` (one note of a chord), `without
+  ms`, `quiet`: at a level of 0.1; joined by ` and `), `with <name>'s note on string <s> <change>` (one note of a chord), `without
   <name>'s note` (on string <s>, for one note of a chord), `and a <note> at <position> +<n> ms for an eighth` (`and a
-  quiet <note> ...`: at a level of 0.1), or `, <c> cents flat` for every note. **Track 2 has a take of track 1 played by Woodshed Guitar's dry voice**:
+  quiet <note> ...`: at a level of 0.1), or `, <c> cents flat` for every note. `The notes TuxGuitar plays for track
+  <n>` is each note TuxGuitar's playback sounds for the track (its MIDI notes, triplet feel and strokes as it plays
+  them, a song without repeats) as a sine of 0.4 at its key, from its start, held for its length less 10 ms. **Track 2 has a take of track 1 played by Woodshed Guitar's dry voice**:
   the take is track 1's notes rendered offline through Woodshed Guitar with no profile (from where the take starts to
   where it ends, every other track silent), as if recorded at the song's tempo; `, with <name>'s note at fret <f>`
   (`, <name>'s at fret <f>` and `and <name>'s at fret <f>` for more) renders those notes at that fret instead, the tab
