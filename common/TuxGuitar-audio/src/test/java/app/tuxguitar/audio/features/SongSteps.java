@@ -42,6 +42,7 @@ public class SongSteps {
 
 
 	@Given("I have repeated measures {int} to {int} once")
+	@Given("measures {int} to {int} are repeated once")
 	public void repeatMeasures(int first, int last) {
 		world.song().getMeasureHeader(first - 1).setRepeatOpen(true);
 		world.song().getMeasureHeader(last - 1).setRepeatClose(1);
@@ -84,6 +85,7 @@ public class SongSteps {
 	@Then("the undo is refused, saying {string}")
 	@Then("the redo is refused, saying {string}")
 	@Then("Record is refused, saying {string}")
+	@Then("the action is refused, saying {string}")
 	public void theRefusalReads(String refusal) {
 		assertEquals(refusal, world.refusal());
 	}

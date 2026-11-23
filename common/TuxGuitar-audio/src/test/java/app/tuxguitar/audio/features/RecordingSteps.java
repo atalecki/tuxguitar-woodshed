@@ -222,6 +222,7 @@ public class RecordingSteps {
 	}
 
 	@Given("I have turned Play looped on over measures {int} to {int}")
+	@Given("I have set the Loop Range to measures {int} to {int} and turned on Play looped")
 	public void turnPlayLoopedOn(int first, int last) {
 		MidiPlayerMode mode = MidiPlayer.getInstance(world.fixture().context).getMode();
 		mode.setLoop(true);

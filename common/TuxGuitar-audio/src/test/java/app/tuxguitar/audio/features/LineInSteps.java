@@ -68,6 +68,7 @@ public class LineInSteps {
 	}
 
 	@Given("I have set the Percentage of Tempo to {int}")
+	@Given("I have set Percentage of Tempo to {int}")
 	public void haveSetThePercentageOfTempo(int percent) {
 		setThePercentageOfTempo(percent);
 		assertTrue(world.succeeded());

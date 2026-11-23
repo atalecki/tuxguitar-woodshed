@@ -1,4 +1,3 @@
-@planned
 Feature: Scoring takes against the tab
   When I have turned on scoring my takes, every take a recording makes is compared with a tab track: TuxGuitar hears
   the notes I played and gives each note of the tab a verdict (right, early or late, short or long, wrong pitch,
@@ -237,30 +236,35 @@ Feature: Scoring takes against the tab
     When I score take 1 of track 2 against track 1
     Then take 1 of track 2 reads "score 99: pitch 100, timing 96, length 100; against track 1, Strict"
 
+  @planned
   Scenario: scoring a take can be undone on its own, and redone
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     When I undo
     Then take 1 of track 2 has no score
     And track 2's takes read "take 1: m1b1 to m5b1"
 
+  @planned
   Scenario: redoing the score brings it back
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     And I have undone
     When I redo
     Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
 
+  @planned
   Scenario: undoing the recording too takes its scores away with its takes
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     And I have undone
     When I undo
     Then track 2 has no takes
 
+  @planned
   Scenario: deleting a scored take deletes its score, and undoing brings both back
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     And I have deleted take 1 of track 2
     When I undo
     Then take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
 
+  @planned
   Scenario: a scored take's result opens again as it was
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 with m1b2's note 100 ms late
     And the clock read 2026-11-23 10:15 when it was scored
@@ -269,6 +273,7 @@ Feature: Scoring takes against the tab
     And the verdict of m1b2 1:2 in take 1 of track 2 reads "late 100 ms"
     And take 1 of track 2 was scored at 2026-11-23 10:15
 
+  @planned
   Scenario: a result whose tab has changed since says so, and hides the verdicts of the measures that changed
     Given I have recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     When I change track 1's note on m2b2 string 2 to fret 3
