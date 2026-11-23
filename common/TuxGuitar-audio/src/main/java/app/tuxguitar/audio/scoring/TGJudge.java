@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Predicate;
+import java.util.function.IntPredicate;
 import java.util.stream.IntStream;
 
 import app.tuxguitar.audio.scoring.TGExpectedNote.Rule;
@@ -13,19 +13,19 @@ import app.tuxguitar.song.models.TGNoteVerdict;
 /**
  * Judges the notes played in a take against the expected notes, by a preset (the README's Scoring glossary): the take's
  * tuning offset taken away from every pitch, each expected note in the order they start pairs with the nearest played
- * note at its pitch within its early/late limit, then, left without one, with the nearest of any pitch (a wrong pitch),
- * else it is missed (a ghost note: not scored); the played notes a slide, a trill or tremolo picking takes in are not
- * extra, nor is an overtone (a quieter note an octave, an octave and a fifth or two octaves above a louder note it
- * overlaps); every other played note left is left over (an extra note when it starts inside the take's
+ * note at its pitch within its early/late limit, then, left without one, with the nearest of any pitch but an overtone (a
+ * wrong pitch), else it is missed (a ghost note: not scored); the played notes a slide, a trill or tremolo picking takes
+ * in are not extra, nor is an overtone (a quieter note an octave, an octave and a fifth or two octaves above a louder
+ * note it overlaps, or an octave below it); every other played note left is left over (an extra note when it starts inside the take's
  * measures). Times are judged in milliseconds to a tenth. A pure function.
  */
 public final class TGJudge {
 
 	// the vibrato's pitch is judged with this much more tolerance, in cents
 	private static final double VIBRATO_TOLERANCE = 25;
-	// the intervals an overtone is heard at above a louder note sounding (an octave, an octave and a fifth, two octaves),
-	// in cents, within so many cents
-	private static final double[] OVERTONES = {1200, 1900, 2400};
+	// the intervals an overtone is heard at from a louder note sounding (an octave, an octave and a fifth, two octaves
+	// above; an octave below, as the real detector hears one under a low string), in cents, within so many cents
+	private static final double[] OVERTONES = {1200, 1900, 2400, -1200};
 	private static final double OVERTONE_TOLERANCE = 50;
 
 	private final List<TGExpectedNote> expected;
@@ -35,6 +35,8 @@ public final class TGJudge {
 	private final TGPlayedNote[] atPitch;
 	private final TGPlayedNote[] wrong;
 	private final boolean[] taken;
+	// the played notes that are overtones of louder ones they overlap
+	private final boolean[] overtone;
 	private final List<List<TGPlayedNote>> takenIn = new ArrayList<List<TGPlayedNote>>();
 
 	private TGJudge(List<TGExpectedNote> expected, List<TGPlayedNote> played, TGScoringPreset preset) {
@@ -47,13 +49,15 @@ public final class TGJudge {
 		this.atPitch = new TGPlayedNote[this.expected.size()];
 		this.wrong = new TGPlayedNote[this.expected.size()];
 		this.taken = new boolean[played.size()];
+		this.overtone = new boolean[played.size()];
+		IntStream.range(0, played.size()).forEach(index -> this.overtone[index] = isOvertone(played.get(index), played));
 		this.expected.forEach(note -> this.takenIn.add(new ArrayList<TGPlayedNote>()));
 	}
 
 	public static TGJudgement judge(List<TGExpectedNote> expected, List<TGPlayedNote> played, TGScoringPreset preset) {
 		TGJudge judge = new TGJudge(expected, played, preset);
-		judge.pair(judge.atPitch, judge::isAtItsPitch);
-		judge.pair(judge.wrong, (note, candidate) -> true);
+		judge.pair(judge.atPitch, (note, candidate) -> judge.isAtItsPitch(note, played.get(candidate)));
+		judge.pair(judge.wrong, (note, candidate) -> !judge.overtone[candidate]);
 		judge.takeIn();
 		return new TGJudgement(judge.verdicts(), judge.extras(), judge.tuning);
 	}
@@ -66,9 +70,9 @@ public final class TGJudge {
 		return TGPlayedNote.median(played.stream().mapToDouble(note -> note.getPitch() - 100 * Math.round(note.getPitch() / 100)).toArray());
 	}
 
-	/** Whether a played note may pair with an expected note. */
+	/** Whether a played note (its index) may pair with an expected note. */
 	private interface Fit {
-		boolean fits(TGExpectedNote note, TGPlayedNote candidate);
+		boolean fits(TGExpectedNote note, int candidate);
 	}
 
 	// each expected note not paired at its pitch, in order, pairs with the nearest played note not taken that fits,
@@ -85,12 +89,12 @@ public final class TGJudge {
 	}
 
 	// the first nearest wins: after one is found, only a strictly nearer one replaces it
-	private int nearest(TGExpectedNote note, Predicate<TGPlayedNote> fits) {
+	private int nearest(TGExpectedNote note, IntPredicate fits) {
 		int nearest = -1;
 		double within = note.getWindowScale() * this.preset.getLimit();
 		for (int index = 0; index < this.played.size(); index++) {
 			double off = Math.abs(ms(this.played.get(index).getStart() - note.getStart()));
-			if (!this.taken[index] && off <= within && fits.test(this.played.get(index))) {
+			if (!this.taken[index] && off <= within && fits.test(index)) {
 				nearest = index;
 				within = Math.nextDown(off);
 			}
@@ -198,15 +202,15 @@ public final class TGJudge {
 	private List<TGPlayedNote> extras() {
 		List<TGPlayedNote> extras = new ArrayList<TGPlayedNote>();
 		for (int index = 0; index < this.played.size(); index++) {
-			if (!this.taken[index] && !isOvertone(this.played.get(index), this.played)) {
+			if (!this.taken[index] && !this.overtone[index]) {
 				extras.add(this.played.get(index));
 			}
 		}
 		return extras;
 	}
 
-	// whether a louder played note sounds at the same moment (they overlap), an overtone's interval below it
-	static boolean isOvertone(TGPlayedNote note, List<TGPlayedNote> played) {
+	// whether a louder played note sounds at the same moment (they overlap), an overtone's interval from it
+	private static boolean isOvertone(TGPlayedNote note, List<TGPlayedNote> played) {
 		return played.stream().anyMatch(other -> other.getLoudness() > note.getLoudness() && overlap(other, note) && isOvertoneInterval(note.getPitch() - other.getPitch()));
 	}
 
@@ -214,7 +218,7 @@ public final class TGJudge {
 		return one.getStart() < other.getEnd() && other.getStart() < one.getEnd();
 	}
 
-	// 12, 19 or 24 semitones, within OVERTONE_TOLERANCE cents
+	// 12, 19 or 24 semitones up, or 12 down, within OVERTONE_TOLERANCE cents
 	private static boolean isOvertoneInterval(double cents) {
 		return Arrays.stream(OVERTONES).anyMatch(overtone -> Math.abs(cents - overtone) <= OVERTONE_TOLERANCE);
 	}

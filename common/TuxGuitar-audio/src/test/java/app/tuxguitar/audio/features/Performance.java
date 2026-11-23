@@ -336,7 +336,7 @@ final class Performance {
 		}
 
 		static void apply(String text, Tone tone, TGTrack track, TGExpectedNote note, double sixteenth) {
-			for (String one : text.split(" and (?=held for|\\d+ ms|at fret|\\d+ cents)")) {
+			for (String one : text.split(" and (?=held for|\\d+ ms|at fret|\\d+ cents|quiet|with a vibrato)")) {
 				applyOne(one, tone, track, note, sixteenth);
 			}
 		}

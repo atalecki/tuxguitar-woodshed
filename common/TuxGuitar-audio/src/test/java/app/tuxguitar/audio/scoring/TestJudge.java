@@ -300,8 +300,8 @@ public class TestJudge {
 	}
 
 	@Test
-	public void aQuieterNoteAnOctaveAnOctaveAndAFifthOrTwoOctavesAboveALouderNoteItOverlapsIsAnOvertone() {
-		for (double above : new double[] {1200, 1900, 2400, 1240, 1160}) {
+	public void aQuieterNoteAnOctaveAnOctaveAndAFifthOrTwoOctavesAboveOrAnOctaveBelowALouderNoteItOverlapsIsAnOvertone() {
+		for (double above : new double[] {1200, 1900, 2400, 1240, 1160, -1200, -1250, -1150}) {
 			TGJudgement judgement = judge(Arrays.asList(expected(1.0, 64)), Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 + above, 0.4)), TGScoringPreset.NORMAL);
 			assertEquals(0, judgement.getExtras().size(), "above by " + above);
 		}
@@ -317,10 +317,22 @@ public class TestJudge {
 			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 + 1200, 0.5)),
 			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.49, 1.6, 6400 + 1200, 0.4)),
 			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(0.9, 1.0, 6400 + 1200, 0.4)),
-			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 - 1200, 0.4)));
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 - 1251, 0.4)),
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 - 1900, 0.4)),
+			Arrays.asList(played(1.0, 1.49, 6400, 0.5), played(1.2, 1.3, 6400 - 2400, 0.4)));
 		for (List<TGPlayedNote> played : extras) {
 			assertEquals(1, judge(Arrays.asList(expected(1.0, 64)), played, TGScoringPreset.NORMAL).getExtras().size(), String.valueOf(played.get(1).getPitch()));
 		}
+	}
+
+	@Test
+	public void anOvertoneNeverPairsAsAWrongPitchSoANoteHeardOnlyAsOneIsMissed() {
+		List<TGExpectedNote> chord = Arrays.asList(expected(1.0, 6, 40, 0.5), expected(1.0, 1, 64, 0.5));
+		TGJudgement ghost = judge(chord, Arrays.asList(played(1.0, 1.49, 4000, 0.5), played(1.0, 1.3, 2800, 0.1)), TGScoringPreset.NORMAL);
+		assertEquals("right, missed", verdict(ghost));
+		assertEquals(0, ghost.getExtras().size());
+		TGJudgement wrong = judge(chord, Arrays.asList(played(1.0, 1.49, 4000, 0.5), played(1.0, 1.3, 2800, 0.1), played(1.05, 1.49, 6500, 0.4)), TGScoringPreset.NORMAL);
+		assertEquals("right, wrong pitch (played F4)", verdict(wrong));
 	}
 
 	@Test

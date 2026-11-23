@@ -1055,8 +1055,10 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   the 16-note part's ten (the chord's six keep the contour, as do power chords); fast runs read finely too, alternating
   two pitches or repeating one. Extra notes, overtones taken away: 1 in the 16-note part (E1, an octave below the chord's
   open E2), 5 in four six-string chords (each an octave below a low string), none from power chords, runs, low strings
-  or sine tones. In the @detector part played as written: score 97, pitch, timing and length 100 (was
-  87; length 96, 4 extra notes).
+  or sine tones; with ghosts an octave below taken away too, none in any of them. In the @detector part played as
+  written: score 100, pitch, timing and length 100, no extra notes (97 with the E1 ghost an extra note; 87 before the
+  fine pitch, overtones and length rule, length 96, 4 extra notes); in four six-string chords pitch 95, the one top
+  note not heard (E4 of the A chord) missed rather than taken as a wrong pitch with an A1 ghost.
 - **Played notes** ("the player plays ..."): `the notes of track <n>` is each expected note as a sine of 0.4 at its
   pitch, from where it should start, held for its written length less 10 ms (so repeated notes are heard apart), a
   chord's notes together, as heard by the player at the output (so it lands on the beat in the take); changed by `with
