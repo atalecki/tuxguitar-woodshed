@@ -1003,7 +1003,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   (`target/classes`). They are left out of the normal run, as `@planned` ones are
   (`junit-platform.properties`), since they need the cache and the detector code built: run
   `mvn -f common/TuxGuitar-audio-detector-basicpitch/pom.xml package`, then
-  `mvn -f common/TuxGuitar-audio/pom.xml test -Dtest=TestFeatures "-Dcucumber.filter.tags=@detector"`. Their
+  `mvn -f common/TuxGuitar-audio/pom.xml test -Dtest=TestFeatures "-Dcucumber.filter.tags=@detector and not @planned"`. Their
   thresholds are measured on Woodshed Guitar's dry voice (to be confirmed).
 - **How well the note detector hears** (measured 2026-11-23 by `MeasureDetector`, `src/test/resources/measure`, which
   writes `target/detector-accuracy.txt`; Woodshed Guitar's dry voice, 44100 Hz, matched within 50 ms at the semitone):
