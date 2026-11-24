@@ -486,14 +486,14 @@ Feature: Interleaved practice
   Scenario: the interval clock is off until I turn it on, set to turns of 3 minutes, breaks of 30 seconds and sessions of 30 minutes
     When I set interleaved practice to lines over lines 1 to 4
     Then interleaved practice's interval clock is off, set to turns of 3 minutes, breaks of 30 seconds and sessions of 30 minutes
-    And "Count In before every pass" is off
+    And "Count In before every loop" is off
 
   # a pass starts only before the turn's time is up, and then plays to its end. Without a Count In before each turn there
-  # is none to put before every pass (the dialog greys "Count In before every pass" out), Count In on or not
+  # is none to put before every pass (the dialog greys "Count In before every loop" out), Count In on or not
   Scenario Outline: with the interval clock, a turn loops its <unit> until the turn's time is up, and the pass under way plays to its end
     Given I have turned Count In <count in>
     And I have turned interleaved practice's "Count In before each turn" <each turn>
-    And I have turned "Count In before every pass" <every pass>
+    And I have turned "Count In before every loop" <every pass>
     And I have set the Percentage of Tempo to <percent>
     And I have set interleaved practice to <unit>s over <pool>, with lines of 4 measures and pages of 4 lines
     And I have turned the interval clock on, with turns of 1 minute, breaks of 10 seconds and sessions of 1 minute
@@ -518,7 +518,7 @@ Feature: Interleaved practice
   # a pass of 3.5 seconds (a Count In of 3 clicks, then a measure): pass 18 starts at 59.5 seconds, before the time is up
   Scenario: a pass whose Count In starts before the turn's time is up plays whole, its Count In and its measures
     Given I have set the Count In ticks to 3
-    And I have turned "Count In before every pass" on
+    And I have turned "Count In before every loop" on
     And I have set interleaved practice to measures over measures 1 to 4
     And I have turned the interval clock on, with turns of 1 minute, breaks of 10 seconds and sessions of 1 minute
     When I practise the session

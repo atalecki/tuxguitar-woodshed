@@ -14,7 +14,7 @@ import io.cucumber.java.en.When;
  */
 public class ClockSteps {
 
-	private static final String EVERY_PASS = "Count In before every pass";
+	private static final String EVERY_PASS = "Count In before every loop";
 
 	private final Practice practice;
 

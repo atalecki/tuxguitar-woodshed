@@ -725,8 +725,8 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   turns whose Count In or first measure began. "Turn 2" counts from 1, in the order played.
 - **Interval clock** (off until I turn it on): times the session instead of counting its turns. Each turn **loops**
   its unit: it plays it **pass** after pass, back to back, with the Count In before its first pass only ("Count In
-  before every pass", off until I turn it on, puts one before each pass; with "Count In before each turn" off there is
-  none to put). A pass
+  before every loop", off until I turn it on, puts one before each pass; with "Count In before each turn" off there is
+  none to put; the dialog shows it right under "Count In before each turn"). A pass
   starts only before the **turn's time** (whole minutes, 3 until I change it) is up, counted from the turn's start (its
   first Count In click, or with "Count In before each turn" off its first measure), and then plays to its end, its
   Count In included; so
