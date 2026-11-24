@@ -339,13 +339,8 @@ public class PluginSteps {
 		assertTrue(world.succeeded());
 	}
 
-	@ParameterType("enable|have disabled")
-	public Boolean enabling(String enabling) {
-		return enabling.equals("enable");
-	}
-
 	// "I enable ..." (a When) and "I have disabled ..." (a Given)
-	@When("I {enabling} VST3 effect {int} of track {int}")
+	@When("I {yesOrNo} VST3 effect {int} of track {int}")
 	public void setEnabled(boolean enabled, int effect, int track) {
 		world.fixture().actionContext.setAttribute(TGSetEffectEnabledAction.ATTRIBUTE_ENABLED, enabled);
 		changeEffect(effect, track, new TGSetEffectEnabledAction(world.fixture().context));

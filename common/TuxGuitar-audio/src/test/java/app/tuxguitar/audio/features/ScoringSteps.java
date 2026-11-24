@@ -143,13 +143,8 @@ public class ScoringSteps {
 			.map(note -> TGScoreReadings.note((int) Math.round(note.getPitch())) + (note.isContour() ? " contour" : " fine")).collect(Collectors.joining(", ")));
 	}
 
-	@ParameterType("on|off")
-	public Boolean onOrOff(String text) {
-		return text.equals("on");
-	}
-
 	// turned on through the install check (a note detector given, or installed), which must turn it on
-	@Given("I have turned {onOrOff} scoring my takes")
+	@Given("I have turned {yesOrNo} scoring my takes")
 	public void turnScoring(Boolean on) throws TGScoringRefusal {
 		if (on) {
 			scoring().turnOn();
@@ -159,7 +154,7 @@ public class ScoringSteps {
 		scoringIs(on);
 	}
 
-	@Then("scoring my takes is {onOrOff}")
+	@Then("scoring my takes is {yesOrNo}")
 	public void scoringIs(Boolean on) {
 		assertEquals(on, scoring().isOn());
 	}
