@@ -7,6 +7,7 @@ import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.view.controller.TGViewContext;
 import app.tuxguitar.practice.TGPracticeUnitKind;
 import app.tuxguitar.practice.TGPracticeWording;
+import app.tuxguitar.practice.TGTempoMode;
 import app.tuxguitar.ui.UIFactory;
 import app.tuxguitar.ui.layout.UITableLayout;
 import app.tuxguitar.ui.widget.UICheckBox;
@@ -47,6 +48,16 @@ final class TGPracticeForm {
 		}
 		this.units.setSelectedValue(chosen);
 		return this.units;
+	}
+
+	// the ways a tempo is given (percent of the written tempo, bpm), "Tempo given in", the one given chosen
+	UIDropDownSelect<TGTempoMode> tempoModes(int row, TGTempoMode chosen) {
+		UIDropDownSelect<TGTempoMode> modes = this.dropDown(row, "transport.click-up.tempo-mode");
+		for (TGTempoMode mode : TGTempoMode.values()) {
+			modes.addItem(new UISelectItem<TGTempoMode>(TuxGuitar.getProperty("transport.click-up.tempo-mode." + mode.getName()), mode));
+		}
+		modes.setSelectedValue(chosen);
+		return modes;
 	}
 
 	// an empty drop-down list

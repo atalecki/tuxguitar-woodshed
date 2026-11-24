@@ -91,7 +91,12 @@ class TGLoopRange {
 
 	// the number of the unit of the kind's range the first measure lies in
 	int firstUnit(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage) {
-		return TGPracticeGrouping.formUnitAt(kind, measuresPerLine, linesPerPage, Math.max(1, value(this.from)));
+		return TGPracticeGrouping.formUnitAt(kind, measuresPerLine, linesPerPage, this.firstMeasure());
+	}
+
+	// the first measure's number (1 from the beginning)
+	int firstMeasure() {
+		return Math.max(1, value(this.from));
 	}
 
 	// the number of the unit of the kind's range the last measure lies in

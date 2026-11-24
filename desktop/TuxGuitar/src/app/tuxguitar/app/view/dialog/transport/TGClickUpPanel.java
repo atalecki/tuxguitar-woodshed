@@ -16,7 +16,6 @@ import app.tuxguitar.ui.widget.UICheckBox;
 import app.tuxguitar.ui.widget.UIDropDownSelect;
 import app.tuxguitar.ui.widget.UILabel;
 import app.tuxguitar.ui.widget.UILegendPanel;
-import app.tuxguitar.ui.widget.UISelectItem;
 import app.tuxguitar.ui.widget.UISpinner;
 import app.tuxguitar.ui.widget.UIWindow;
 
@@ -63,7 +62,7 @@ class TGClickUpPanel {
 		this.unit = this.form.units(1, "transport.click-up.unit", last.getUnit());
 		this.measuresPerLine = this.spinner(2, "transport.practice.measures-per-line", last.getMeasuresPerLine());
 		this.linesPerPage = this.spinner(3, "transport.practice.lines-per-page", last.getLinesPerPage());
-		this.tempoMode = this.tempoModes(4, last.getTempoMode());
+		this.tempoMode = this.form.tempoModes(4, last.getTempoMode());
 		this.start = this.spinner(5, "transport.click-up.start", last.getStart());
 		this.goal = this.spinner(6, "transport.click-up.goal", last.getGoal());
 		this.increment = this.spinner(7, "transport.click-up.increment", last.getIncrement());
@@ -85,15 +84,6 @@ class TGClickUpPanel {
 	// from 1, which every field of it needs
 	private UISpinner spinner(int row, String key, int value) {
 		return this.form.spinner(row, key, value, 1, MOST);
-	}
-
-	private UIDropDownSelect<TGTempoMode> tempoModes(int row, TGTempoMode chosen) {
-		UIDropDownSelect<TGTempoMode> modes = this.form.dropDown(row, "transport.click-up.tempo-mode");
-		for (TGTempoMode mode : TGTempoMode.values()) {
-			modes.addItem(new UISelectItem<TGTempoMode>(TuxGuitar.getProperty("transport.click-up.tempo-mode." + mode.getName()), mode));
-		}
-		modes.setSelectedValue(chosen);
-		return modes;
 	}
 
 	private TGSong song() {

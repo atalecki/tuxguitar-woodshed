@@ -6,6 +6,7 @@ import app.tuxguitar.editor.action.transport.TGTransportPractiseAction;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeUnitKind;
+import app.tuxguitar.practice.TGTempoMode;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.ui.widget.UICheckBox;
 import app.tuxguitar.ui.widget.UIDropDownSelect;
@@ -16,7 +17,9 @@ import app.tuxguitar.ui.widget.UIWindow;
 /**
  * Transport > Play Mode > Interleaved Practice: what a turn plays (measures, lines, pages or beats), the units per block
  * (a turn plays a block of so many units in a row, labelled by the unit, "Measures per block"; only this mode has it,
- * not Interleaved Click-Up), the number of turns, the fixed groups
+ * not Interleaved Click-Up), the session's tempo (given in percent of the written tempo or in bpm, as Click-Up's ladder
+ * is; choosing the other way gives the value anew, read against the pool's first measure; each turn's first measure
+ * plays at a bpm given), the number of turns, the fixed groups
  * (measures per line, lines per page; each greyed out unless the unit chosen is made of it: measures per line for a
  * line or a page, lines per page for a page), the two rules, whether each turn has a Count In (interleaved practice's own,
  * whether or not Transport > Count In is on) and, right under it, whether every loop of a timed turn has one ("Count In
@@ -43,6 +46,10 @@ class TGPracticePanel {
 	private final TGLoopRange pool;
 	private UIDropDownSelect<TGPracticeUnitKind> unit;
 	private UISpinner unitsPerBlock;
+	private UIDropDownSelect<TGTempoMode> tempoMode;
+	private UISpinner tempo;
+	// the mode the tempo field's value is given in, until another is chosen
+	private TGTempoMode shownMode;
 	private UISpinner turns;
 	private UISpinner measuresPerLine;
 	private UISpinner linesPerPage;
@@ -71,17 +78,21 @@ class TGPracticePanel {
 		TGPracticeSettings last = TGTransportPractiseAction.getLastSettings(this.context.getContext());
 		this.unit = this.form.units(1, "transport.practice.unit", last.getUnit());
 		this.unitsPerBlock = this.form.blockSpinner(2, last.getUnitsPerBlock(), 1, MOST);
-		this.turns = this.spinner(3, "transport.practice.turns", last.getTurns());
-		this.measuresPerLine = this.spinner(4, "transport.practice.measures-per-line", last.getMeasuresPerLine());
-		this.linesPerPage = this.spinner(5, "transport.practice.lines-per-page", last.getLinesPerPage());
-		this.noConsecutiveRepeats = this.form.checkBox(6, "transport.practice.no-consecutive-repeats", last.isNoConsecutiveRepeats());
-		this.completeCycle = this.form.checkBox(7, "transport.practice.complete-cycle", last.isCompleteCycle());
-		this.countInEachTurn = this.form.checkBox(8, "transport.practice.count-in-each-turn", last.isCountInEachTurn());
-		this.countInEveryPass = this.form.checkBox(9, "transport.practice.count-in-every-loop", last.isCountInEveryPass());
-		this.intervalClock = this.form.checkBox(10, "transport.practice.interval-clock", last.isIntervalClock());
-		this.turnMinutes = this.form.spinner(11, "transport.practice.turn-minutes", last.getTurnMinutes(), 1, MOST_TURN_MINUTES);
-		this.breakSeconds = this.form.spinner(12, "transport.practice.break-seconds", last.getBreakSeconds(), 0, MOST_BREAK_SECONDS);
-		this.sessionMinutes = this.form.spinner(13, "transport.practice.session-minutes", last.getSessionMinutes(), 1, MOST_SESSION_MINUTES);
+		this.tempoMode = this.form.tempoModes(3, last.getTempoMode());
+		this.tempo = this.form.spinner(4, "transport.practice.tempo", last.getTempo(), 1, MOST);
+		this.turns = this.spinner(5, "transport.practice.turns", last.getTurns());
+		this.measuresPerLine = this.spinner(6, "transport.practice.measures-per-line", last.getMeasuresPerLine());
+		this.linesPerPage = this.spinner(7, "transport.practice.lines-per-page", last.getLinesPerPage());
+		this.noConsecutiveRepeats = this.form.checkBox(8, "transport.practice.no-consecutive-repeats", last.isNoConsecutiveRepeats());
+		this.completeCycle = this.form.checkBox(9, "transport.practice.complete-cycle", last.isCompleteCycle());
+		this.countInEachTurn = this.form.checkBox(10, "transport.practice.count-in-each-turn", last.isCountInEachTurn());
+		this.countInEveryPass = this.form.checkBox(11, "transport.practice.count-in-every-loop", last.isCountInEveryPass());
+		this.intervalClock = this.form.checkBox(12, "transport.practice.interval-clock", last.isIntervalClock());
+		this.turnMinutes = this.form.spinner(13, "transport.practice.turn-minutes", last.getTurnMinutes(), 1, MOST_TURN_MINUTES);
+		this.breakSeconds = this.form.spinner(14, "transport.practice.break-seconds", last.getBreakSeconds(), 0, MOST_BREAK_SECONDS);
+		this.sessionMinutes = this.form.spinner(15, "transport.practice.session-minutes", last.getSessionMinutes(), 1, MOST_SESSION_MINUTES);
+		this.shownMode = last.getTempoMode();
+		this.tempoMode.addSelectionListener(event -> this.giveTempoAnew());
 		this.pool.selectUnits(last.getUnit(), last.getMeasuresPerLine(), last.getLinesPerPage(), last.getPoolFrom(), last.getPoolTo());
 		this.chosenPerBlock = last.getUnitsPerBlock();
 		this.unitsPerBlock.addSelectionListener(event -> this.choosePerBlock());
@@ -100,6 +111,15 @@ class TGPracticePanel {
 		this.countInEachTurn.addSelectionListener(event -> this.timeTheSession());
 		this.useGroupSizes();
 		this.unit.addSelectionListener(event -> this.useGroupSizes());
+	}
+
+	// the tempo given anew in the mode chosen, read against the written tempo of the pool's first measure (80% at 120 bpm
+	// is 96 bpm)
+	private void giveTempoAnew() {
+		TGTempoMode chosen = this.tempoMode.getSelectedValue();
+		int writtenBpm = this.song().getMeasureHeader(this.pool.firstMeasure() - 1).getTempo().getQuarterValue();
+		this.tempo.setValue(chosen.value(this.shownMode.scale(this.tempo.getValue(), writtenBpm), writtenBpm));
+		this.shownMode = chosen;
 	}
 
 	// the group sizes in use, the others greyed out: only those the unit chosen is made of
@@ -156,6 +176,8 @@ class TGPracticePanel {
 		TGPracticeSettings settings = new TGPracticeSettings();
 		settings.setUnit(this.unit.getSelectedValue());
 		settings.setUnitsPerBlock(this.unitsPerBlock.getValue());
+		settings.setTempoMode(this.tempoMode.getSelectedValue());
+		settings.setTempo(this.tempo.getValue());
 		settings.setPool(this.pool.firstUnit(settings.getUnit(), this.measuresPerLine.getValue(), this.linesPerPage.getValue()),
 			this.pool.lastUnit(settings.getUnit(), this.measuresPerLine.getValue(), this.linesPerPage.getValue()));
 		settings.setTurns(this.turns.getValue());
