@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGAudioInput;
@@ -45,6 +46,8 @@ public final class TGAudioSession {
 	private long listened;
 	// a recording is under way (the recording runs on the audio thread, actions on another)
 	private volatile boolean recording;
+	// told each time a recording starts or ends, on the thread that started or ended it
+	private final List<Runnable> recordingWatchers = new CopyOnWriteArrayList<Runnable>();
 	// what tells when a take was recorded
 	private volatile Clock clock = Clock.systemDefaultZone();
 	// the take I listen to, played over the song while I listen (written by TGTakeListening alone, read by the audio
@@ -168,8 +171,19 @@ public final class TGAudioSession {
 		return this.recording;
 	}
 
+	// a recording starts (true) or ends (false): each watcher is told
 	public void setRecording(boolean recording) {
 		this.recording = recording;
+		this.recordingWatchers.forEach(Runnable::run);
+	}
+
+	// told each time a recording starts or ends (see setRecording)
+	public void addRecordingWatcher(Runnable watcher) {
+		this.recordingWatchers.add(watcher);
+	}
+
+	public void removeRecordingWatcher(Runnable watcher) {
+		this.recordingWatchers.remove(watcher);
 	}
 
 	public void setPunchRange(TGSong song, TGPunchRange punchRange) {
