@@ -28,7 +28,8 @@ import app.tuxguitar.song.models.TGTrack;
 
 /**
  * The audio of a song in a TuxGuitar file of format 3.0. content.xml holds one TGAudio node under TGSong: the takes by
- * id with their numbers, each audio channel's input channels, and each audio track's next take number and, measure by
+ * id with their numbers (and when each was recorded, when it was kept: an attribute a reader that does not know it
+ * passes over), each audio channel's input channels, and each audio track's next take number and, measure by
  * measure, its clips and the take chosen there, then the results of its takes (TGTakeScorePart; a result of a take no
  * measure plays is not written, as the take is not). Each take's samples are an entry of the file, "takes/<id>.<extension>",
  * written and read by the take codec. Takes are shared, never copied: a take that several measures or tracks play is
@@ -44,6 +45,7 @@ final class TGAudioPart {
 	private static final String TAG_TRACK = "TGAudioTrack";
 	private static final String TAG_MEASURE = "TGAudioMeasure";
 	private static final String TAG_CLIP = "TGTakeClip";
+	private static final String RECORDED_AT = "recordedAt";
 
 	// the song's takes, in the order its audio tracks first name them: a take's id is its place here, from 1
 	private final List<TGTake> takes = new ArrayList<TGTake>();
@@ -104,7 +106,8 @@ final class TGAudioPart {
 	void write(Document document, Node nodeSong) {
 		Element audio = add(document, nodeSong, TAG_AUDIO);
 		for (TGTake take : this.takes) {
-			add(document, audio, TAG_TAKE, "id", this.ids.get(take), "number", take.getNumber());
+			Element node = add(document, audio, TAG_TAKE, "id", this.ids.get(take), "number", take.getNumber());
+			take.getRecordedAt().ifPresent(recordedAt -> node.setAttribute(RECORDED_AT, String.valueOf(recordedAt)));
 		}
 		this.song.getChannels().forEachRemaining(channel -> {
 			if (channel.isAudioChannel()) {
@@ -208,7 +211,7 @@ final class TGAudioPart {
 			if (decoded == null) {
 				throw new TGFileFormatException("No entry for take " + take.getAttribute("id"));
 			}
-			takes.put(integer(take, "id"), decoded.renumbered(integer(take, "number")));
+			takes.put(integer(take, "id"), recordedAt(take, decoded.renumbered(integer(take, "number"))));
 		}
 		for (Element channel : elements(audio, TAG_CHANNEL)) {
 			channel(song, integer(channel, "id")).setAudioInput(TGAudioInput.of(integers(channel.getAttribute("input"))));
@@ -220,6 +223,15 @@ final class TGAudioPart {
 				read(nodeMeasure, track.getMeasure(integer(nodeMeasure, "number") - 1), takes);
 			}
 			readScores(nodeTrack, track, takes);
+		}
+	}
+
+	// the take, recorded when its node says; none said, or a time that is not a whole number (another program's), is none
+	private static TGTake recordedAt(Element node, TGTake take) {
+		try {
+			return take.recordedAt(Long.parseLong(node.getAttribute(RECORDED_AT)));
+		} catch (NumberFormatException none) {
+			return take;
 		}
 	}
 

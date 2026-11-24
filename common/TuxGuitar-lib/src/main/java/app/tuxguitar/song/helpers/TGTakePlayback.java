@@ -15,7 +15,7 @@ import app.tuxguitar.song.models.TGTakeSegment;
 /**
  * What an audio track plays in a measure: at each point the newest take there, unless a take was chosen for the
  * measure (comping) and covers that point. Read as segments, one per change. Playing, recording and pasting audio
- * all follow it.
+ * all follow it. A take preferred (one I listen to) plays where it covers, over the chosen take and the newest.
  */
 public final class TGTakePlayback {
 
@@ -23,9 +23,14 @@ public final class TGTakePlayback {
 	}
 
 	public static List<TGTakeSegment> of(TGMeasure measure) {
+		return of(measure, null);
+	}
+
+	// with the take preferred (none: null)
+	public static List<TGTakeSegment> of(TGMeasure measure, TGTake preferred) {
 		List<TGTakeSegment> segments = new ArrayList<TGTakeSegment>();
 		for (long tick : boundaries(measure)) {
-			TGTake take = playing(measure, tick);
+			TGTake take = playing(measure, preferred, tick);
 			if (segments.isEmpty() || segments.get(segments.size() - 1).getTake() != take) {
 				segments.add(new TGTakeSegment(tick, take));
 			}
@@ -35,8 +40,13 @@ public final class TGTakePlayback {
 
 	// the clips that play in the measure, in order, each cut where another take takes over
 	public static List<TGTakeClip> clips(TGMeasure measure) {
+		return clips(measure, null);
+	}
+
+	// with the take preferred (none: null)
+	public static List<TGTakeClip> clips(TGMeasure measure, TGTake preferred) {
 		List<TGTakeClip> clips = new ArrayList<TGTakeClip>();
-		List<TGTakeSegment> segments = of(measure);
+		List<TGTakeSegment> segments = of(measure, preferred);
 		for (int k = 0; k < segments.size(); k++) {
 			long end = (k + 1 < segments.size() ? segments.get(k + 1).getStart() : measure.getLength());
 			TGTake take = segments.get(k).getTake();
@@ -66,13 +76,14 @@ public final class TGTakePlayback {
 		return ticks.headSet(measure.getLength());
 	}
 
-	// the chosen take where it covers the tick, else the newest take there
-	private static TGTake playing(TGMeasure measure, long tick) {
-		TGTake chosen = measure.getChosenTake();
-		if (clipsAt(measure, tick).anyMatch(clip -> clip.getTake() == chosen)) {
-			return chosen;
-		}
-		return clipsAt(measure, tick).map(TGTakeClip::getTake).max(Comparator.comparingInt(TGTake::getNumber)).orElse(null);
+	// the preferred take where it covers the tick, else the chosen take where it does, else the newest take there
+	private static TGTake playing(TGMeasure measure, TGTake preferred, long tick) {
+		return Stream.of(preferred, measure.getChosenTake()).filter(take -> covers(measure, take, tick)).findFirst()
+			.orElseGet(() -> clipsAt(measure, tick).map(TGTakeClip::getTake).max(Comparator.comparingInt(TGTake::getNumber)).orElse(null));
+	}
+
+	private static boolean covers(TGMeasure measure, TGTake take, long tick) {
+		return take != null && clipsAt(measure, tick).anyMatch(clip -> clip.getTake() == take);
 	}
 
 	private static Stream<TGTakeClip> clipsAt(TGMeasure measure, long tick) {

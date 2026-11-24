@@ -235,6 +235,34 @@ public class TestFileFormat30 {
 		assertSame(take, measure(reopened, 3, 1).getTakeClips().get(0).getSource());
 	}
 
+	private static String recordedAt(TGTake take) {
+		return (take.getRecordedAt().isPresent() ? String.valueOf(take.getRecordedAt().getAsLong()) : "none");
+	}
+
+	// when a take was recorded is an attribute of its TGTake node (a reader that does not know it reads the node's id and
+	// number as before); a take without one, as a TuxGuitar that did not keep it saved, comes back without
+	@Test
+	public void whenEachTakeWasRecordedComesBackAndATakeWithoutOneHasNone() throws Exception {
+		measure(this.song, 2, 1).addTakeClip(new TGTakeClip(this.first.recordedAt(1795421700000L), 0, 3840, 0, 120.0));
+		measure(this.song, 3, 2).addTakeClip(new TGTakeClip(this.second, 960, 1920, 0, 96.5));
+		byte[] file = write(this.song, new TextCodec());
+		TGSong reopened = read(file, new TextCodec());
+		String content = new String(unzip(file).get("content.xml"), StandardCharsets.UTF_8);
+
+		assertEquals("1795421700000 none | true", recordedAt(measure(reopened, 2, 1).getTakeClips().get(0).getTake()) + " "
+			+ recordedAt(measure(reopened, 3, 2).getTakeClips().get(0).getTake()) + " | " + content.contains("<TGTake id=\"1\" number=\"1\" recordedAt=\"1795421700000\"/>"));
+	}
+
+	// checked where it comes in: a time that is not a whole number (another program's, a later TuxGuitar's) is none, and
+	// the take opens without it
+	@Test
+	public void aRecordedTimeThatIsNotAWholeNumberOpensAsNone() throws Exception {
+		measure(this.song, 2, 1).addTakeClip(new TGTakeClip(this.first.recordedAt(1795421700000L), 0, 3840, 0, 120.0));
+		TGSong reopened = read(renamed(write(this.song, new TextCodec()), "recordedAt=\"1795421700000\"", "recordedAt=\"2026-11-23\""), new TextCodec());
+
+		assertEquals("none 1/1 0-3840 from 0 at 120.0", recordedAt(measure(reopened, 2, 1).getTakeClips().get(0).getTake()) + " " + clips(measure(reopened, 2, 1)));
+	}
+
 	@Test
 	public void eachAudioTracksInputAndNextTakeNumberComeBack() throws Exception {
 		track(this.song, 2).setNextTakeNumber(4);

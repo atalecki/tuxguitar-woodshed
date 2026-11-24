@@ -27,8 +27,12 @@ public class TestTakePlayback {
 	private final TGMeasure measure = song.getTrack(0).getMeasure(0);
 
 	private String playback() {
+		return playback(TGTakePlayback.of(measure));
+	}
+
+	private static String playback(List<TGTakeSegment> playing) {
 		List<String> segments = new ArrayList<String>();
-		for (TGTakeSegment segment : TGTakePlayback.of(measure)) {
+		for (TGTakeSegment segment : playing) {
 			segments.add(segment.getStart() + ":" + (segment.getTake() == null ? "none" : segment.getTake().getNumber()));
 		}
 		return String.join(" ", segments);
@@ -44,8 +48,12 @@ public class TestTakePlayback {
 
 	// "take:start-end@first sample" of each clip that plays
 	private String clips() {
+		return clips(TGTakePlayback.clips(measure));
+	}
+
+	private static String clips(List<TGTakeClip> playing) {
 		List<String> clips = new ArrayList<String>();
-		for (TGTakeClip clip : TGTakePlayback.clips(measure)) {
+		for (TGTakeClip clip : playing) {
 			clips.add(clip.getTake().getNumber() + ":" + clip.getStart() + "-" + clip.getEnd() + "@" + clip.getFirstSample());
 		}
 		return String.join(" ", clips);
@@ -62,5 +70,21 @@ public class TestTakePlayback {
 	@Test
 	public void aMeasureWithoutTakesPlaysNoClip() {
 		assertEquals("", clips());
+	}
+
+	// a take preferred (as listening to it does) plays where it covers, over the newest and the measure's chosen take;
+	// elsewhere the chosen take plays where it covers, then the newest; the measure keeps its chosen take
+	@Test
+	public void aPreferredTakePlaysWhereItCoversOverTheChosenAndTheNewest() {
+		TGTake first = new TGTake(1, new float[0], 44100);
+		TGTake second = new TGTake(2, new float[0], 44100);
+		TGTake third = new TGTake(3, new float[0], 44100);
+		measure.addTakeClip(new TGTakeClip(first, 960, 1920, 0, 120));
+		measure.addTakeClip(new TGTakeClip(second, 0, 3840, 0, 120));
+		measure.addTakeClip(new TGTakeClip(third, 0, 2880, 0, 120));
+		measure.setChosenTake(second);
+
+		assertEquals("0:2 960:1 1920:2 | 1:960-1920@0 | 0:2 | 0:2", playback(TGTakePlayback.of(measure, first)) + " | "
+			+ clips(TGTakePlayback.clips(measure, first)).split(" ")[1] + " | " + playback(TGTakePlayback.of(measure, null)) + " | " + playback());
 	}
 }

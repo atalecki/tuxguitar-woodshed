@@ -29,4 +29,21 @@ public class TestTake {
 				+ entry(unreadable) + " | take " + renumbered.getNumber() + ": entry " + entry(renumbered) + " | recorded: entry "
 				+ entry(new TGTake(1, new float[] {0.5f}, 44100)));
 	}
+
+	private static String recordedAt(TGTake take) {
+		return (take.getRecordedAt().isPresent() ? String.valueOf(take.getRecordedAt().getAsLong()) : "none");
+	}
+
+	// when a take was recorded (milliseconds since 1970, UTC) goes with its samples under any number; a take made
+	// without one (pasted, or read from a file that did not keep it) has none
+	@Test
+	public void aTakeKeepsWhenItWasRecordedUnderAnyNumberAndATakeMadeWithoutOneHasNone() {
+		TGTake recorded = new TGTake(1, new float[][] {{0.5f, 0.25f}}, 44100, 1795421700000L);
+		TGTake renumbered = recorded.renumbered(4);
+
+		assertEquals("1795421700000 | take 4: 1795421700000, 2 samples at 44100 | none | 1795421700000",
+			recordedAt(recorded) + " | take " + renumbered.getNumber() + ": " + recordedAt(renumbered) + ", " + renumbered.countSamples()
+				+ " samples at " + renumbered.getSampleRate() + " | " + recordedAt(new TGTake(2, new float[] {0.5f}, 44100))
+				+ " | " + recordedAt(new TGTake(2, new float[] {0.5f}, 44100).recordedAt(1795421700000L)));
+	}
 }
