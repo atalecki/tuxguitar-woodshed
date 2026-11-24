@@ -12,7 +12,7 @@ import app.tuxguitar.player.impl.sequencer.MidiSequencerImpl;
 import app.tuxguitar.practice.TGPracticeSettings;
 
 /**
- * TGTransportPractiseAction starts an interleaved practice session live, as the Interleaved Practice dialog runs it:
+ * TGTransportPractiseAction starts an interleaved practice session live, as Play Mode runs it (Interleaved Practice):
  * the session as set plays on TuxGuitar's sequencer; one that cannot be played, or a sequencer that cannot play it, is
  * refused with the reason (a TGActionException, the app's error message). The settings of the last start, refused or
  * not, are the ones the dialog shows next (at first measures 1 to 4, 12 turns). The song has 4 measures.
