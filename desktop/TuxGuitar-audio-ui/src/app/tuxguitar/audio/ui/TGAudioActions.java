@@ -15,11 +15,13 @@ import app.tuxguitar.audio.action.TGAddAudioTrackAction;
 import app.tuxguitar.audio.action.TGAddVst3EffectAction;
 import app.tuxguitar.audio.action.TGArmTrackAction;
 import app.tuxguitar.audio.action.TGChooseGeneralMidiAction;
+import app.tuxguitar.audio.action.TGChooseTakeAction;
 import app.tuxguitar.audio.action.TGKeepDefaultInstrumentAction;
 import app.tuxguitar.audio.action.TGChooseVst3InstrumentAction;
 import app.tuxguitar.audio.action.TGDeleteTakeAction;
 import app.tuxguitar.audio.action.TGDisarmTrackAction;
 import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
+import app.tuxguitar.audio.action.TGListenToTakeAction;
 import app.tuxguitar.audio.action.TGMoveEffectUpAction;
 import app.tuxguitar.audio.action.TGOpenPluginEditorAction;
 import app.tuxguitar.audio.action.TGRecordAction;
@@ -34,6 +36,7 @@ import app.tuxguitar.audio.action.TGSetMidiSoundAction;
 import app.tuxguitar.audio.action.TGSetPluginParameterAction;
 import app.tuxguitar.audio.action.TGSetPluginStateAction;
 import app.tuxguitar.audio.action.TGSetVst3SoundAction;
+import app.tuxguitar.audio.action.TGStopListeningAction;
 import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
 import app.tuxguitar.audio.undo.TGUndoableRecordingController;
 import app.tuxguitar.audio.undo.TGUndoableScoreController;
@@ -70,6 +73,7 @@ final class TGAudioActions {
 		map(context, new TGResetClipIndicatorAction(context), new TGUpdateItemsController(), null);
 		mapSoundChain(context, channel);
 		mapScoring(context);
+		mapTakes(context);
 		soundNotesOnce(context);
 	}
 
@@ -82,6 +86,15 @@ final class TGAudioActions {
 		map(context, new TGKeepTakeScoresAction(context), new TGUpdateSongController(), new TGUndoableScoreController());
 		map(context, new TGDeleteTakeAction(context), new TGUpdateSongController(), new TGUndoableOnSuccess(new TGUndoableTrackGenericController()));
 		Arrays.asList(TGScoreTakeAction.NAME, TGScoreRecordingAction.NAME, TGKeepTakeScoresAction.NAME).forEach(TGActionAdapterManager.getInstance(context).getSyncThreadInterceptor()::addActionId);
+	}
+
+	// the Takes window's: using a take is one undo step of its track, only when it chose one; listening and stopping it
+	// are no edit (no undo step, the song not modified) and run on the UI thread, where listening ends too
+	private static void mapTakes(TGContext context) {
+		map(context, new TGChooseTakeAction(context), new TGUpdateSongController(), new TGUndoableOnSuccess(new TGUndoableTrackGenericController()));
+		map(context, new TGListenToTakeAction(context), new TGUpdateItemsController(), null);
+		map(context, new TGStopListeningAction(context), new TGUpdateItemsController(), null);
+		Arrays.asList(TGListenToTakeAction.NAME, TGStopListeningAction.NAME).forEach(TGActionAdapterManager.getInstance(context).getSyncThreadInterceptor()::addActionId);
 	}
 
 	private static void mapSoundChain(TGContext context, TGUndoableActionController channel) {

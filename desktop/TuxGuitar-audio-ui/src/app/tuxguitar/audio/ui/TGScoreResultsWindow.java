@@ -8,7 +8,6 @@ import java.util.Optional;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.action.impl.caret.TGMoveToAction;
-import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.view.component.tab.TablatureEditor;
 import app.tuxguitar.app.view.main.TGWindow;
 import app.tuxguitar.app.view.util.TGDialogUtil;
@@ -21,22 +20,17 @@ import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.document.TGDocumentManager;
 import app.tuxguitar.editor.TGEditorManager;
 import app.tuxguitar.editor.action.TGActionProcessor;
-import app.tuxguitar.event.TGEvent;
-import app.tuxguitar.event.TGEventListener;
 import app.tuxguitar.song.models.TGMeasure;
 import app.tuxguitar.song.models.TGNote;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTrack;
-import app.tuxguitar.ui.UIFactory;
 import app.tuxguitar.ui.layout.UITableLayout;
 import app.tuxguitar.ui.resource.UIColor;
 import app.tuxguitar.ui.widget.UIButton;
 import app.tuxguitar.ui.widget.UILabel;
 import app.tuxguitar.ui.widget.UIListBoxSelect;
 import app.tuxguitar.ui.widget.UISelectItem;
-import app.tuxguitar.ui.widget.UIWindow;
 import app.tuxguitar.util.TGContext;
-import app.tuxguitar.util.TGSynchronizer;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
@@ -44,15 +38,12 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * sub-scores, tuning, counts, a row per measure: choosing one takes the caret there; the verdict of the note at the
  * caret; when the tab has changed since scoring, saying so with Score Again, which scores the take again through the
  * question which tab track). While it is open the tab's notes are in their verdict's colour (green, amber, red); closing
- * it clears them. Read again each time the song or the caret changes. Glue only: what it shows is decided in
+ * it clears them. Listen opens the Takes window on that take. Read again each time the song or the caret changes. Glue only: what it shows is decided in
  * common/TuxGuitar-audio.
  */
-public class TGScoreResultsWindow implements TGEventListener {
+public class TGScoreResultsWindow extends TGTakeWindow {
 
-	private final TGContext context;
-	private final UIFactory factory;
-	private UIWindow window;
-	private UILabel take;
+	private UILabel takeLine;
 	private UILabel score;
 	private UILabel subScores;
 	private UILabel tuning;
@@ -61,27 +52,17 @@ public class TGScoreResultsWindow implements TGEventListener {
 	private UIButton again;
 	private UIListBoxSelect<Integer> measures;
 	private UILabel caret;
+	private UIButton listen;
 	private final Map<TGVerdictColour, UIColor> colours = new EnumMap<TGVerdictColour, UIColor>(TGVerdictColour.class);
-	// the take shown, by numbers (0: none), and its result as read last (none: gone)
-	private int track;
-	private int shown;
+	// the take's result as read last (none: gone)
 	private TGScoreResult result;
 
 	private TGScoreResultsWindow(TGContext context) {
-		this.context = context;
-		this.factory = TGApplication.getInstance(context).getFactory();
+		super(context);
 	}
 
 	public static TGScoreResultsWindow getInstance(TGContext context) {
 		return TGSingletonUtil.getInstance(context, TGScoreResultsWindow.class.getName(), TGScoreResultsWindow::new);
-	}
-
-	// the result of the take of the audio track (by numbers), the window opened when it is closed
-	public void show(int track, int take) {
-		this.track = track;
-		this.shown = take;
-		this.openWhenClosed();
-		this.refresh();
 	}
 
 	// the latest result of the song (none: says so)
@@ -90,22 +71,12 @@ public class TGScoreResultsWindow implements TGEventListener {
 		this.show(latest.map(TGScoreResult::getTrack).orElse(0), latest.map(TGScoreResult::getTake).orElse(0));
 	}
 
-	private void openWhenClosed() {
-		if (this.isClosed()) {
-			this.open();
-		}
-	}
-
-	private boolean isClosed() {
-		return (this.window == null || this.window.isDisposed());
-	}
-
-	private void open() {
+	protected void open() {
 		UITableLayout layout = new UITableLayout();
 		this.window = this.factory.createWindow(TGWindow.getInstance(this.context).getWindow(), false, true);
 		this.window.setLayout(layout);
 		this.window.setText(TuxGuitar.getProperty("audio.scoring.results.title"));
-		this.take = this.label(1);
+		this.takeLine = this.label(1);
 		this.score = this.label(2);
 		this.subScores = this.label(3);
 		this.tuning = this.label(4);
@@ -118,6 +89,7 @@ public class TGScoreResultsWindow implements TGEventListener {
 		this.measures.addSelectionListener(event -> this.goTo(this.measures.getSelectedValue()));
 		layout.set(this.measures, 8, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 2, 320f, 160f, null);
 		this.caret = this.label(9);
+		this.listen = TGDialogParts.button(this.factory, this.window, 10, 2, "audio.scoring.results.listen", () -> TGTakesWindow.getInstance(this.context).show(this.track, this.take));
 		this.colours.put(TGVerdictColour.GREEN, this.factory.createColor(0, 150, 0));
 		this.colours.put(TGVerdictColour.AMBER, this.factory.createColor(215, 135, 0));
 		this.colours.put(TGVerdictColour.RED, this.factory.createColor(210, 0, 0));
@@ -146,25 +118,14 @@ public class TGScoreResultsWindow implements TGEventListener {
 		TGEditorManager.getInstance(this.context).redraw();
 	}
 
-	// the song changed, or the caret moved: read again
-	public void processEvent(TGEvent event) {
-		TGSynchronizer.getInstance(this.context).executeLater(this::refreshWhileOpen);
-	}
-
-	private void refreshWhileOpen() {
-		if (!this.window.isDisposed()) {
-			this.refresh();
-		}
-	}
-
-	private void refresh() {
-		this.result = TGScoreResult.of(this.song(), this.track, this.shown);
+	protected void refresh() {
+		this.result = TGScoreResult.of(this.song(), this.track, this.take);
 		Optional.ofNullable(this.result).ifPresentOrElse(this::showResult, this::showNone);
 		this.window.layout();
 	}
 
 	private void showResult(TGScoreResult result) {
-		this.take.setText(TuxGuitar.getProperty("audio.scoring.results.take", new String[] {String.valueOf(this.shown), this.trackName(this.track), this.trackName(result.getTabTrack()),
+		this.takeLine.setText(TuxGuitar.getProperty("audio.scoring.results.take", new String[] {String.valueOf(this.take), this.trackName(this.track), this.trackName(result.getTabTrack()),
 			TuxGuitar.getProperty("audio.scoring.preset." + result.getScore().getPreset().toLowerCase(Locale.ROOT)), TGScoreReadings.scoredAt(result.getScore(), ZoneId.systemDefault())}));
 		this.score.setText(TuxGuitar.getProperty("audio.scoring.results.score", new String[] {String.valueOf(result.score())}));
 		this.subScores.setText(TuxGuitar.getProperty("audio.scoring.results.sub-scores", new String[] {String.valueOf(result.pitch()), String.valueOf(result.timing()), String.valueOf(result.length())}));
@@ -173,6 +134,7 @@ public class TGScoreResultsWindow implements TGEventListener {
 			String.valueOf(result.missed()), String.valueOf(result.early()), String.valueOf(result.late()), String.valueOf(result.shortNotes()), String.valueOf(result.extra())}));
 		this.changed.setText(result.hasChanged() ? TuxGuitar.getProperty("audio.scoring.results.changed") : "");
 		this.again.setVisible(result.hasChanged());
+		this.listen.setVisible(true);
 		this.measures.removeItems();
 		result.rows().forEach(row -> this.measures.addItem(new UISelectItem<Integer>(TuxGuitar.getProperty("audio.scoring.results.measure", new String[] {String.valueOf(row.getMeasure()), row.getReading()}), row.getMeasure())));
 		this.caret.setText(this.atTheCaret(result.shown(TablatureEditor.getInstance(this.context).getTablature().getCaret().getSelectedNote())));
@@ -185,9 +147,10 @@ public class TGScoreResultsWindow implements TGEventListener {
 
 	// no take shown (nothing scored yet), or its result gone: said, every other line empty, no colours
 	private void showNone() {
-		this.take.setText(TuxGuitar.getProperty(this.shown == 0 ? "audio.scoring.results.none" : "audio.scoring.results.gone"));
+		this.takeLine.setText(TuxGuitar.getProperty(this.take == 0 ? "audio.scoring.results.none" : "audio.scoring.results.gone"));
 		java.util.Arrays.asList(this.score, this.subScores, this.tuning, this.counts, this.changed, this.caret).forEach(line -> line.setText(""));
 		this.again.setVisible(false);
+		this.listen.setVisible(false);
 		this.measures.removeItems();
 		this.colour(note -> null);
 	}
@@ -223,7 +186,7 @@ public class TGScoreResultsWindow implements TGEventListener {
 	private void scoreAgain() {
 		TGActionProcessor processor = new TGActionProcessor(this.context, TGScoreTakeAction.NAME);
 		processor.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, this.track(this.track).orElse(null));
-		processor.setAttribute(TGChooseTakeAction.ATTRIBUTE_TAKE, this.shown);
+		processor.setAttribute(TGChooseTakeAction.ATTRIBUTE_TAKE, this.take);
 		processor.processOnCurrentThread();
 	}
 }
