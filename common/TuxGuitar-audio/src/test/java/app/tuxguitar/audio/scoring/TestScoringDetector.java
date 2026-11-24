@@ -97,7 +97,7 @@ public class TestScoringDetector {
 	@Test
 	public void withoutTheDetectorTurningOnOffersItsDownloadWhileOffAndDecliningLeavesItOff() throws TGScoringRefusal {
 		scoring.turnOn();
-		assertEquals(Arrays.asList("The note detector (Basic Pitch) is not installed. Download it now (0.0 MB)? off"), offered);
+		assertEquals(Arrays.asList("The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime, MIT License) is not installed. Download it now (0.0 MB)? off"), offered);
 		assertFalse(scoring.isOn());
 		assertEquals(new ArrayList<DetectorTestSite.Request>(), site.getRequests());
 	}

@@ -250,7 +250,7 @@ public class TestDetectorInstall {
 	@Test
 	public void theOfferSaysHowLargeTheDownloadIs() {
 		TGDetectorInstall tuxGuitars = new TGDetectorInstall(TGDetectorPins.PRODUCTION, folder, null);
-		assertEquals("The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?", tuxGuitars.offer(TGDetectorState.NOT_INSTALLED));
+		assertEquals("The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime, MIT License) is not installed. Download it now (48.8 MB)?", tuxGuitars.offer(TGDetectorState.NOT_INSTALLED));
 		assertEquals("The note detector is damaged. Download it again (48.8 MB)?", tuxGuitars.offer(TGDetectorState.DAMAGED));
 		assertEquals("0.0", SMALL.megabytes());
 	}
