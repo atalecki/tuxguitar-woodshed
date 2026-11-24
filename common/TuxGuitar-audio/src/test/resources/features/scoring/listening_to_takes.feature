@@ -78,7 +78,7 @@ Feature: Listening to takes
     Given track 2 has a take of a 440 Hz tone from measure 1 beat 1 to the end of measure 2
     When I listen to take 1 of track 2 alone
     Then the song is not modified
-    And there is nothing to undo
+    And the undo history is as it was before listening
 
   Scenario: listening is refused while recording
     Given track 2 has a take of a 440 Hz tone from measure 1 beat 1 to the end of measure 2

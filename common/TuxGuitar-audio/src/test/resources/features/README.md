@@ -987,9 +987,9 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   take saved before TuxGuitar kept it has none, nor has a take made by pasting. **Takes list reading**: each take, newest first, as `take <n>: <from> to <to>,
   <seconds> s, <yyyy-mm-dd hh:mm>, score <s>` (the time left out when there is none, `not scored` for the score when it
   has none), joined by `; `.
-- **Listening to a take**: plays the song from the take's first measure to its end (Count In and the Metronome as set),
-  with that take playing on its track wherever it covers, over every other take and choice there, even with the track
-  muted; **alone**, every other track is silent; **with the song**, they play as usual. Stop or its end ends it. It is
+- **Listening to a take**: plays the song over the measures the take covers, from the start of the first to the end of
+  the last (Count In and the Metronome as set), with that take playing on its track wherever it covers, over every
+  other take and choice there, even with the track muted; **alone**, every other track is silent; **with the song**, they play as usual. Stop or its end ends it. It is
   not an edit: nothing in the song changes, nothing is undoable. Refused while recording. **Using** a take chooses it
   for the measures it covers (comping); **deleting** it from the list is deleting the take. A track is **heard** where
   the output mix takes in its tap: a muted track, a track other than the soloed ones, and every track but the take's
