@@ -41,12 +41,13 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * is an audio track, else the one it showed last, else the first: TGTakesTrack), and for the take chosen in the list
  * Play Alone, Play with the Song, Stop, Show Score (the Results window on that take), Use This Take, Delete and Score
  * (Score Again), each enabled as TGTakeButton says. Read again each time the song changes (an edit, undo, redo, a
- * recording, a score kept) and each time listening starts or ends. Glue only: what it shows is decided in
+ * recording, a score kept) and each time listening or a recording starts or ends. Glue only: what it shows is decided in
  * common/TuxGuitar-audio.
  */
 public class TGTakesWindow extends TGTakeWindow {
 
-	private final Runnable listened = this::refreshLater;
+	// told when listening or a recording starts or ends
+	private final Runnable told = this::refreshLater;
 	private UIDropDownSelect<Integer> tracks;
 	private UIListBoxSelect<Integer> takes;
 	private UILabel hint;
@@ -83,7 +84,8 @@ public class TGTakesWindow extends TGTakeWindow {
 		layout.set(this.hint, 3, 1, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, true, false, 1, 2);
 		this.openButtons(layout);
 		TGEditorManager.getInstance(this.context).addUpdateListener(this);
-		TGTakeListening.getInstance(this.context).addWatcher(this.listened);
+		TGTakeListening.getInstance(this.context).addWatcher(this.told);
+		TGAudioSession.getInstance(this.context).addRecordingWatcher(this.told);
 		this.window.addDisposeListener(event -> this.closed());
 		TGDialogUtil.openDialog(this.window, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
 	}
@@ -137,11 +139,12 @@ public class TGTakesWindow extends TGTakeWindow {
 
 	private void closed() {
 		TGEditorManager.getInstance(this.context).removeUpdateListener(this);
-		TGTakeListening.getInstance(this.context).removeWatcher(this.listened);
+		TGTakeListening.getInstance(this.context).removeWatcher(this.told);
+		TGAudioSession.getInstance(this.context).removeRecordingWatcher(this.told);
 	}
 
 	// read again when the song changes (an edit, undo, redo, a recording, a score kept), the caret moves, or listening
-	// starts or ends
+	// or a recording starts or ends
 	protected void refresh() {
 		TGTrack shown = TGTakesTrack.shown(this.song(), this.track);
 		this.track = Optional.ofNullable(shown).map(TGTrack::getNumber).orElse(0);
