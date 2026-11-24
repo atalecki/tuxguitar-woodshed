@@ -37,6 +37,7 @@ import app.tuxguitar.audio.action.TGSetPluginParameterAction;
 import app.tuxguitar.audio.action.TGSetPluginStateAction;
 import app.tuxguitar.audio.action.TGSetVst3SoundAction;
 import app.tuxguitar.audio.action.TGStopListeningAction;
+import app.tuxguitar.audio.undo.TGSoundChainUndo;
 import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
 import app.tuxguitar.audio.undo.TGUndoableRecordingController;
 import app.tuxguitar.audio.undo.TGUndoableScoreController;
@@ -66,12 +67,12 @@ final class TGAudioActions {
 		map(context, new TGRecordAction(context), new TGUpdateSongController(), new TGUndoableRecordingController());
 		map(context, new TGAddAudioTrackAction(context), new TGUpdateAddedTrackController(), new TGUndoableAddTrackController());
 		map(context, new TGSetInputChannelsAction(context), new TGUpdateItemsController(), channel);
-		map(context, new TGSetPluginStateAction(context), new TGUpdateItemsController(), channel);
+		map(context, new TGSetPluginStateAction(context), new TGUpdateItemsController(), TGSoundChainUndo.controller(TGSetPluginStateAction.NAME));
 		map(context, new TGArmTrackAction(context), new TGUpdateItemsController(), null);
 		map(context, new TGDisarmTrackAction(context), new TGUpdateItemsController(), null);
 		map(context, new TGSetMonitoringAction(context), new TGUpdateItemsController(), null);
 		map(context, new TGResetClipIndicatorAction(context), new TGUpdateItemsController(), null);
-		mapSoundChain(context, channel);
+		mapSoundChain(context);
 		mapScoring(context);
 		mapTakes(context);
 		soundNotesOnce(context);
@@ -97,8 +98,10 @@ final class TGAudioActions {
 		Arrays.asList(TGListenToTakeAction.NAME, TGStopListeningAction.NAME).forEach(TGActionAdapterManager.getInstance(context).getSyncThreadInterceptor()::addActionId);
 	}
 
-	private static void mapSoundChain(TGContext context, TGUndoableActionController channel) {
-		Arrays.asList(new TGAddVst3EffectAction(context), new TGChooseVst3InstrumentAction(context), new TGChooseGeneralMidiAction(context), new TGKeepDefaultInstrumentAction(context), new TGMoveEffectUpAction(context), new TGRemoveEffectAction(context), new TGSetEffectEnabledAction(context), new TGSetPluginParameterAction(context), new TGSetMidiSoundAction(context), new TGSetVst3SoundAction(context)).forEach(action -> map(context, action, new TGUpdateChannelsController(), channel));
+	// each change of the sound chain undone as TGSoundChainUndo says (a plugin's settings as plugin settings, which an
+	// interleaved practice session goes on through)
+	private static void mapSoundChain(TGContext context) {
+		Arrays.asList(new TGAddVst3EffectAction(context), new TGChooseVst3InstrumentAction(context), new TGChooseGeneralMidiAction(context), new TGKeepDefaultInstrumentAction(context), new TGMoveEffectUpAction(context), new TGRemoveEffectAction(context), new TGSetEffectEnabledAction(context), new TGSetPluginParameterAction(context), new TGSetMidiSoundAction(context), new TGSetVst3SoundAction(context)).forEach(action -> map(context, action, new TGUpdateChannelsController(), TGSoundChainUndo.controller(action.getName())));
 		map(context, new TGOpenPluginEditorAction(context), new TGUpdateItemsController(), null);
 		TGActionAdapterManager.getInstance(context).getSyncThreadInterceptor().addActionId(TGOpenPluginEditorAction.NAME);
 	}
