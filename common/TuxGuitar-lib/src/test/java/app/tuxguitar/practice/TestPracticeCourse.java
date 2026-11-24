@@ -25,7 +25,8 @@ public class TestPracticeCourse {
 	public TestPracticeCourse() {
 		settings.setPool(1, 4);
 		settings.setTurns(6);
-		settings.setTempo(TGTempoMode.PERCENT, 80);
+		settings.setTempoMode(TGTempoMode.PERCENT);
+		settings.setTempo(80);
 	}
 
 	// the course of a new session as set, at 80%

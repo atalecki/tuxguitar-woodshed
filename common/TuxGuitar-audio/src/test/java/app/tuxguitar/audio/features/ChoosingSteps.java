@@ -22,7 +22,6 @@ import app.tuxguitar.practice.TGPracticeSpan;
 import app.tuxguitar.practice.TGPracticeUnderWay;
 import app.tuxguitar.practice.TGPracticeUnit;
 import app.tuxguitar.practice.TGPracticeUnitKind;
-import app.tuxguitar.practice.TGTempoScale;
 import io.cucumber.java.ParameterType;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -71,7 +70,7 @@ public class ChoosingSteps {
 
 	// the session's course from the seed (no Count In, at the written tempo)
 	private TGPracticeCourse course(int seed) {
-		return practice.session().course(seed, header -> 0, TGTempoScale.percent(100));
+		return practice.session().course(seed, header -> 0);
 	}
 
 	// the blocks of so many turns of the course, as runs read them

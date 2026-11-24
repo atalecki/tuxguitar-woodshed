@@ -14,7 +14,6 @@ import app.tuxguitar.practice.TGClickUpLadder;
 import app.tuxguitar.practice.TGPracticeCourse;
 import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeSession;
-import app.tuxguitar.practice.TGTempoScale;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.util.TGContext;
 
@@ -22,9 +21,9 @@ import app.tuxguitar.util.TGContext;
  * Plays an interleaved practice session offline, as TGPlayAction plays the song: its turns, chosen from a seed, back to
  * back, each its own Count In (with Count In before each turn on, as long as the player's Count In, which need not be
  * on, in its first measure's time signature and tempo) then its unit's
- * measures once each in score order (TGSongTime.unit), all at the Percentage of Tempo in effect when it starts (Training
- * Mode's start percentage with Training Mode on); Play looped, the Loop Range and Training Mode take no part and stay as
- * they were. The session's schedule plans each turn as it is chosen: with the interval clock a turn loops its unit for
+ * measures once each in score order (TGSongTime.unit), each at the session's own tempo read against its first measure
+ * (in percent of the written tempo, or in bpm); Play looped, the Loop Range, the Percentage of Tempo and Training Mode
+ * take no part and stay as they were. The session's schedule plans each turn as it is chosen: with the interval clock a turn loops its unit for
  * its passes and a break comes before the next (TGTurn.planned), and the schedule says which turn is the last. Given
  * interleaved click-up instead (ATTRIBUTE_CLICK_UP), it plays its steps the same way, each at its own tempo scale, each
  * its own Count In (with Count In before each step on, as long as the player's Count In, which need not be on), and the
@@ -65,10 +64,9 @@ public class TGPractiseAction extends TGPlayAction {
 	}
 
 	// the session's course, with the turns the seed chooses, each turn's Count In as long as the player's Count In, on or
-	// off, at the Percentage of Tempo as it is now
+	// off, at the session's tempo
 	private static TGPracticeCourse course(TGContext context, TGPracticeSession session, long seed) {
-		MidiPlayer player = MidiPlayer.getInstance(context);
-		return session.course(seed, player.getCountDown()::clicks, TGTempoScale.percent(player.getMode().getStartPercent()));
+		return session.course(seed, MidiPlayer.getInstance(context).getCountDown()::clicks);
 	}
 
 	// the click-up's course, each step's Count In as long as the player's Count In, on or off
@@ -86,7 +84,7 @@ public class TGPractiseAction extends TGPlayAction {
 		return new MidiPlayerMode();
 	}
 
-	// what the session plays, with the turns the seed chooses, with Count In and the Percentage of Tempo as they are now
+	// what the session plays, with the turns the seed chooses, with Count In as it is now, at the session's tempo
 	public static TGTimeline timeline(TGContext context, TGSong song, TGPracticeSession session, long seed) {
 		return timeline(context, song, course(context, session, seed));
 	}

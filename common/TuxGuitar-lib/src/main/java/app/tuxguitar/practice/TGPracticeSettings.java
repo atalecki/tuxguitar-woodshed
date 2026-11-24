@@ -67,19 +67,21 @@ public class TGPracticeSettings {
 		this.poolTo = to;
 	}
 
+	// how the tempo is given: in percent of the written tempo, or in bpm (each turn's first measure at that bpm)
 	public TGTempoMode getTempoMode() {
 		return this.tempoMode;
 	}
 
-	// the tempo, in the mode it is given in
+	public void setTempoMode(TGTempoMode tempoMode) {
+		this.tempoMode = tempoMode;
+	}
+
+	// the tempo the session plays at, in its mode
 	public int getTempo() {
 		return this.tempo;
 	}
 
-	// the tempo the session plays at: so many percent of the written tempo, or so many bpm (each turn's first measure at
-	// that bpm)
-	public void setTempo(TGTempoMode tempoMode, int tempo) {
-		this.tempoMode = tempoMode;
+	public void setTempo(int tempo) {
 		this.tempo = tempo;
 	}
 

@@ -20,6 +20,7 @@ import app.tuxguitar.practice.TGPracticeGrouping;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeUnit;
 import app.tuxguitar.practice.TGPracticeUnitKind;
+import app.tuxguitar.practice.TGTempoMode;
 import app.tuxguitar.practice.TGTempoScale;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -189,12 +190,13 @@ public class PractisingSteps {
 		eachTurnSoundsAUnitAt(TGPracticeUnitKind.BEAT, pool, percent());
 	}
 
-	// the Percentage of Tempo now
+	// the session's tempo, in percent (the steps that read it are for a tempo given in percent)
 	int percent() {
-		return MidiPlayer.getInstance(world.fixture().context).getMode().getCurrentPercent();
+		assertEquals(TGTempoMode.PERCENT, practice.settings().getTempoMode(), "a tempo in percent");
+		return practice.settings().getTempo();
 	}
 
-	// each of the turn's notes sounds on its beat, at the Percentage of Tempo
+	// each of the turn's notes sounds on its beat, at the percent
 	static void assertOnTheBeat(List<Note> turn, int percent, String name) {
 		assertOnTheBeat(turn, TGTempoScale.percent(percent), name);
 	}

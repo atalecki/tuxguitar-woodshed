@@ -703,7 +703,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   alternate endings inside it are not followed; a measure no pass of the song reaches, such as a third ending of a
   repeat played twice, plays too), with a
   Count In before it: interleaved practice's own **"Count In before each turn"**, on until I turn it off, whether or not
-  Count In is on, in the time signature and tempo of the unit's first measure at the Percentage of Tempo (Count In
+  Count In is on, in the time signature and tempo of the unit's first measure at the session's tempo (Count In
   ticks set its length as usual). The next turn's Count In (or, with "Count In before each turn" off, its first
   measure) starts at the end of the turn before, with no gap; after the last turn the player stops by
   itself. A turn's end is a jump in song time: takes fade out before it and start at full level after it (see
@@ -719,9 +719,11 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   record."), no error message. During a session, playing or paused,
   every menu item and toolbar button of an edit the session refuses is greyed out. Pause keeps the session: Play then plays the paused turn again from the start of its Count In,
   and the session goes on from there with the turns it had chosen; the turns before it count as played. A session
-  needs a sequencer that takes the turns added while it plays (TuxGuitar's own); on another it is refused, saying why. Play looped, the Loop Range and Training Mode take no part in a session: it plays at the
-  Percentage of Tempo in effect when it starts (Training Mode's start percentage with Training Mode on), and they are as
-  they were afterwards. Every track plays, with its mute and solo as usual. **The output holds N turns started**: N
+  needs a sequencer that takes the turns added while it plays (TuxGuitar's own); on another it is refused, saying why. Play looped, the Loop Range, the Percentage of Tempo and Training Mode take no part in a
+  session, and they are as they were afterwards. It plays at **its own tempo**, given in percent of the written tempo
+  (100% until I change it) or in bpm: in bpm each turn's first measure plays at that bpm, whatever its written tempo,
+  and a tempo change inside the turn keeps its proportion (a measure written at half the first one's tempo plays at
+  half that bpm). A tempo below 1 is refused ("The tempo is below 1%.", "The tempo is below 1 bpm."). Every track plays, with its mute and solo as usual. **The output holds N turns started**: N
   turns whose Count In or first measure began. "Turn 2" counts from 1, in the order played.
 - **Interval clock** (off until I turn it on): times the session instead of counting its turns. Each turn **loops**
   its unit: it plays it **pass** after pass, back to back, with the Count In before its first pass only ("Count In
@@ -731,7 +733,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   first Count In click, or with "Count In before each turn" off its first measure), and then plays to its end, its
   Count In included; so
   a turn lasts its time or a little more. A pass lasts as long as its measures take at their own tempos, at the
-  Percentage of Tempo, so how many passes a turn plays is known when it starts. A **break** of silence (whole seconds,
+  turn's tempo, so how many passes a turn plays is known when it starts. A **break** of silence (whole seconds,
   30 until I change it; 0: none) follows every turn but the last: nothing sounds in it but what rings on, such as an
   effect's tail. The break is the start of the next turn: that turn is chosen when the break starts, and all through
   it TuxGuitar shows the turn's first measure and reports its unit and the time left in the break, so a flag set
@@ -776,7 +778,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   of each measure in score order (measure 3 beat 1 first), and their refusals name measures ("The pool reaches past the
   song's 64 measures.", "The pool starts before measure 1."). A turn of a beat (a step: its run of beats, first to
   last) plays it and then **the joint**. Its Count In is in the time signature and tempo of its first beat's measure,
-  at the Percentage of Tempo (a step's at its tempo); during it TuxGuitar shows that beat, and grace notes before the
+  at the session's tempo (a step's at its tempo); during it TuxGuitar shows that beat, and grace notes before the
   beat land in it, as for a measure. A beat weighs as its measure's Difficulty flag: in a cycle each beat of a measure
   flagged 3x comes up 3 times; the beats of one measure weigh alike, so only a measure of one beat (1/4) can hold more
   than half a cycle. In readings a beat is `m3b2`; a refusal names it "Measure 3 beat 2".

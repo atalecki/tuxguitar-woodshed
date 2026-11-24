@@ -20,6 +20,7 @@ import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeUnit;
 import app.tuxguitar.practice.TGPracticeUnitKind;
+import app.tuxguitar.practice.TGTempoMode;
 import io.cucumber.java.ParameterType;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -79,6 +80,24 @@ public class PracticeSteps {
 	public void setToWithLinesAndPages(TGPracticeUnitKind unit, int[] pool, int measures, int lines) {
 		setToWithLines(unit, pool, measures);
 		practice.settings().setLinesPerPage(lines);
+	}
+
+	// "60%", "60 bpm": a tempo as its mode reads it (TGTempoMode.reading)
+	@ParameterType("\\d+(?:%| bpm)")
+	public String tempo(String tempo) {
+		return tempo;
+	}
+
+	@Given("I have set interleaved practice's tempo to {tempo}")
+	public void setTempo(String tempo) {
+		practice.settings().setTempoMode(tempo.endsWith("%") ? TGTempoMode.PERCENT : TGTempoMode.BPM);
+		practice.settings().setTempo(Integer.parseInt(tempo.replaceAll("\\D", "")));
+	}
+
+	@Then("interleaved practice's tempo is {tempo}")
+	public void tempoIs(String tempo) {
+		TGPracticeSettings settings = practice.settings();
+		assertEquals(tempo, settings.getTempoMode().reading(settings.getTempo()));
 	}
 
 	// interleaved practice or interleaved click-up: whether it is the click-up

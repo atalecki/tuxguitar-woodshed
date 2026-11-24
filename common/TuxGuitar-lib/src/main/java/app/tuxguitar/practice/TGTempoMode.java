@@ -23,7 +23,7 @@ public enum TGTempoMode {
 	}
 
 	// the tempo scale a value in this mode plays the song at, against the written bpm given
-	TGTempoScale scale(int value, int writtenBpm) {
+	public TGTempoScale scale(int value, int writtenBpm) {
 		return (this == PERCENT ? TGTempoScale.percent(value) : TGTempoScale.bpm(value, writtenBpm));
 	}
 

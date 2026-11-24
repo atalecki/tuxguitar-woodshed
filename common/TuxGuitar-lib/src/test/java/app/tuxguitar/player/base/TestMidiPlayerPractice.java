@@ -158,7 +158,8 @@ public class TestMidiPlayerPractice {
 	@Test
 	public void aSessionPlaysAtTheTempoItIsGiven() throws Exception {
 		settings.setCountInEachTurn(false);
-		settings.setTempo(TGTempoMode.PERCENT, 50);
+		settings.setTempoMode(TGTempoMode.PERCENT);
+		settings.setTempo(50);
 		practise(2);
 		live.blocksToTheEnd();
 		List<Integer> measures = chosen(2);

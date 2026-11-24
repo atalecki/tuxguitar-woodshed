@@ -49,11 +49,14 @@ public class TestPracticeSession {
 	@Test
 	public void aTempoMustBeAboveNothing() {
 		set(TGPracticeUnitKind.MEASURE, 1, 4, 1);
-		settings.setTempo(TGTempoMode.PERCENT, 0);
+		settings.setTempoMode(TGTempoMode.PERCENT);
+		settings.setTempo(0);
 		String percent = start();
-		settings.setTempo(TGTempoMode.BPM, 0);
+		settings.setTempoMode(TGTempoMode.BPM);
+		settings.setTempo(0);
 		String bpm = start();
-		settings.setTempo(TGTempoMode.BPM, 1);
+		settings.setTempoMode(TGTempoMode.BPM);
+		settings.setTempo(1);
 		assertEquals("The tempo is below 1%. | The tempo is below 1 bpm. | accepted", percent + " | " + bpm + " | " + start());
 	}
 

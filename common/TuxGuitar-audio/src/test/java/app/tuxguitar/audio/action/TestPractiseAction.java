@@ -115,8 +115,8 @@ public class TestPractiseAction {
 		assertEquals(chosen().substring(0, 2) + " - | 4 2 | 0 176400 | 200000 | true success", practise(200000L));
 	}
 
-	// Training Mode from 50% over measures 1 to 4, already raised to 70%: the session plays at 50%, without its loop,
-	// and the Play Mode is as it was; each turn's Count In of 4 clicks a beat at 50% apart
+	// Training Mode from 50% over measures 1 to 4, already raised to 70%: the session plays at its own tempo, 100% until
+	// changed, without the loop, and the Play Mode is as it was; each turn (Count In of 4 clicks and a measure) 4 seconds
 	@Test
 	public void playLoopedAndTrainingModeTakeNoPart() {
 		MidiPlayerMode mode = player.getMode();
@@ -129,7 +129,7 @@ public class TestPractiseAction {
 		mode.setLoopEHeader(4);
 		mode.setCurrentPercent(70);
 
-		assertEquals(chosen() + " | 4 4 4 | 0 352800 705600 | 1058400 | true success | 70 true", practise(null) + " | " + mode.getCurrentPercent() + " " + mode.isLoop());
+		assertEquals(chosen() + " | 4 4 4 | 0 176400 352800 | 529200 | true success | 70 true", practise(null) + " | " + mode.getCurrentPercent() + " " + mode.isLoop());
 	}
 
 	// with the interval clock (turns of 1 minute, breaks of 10 seconds, sessions of 2 minutes), each turn, read as

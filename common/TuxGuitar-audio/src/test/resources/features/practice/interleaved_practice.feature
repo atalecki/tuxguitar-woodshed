@@ -82,10 +82,10 @@ Feature: Interleaved practice
 
   # Count In
 
-  Scenario Outline: each turn's Count In is in its first measure's time signature and tempo, at the Percentage of Tempo
+  Scenario Outline: each turn's Count In is in its first measure's time signature and tempo, at the session's tempo
     Given I have set the time signature of measure 10 only to <signature>
     And I have set the tempo of measure 10 only to <bpm> bpm
-    And I have set the Percentage of Tempo to <percent>
+    And I have set interleaved practice's tempo to <percent>%
     And I have set interleaved practice to measures over measures 9 to 10
     When I practise 2 turns
     Then before the turn of measure 10 the output holds <clicks> Count In clicks, <apart> samples apart within 1 sample
@@ -382,15 +382,58 @@ Feature: Interleaved practice
 
   # The session and the transport
 
-  Scenario: Play looped and Training Mode take no part in a session, which plays at the Percentage of Tempo they start at
+  Scenario: Play looped and Training Mode take no part in a session, which plays at its own tempo
     Given I have turned Play looped on over measures 1 to 4
     And I have turned Training Mode on from 50% to 100% by 10% over measures 1 to 4
     And I have set interleaved practice to measures over measures 9 to 12
     When I practise 4 turns
-    Then each turn sounds the notes of one measure of measures 9 to 12, each within 1 sample of its beat at 50%
-    And every turn lasts 176400 samples, within 1 sample
+    Then each turn sounds the notes of one measure of measures 9 to 12, each within 1 sample of its beat at 100%
+    And every turn lasts 88200 samples, within 1 sample
     And the player has stopped by itself at the end of turn 4
     And Training Mode is on from 50% to 100% by 10% over measures 1 to 4
+
+  # The session's tempo: its own, given in percent of the written tempo or in bpm, whatever the Percentage of Tempo.
+  # At 120 bpm in 4/4 a measure lasts 2 seconds (88200 samples).
+
+  Scenario: interleaved practice's tempo is 100% of the written tempo until I change it
+    When I set interleaved practice to measures over measures 1 to 4
+    Then interleaved practice's tempo is 100%
+
+  Scenario: the Percentage of Tempo takes no part in a session
+    Given I have set the Percentage of Tempo to 50
+    And I have set interleaved practice to measures over measures 9 to 12
+    When I practise 2 turns
+    Then each turn sounds the notes of one measure of measures 9 to 12, each within 1 sample of its beat at 100%
+    And every turn lasts 88200 samples, within 1 sample
+    And the Percentage of Tempo is 50
+
+  # measure 9 written at 120 bpm, measure 10 at 90: at 60 bpm each plays at 60, 4 seconds
+  Scenario: at a tempo in bpm each turn's first measure plays at that bpm, whatever its written tempo
+    Given I have set the tempo of measure 10 only to 90 bpm
+    And I have set interleaved practice's tempo to 60 bpm
+    And I have set interleaved practice to measures over measures 9 to 10
+    When I practise 2 turns
+    Then every turn lasts 176400 samples, within 1 sample
+
+  # lines of 2 measures, the second written at 60 bpm: at 60 bpm the first plays at 60 (4 seconds), the second at 30
+  # (8 seconds)
+  Scenario: at a tempo in bpm a tempo change inside a turn keeps its proportion
+    Given I have set the tempo of measure 2 only to 60 bpm
+    And I have set the tempo of measure 4 only to 60 bpm
+    And I have set interleaved practice's tempo to 60 bpm
+    And I have set interleaved practice to lines over lines 1 to 2, with lines of 2 measures
+    When I practise 2 turns
+    Then every turn lasts 529200 samples, within 1 sample
+
+  Scenario Outline: a tempo below 1 is refused
+    Given I have set interleaved practice's tempo to <tempo>
+    When I start interleaved practice of measures over measures 1 to 4 for 2 turns
+    Then starting is refused, saying "<refusal>"
+
+    Examples:
+      | tempo | refusal                     |
+      | 0%    | The tempo is below 1%.      |
+      | 0 bpm | The tempo is below 1 bpm.   |
 
   Scenario: Stop ends the session
     Given I have set interleaved practice to lines over lines 1 to 4, with lines of 4 measures
@@ -494,7 +537,7 @@ Feature: Interleaved practice
     Given I have turned Count In <count in>
     And I have turned interleaved practice's "Count In before each turn" <each turn>
     And I have turned "Count In before every loop" <every pass>
-    And I have set the Percentage of Tempo to <percent>
+    And I have set interleaved practice's tempo to <percent>%
     And I have set interleaved practice to <unit>s over <pool>, with lines of 4 measures and pages of 4 lines
     And I have turned the interval clock on, with turns of 1 minute, breaks of 10 seconds and sessions of 1 minute
     When I practise the session
@@ -810,10 +853,10 @@ Feature: Interleaved practice
     Then the turn of m3b4 sounds MIDI note 38 from m3b4 to m4b1, then MIDI note 39 to m4b2, each within 1 sample
     And the turn of m3b4 lasts 33075 samples, within 1 sample
 
-  Scenario Outline: a beat's Count In is in its measure's time signature and tempo, at the Percentage of Tempo
+  Scenario Outline: a beat's Count In is in its measure's time signature and tempo, at the session's tempo
     Given I have set the time signature of measure 10 only to <signature>
     And I have set the tempo of measure 10 only to <bpm> bpm
-    And I have set the Percentage of Tempo to <percent>
+    And I have set interleaved practice's tempo to <percent>%
     And I have set interleaved practice to beats over measures 10 to 10
     When I practise 2 turns
     Then before each turn the output holds <clicks> Count In clicks, <apart> samples apart within 1 sample

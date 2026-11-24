@@ -35,7 +35,8 @@ public class TestPracticeSchedule {
 	private TGPracticeSchedule schedule(TGPracticeUnitKind kind, int from, int to, int clicks, TGTempoMode mode, int tempo) throws TGPracticeRefusal {
 		settings.setUnit(kind);
 		settings.setPool(from, to);
-		settings.setTempo(mode, tempo);
+		settings.setTempoMode(mode);
+		settings.setTempo(tempo);
 		return TGPracticeSession.start(settings, song).schedule(header -> clicks);
 	}
 

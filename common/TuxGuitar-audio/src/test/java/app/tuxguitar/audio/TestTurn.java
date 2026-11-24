@@ -56,7 +56,7 @@ public class TestTurn {
 		settings.setBreakSeconds(10);
 		settings.setSessionMinutes(1);
 		TGPracticeSession session = TGPracticeSession.start(settings, song);
-		List<TGTurn> passes = TGTurn.planned(song, session.course(1, header -> 0, TGTempoScale.percent(100)).next(), index, 44100, header -> 0, 44100);
+		List<TGTurn> passes = TGTurn.planned(song, session.course(1, header -> 0).next(), index, 44100, header -> 0, 44100);
 		return passes.subList(0, 3).stream().map(TestTurn::read).collect(Collectors.toList());
 	}
 

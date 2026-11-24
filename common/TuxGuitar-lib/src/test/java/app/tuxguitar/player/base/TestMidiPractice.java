@@ -71,7 +71,8 @@ public class TestMidiPractice {
 
 	// the session as set, at the percent, started from tick 960; each turn added is kept, and written as practice() says
 	private MidiPractice practice(TGPracticeSettings settings, int percent) throws TGPracticeRefusal {
-		settings.setTempo(TGTempoMode.PERCENT, percent);
+		settings.setTempoMode(TGTempoMode.PERCENT);
+		settings.setTempo(percent);
 		session = TGPracticeSession.start(settings, song);
 		ToIntFunction<TGMeasureHeader> clicks = header -> header.getTimeSignature().getNumerator();
 		MidiPractice practice = new MidiPractice(session.course(SEED, clicks), song);
