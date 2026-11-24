@@ -158,6 +158,7 @@ public class TGNoteImpl extends TGNote {
 
 		this.fillBackground(layout, painter, margin, fromX, fromY);
 		layout.setTabNotePathStyle(painter, running);
+		TGNoteOwnColor.over(layout, painter, this, running, true);
 
 		float x1 = fromX - (margin.getLeft() - ghostWidth);
 		float x2 = fromX + (margin.getRight() - ghostWidth);
@@ -202,6 +203,7 @@ public class TGNoteImpl extends TGNote {
 
 	public void paintTablatureNoteValueTextMode(TGLayout layout, UIPainter painter, UIInset margin, float fromX, float fromY, boolean running) {
 		layout.setTabNoteFontStyle(painter, running);
+		TGNoteOwnColor.over(layout, painter, this, running, false);
 
 		String label = this.getNoteLabel(this);
 		float fmWidth = painter.getFMWidth(label);
@@ -216,6 +218,7 @@ public class TGNoteImpl extends TGNote {
 
 		this.fillBackground(layout, painter, margin, fromX, fromY);
 		layout.setTabNoteFontStyle(painter, running);
+		TGNoteOwnColor.over(layout, painter, this, running, false);
 		painter.drawString(label, fromX - margin.getLeft(), fromY + fmMiddleLine);
 	}
 
@@ -321,6 +324,7 @@ public class TGNoteImpl extends TGNote {
 		}
 
 		layout.setScoreNoteStyle(painter,playing);
+		TGNoteOwnColor.over(layout, painter, this, playing, true);
 
 		paintScoreAccidental(layout, painter, x, y1, scale);
 		paintScoreNoteHead(layout, painter, x, y1, scale);
