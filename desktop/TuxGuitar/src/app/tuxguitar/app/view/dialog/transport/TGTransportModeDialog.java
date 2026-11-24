@@ -41,6 +41,7 @@ import app.tuxguitar.ui.widget.UICheckBox;
 import app.tuxguitar.ui.widget.UIControl;
 import app.tuxguitar.ui.widget.UIDropDownSelect;
 import app.tuxguitar.ui.widget.UILabel;
+import app.tuxguitar.ui.widget.UILayoutContainer;
 import app.tuxguitar.ui.widget.UILegendPanel;
 import app.tuxguitar.ui.widget.UIPanel;
 import app.tuxguitar.ui.widget.UIRadioButton;
@@ -175,12 +176,21 @@ public class TGTransportModeDialog {
 	// the settings of the mode given shown, the others hidden; the Loop Range with Simple and Training; OK for them,
 	// Start for a session
 	private void select(TGTransportModeChoice choice) {
-		this.groups.forEach((each, group) -> group.setVisible(each == choice));
-		this.rangeGroup.setVisible(!choice.isSession());
-		this.buttonOK.setVisible(!choice.isSession());
-		this.buttonStart.setVisible(choice.isSession());
+		this.groups.forEach((each, group) -> this.show(group, each == choice));
+		this.show(this.rangeGroup, !choice.isSession());
+		this.show(this.buttonOK, !choice.isSession());
+		this.show(this.buttonStart, choice.isSession());
 		(choice.isSession() ? this.buttonStart : this.buttonOK).setDefaultButton();
 		this.dialog.pack();
+	}
+
+	// the control shown, or hidden and given no room (a size limit, as a control reads as hidden until its window opens)
+	private void show(UIControl control, boolean shown) {
+		Float most = (shown ? null : 0f);
+		UITableLayout layout = (UITableLayout) ((UILayoutContainer) control.getParent()).getLayout();
+		layout.set(control, UITableLayout.MAXIMUM_PACKED_WIDTH, most);
+		layout.set(control, UITableLayout.MAXIMUM_PACKED_HEIGHT, most);
+		control.setVisible(shown);
 	}
 
 	// the mode's settings panel, titled as its radio, in the one cell all modes' panels share
