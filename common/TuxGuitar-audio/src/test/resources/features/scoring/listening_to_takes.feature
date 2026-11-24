@@ -98,3 +98,22 @@ Feature: Listening to takes
     And I have deleted take 1 of track 2 from the list
     When I undo
     Then track 2's takes read "take 1: m1b1 to m3b1"
+
+  # Live: the app's player plays the take's measures on the live audio device, as the app listens (headless, the Test
+  # Interface's backend); track 1 sounds Test Sine, MIDI note 35 plus the measure's number on every beat
+
+  Scenario: listening live with the song plays the take's measures, the other tracks with it
+    Given the VST3 folders hold the test plugins
+    And I have chosen the VST3 instrument "Test Sine" for track 1
+    And track 1 has a note on every beat, MIDI note 35 plus the measure's number
+    And track 2 has a take of a 440 Hz tone from measure 2 beat 1 to the end of measure 3
+    When I listen live to take 1 of track 2 with the song
+    Then live, track 1 sounds measure 2's note on every beat from Play, then measure 3's
+
+  Scenario: listening live alone silences the other tracks
+    Given the VST3 folders hold the test plugins
+    And I have chosen the VST3 instrument "Test Sine" for track 1
+    And track 1 has a note on every beat, MIDI note 35 plus the measure's number
+    And track 2 has a take of a 440 Hz tone from measure 2 beat 1 to the end of measure 3
+    When I listen live to take 1 of track 2 alone
+    Then live, track 1 is not heard

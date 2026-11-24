@@ -994,7 +994,8 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   for the measures it covers (comping); **deleting** it from the list is deleting the take. A track is **heard** where
   the output mix takes in its tap: a muted track, a track other than the soloed ones, and every track but the take's
   while listening alone are not heard (listening, the take's track is heard even muted or not soloed). **Live** (the
-  app, checked by hand): listening while it listens, or while the song plays, first stops what plays, then listens;
+  app's player on the live audio device: which measures play and which tracks are silent are played headless, the
+  rest is checked by hand): listening while it listens, or while the song plays, first stops what plays, then listens;
   Stop, Pause, the end of the take or the song stopping for any reason ends it, and ending it again changes nothing;
   moving the caret while it listens moves the player as when a selection plays (within the take's measures it listens
   on from there, before them it starts again at the take's first measure, past them it ends).
