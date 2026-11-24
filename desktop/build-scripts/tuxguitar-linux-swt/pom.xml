@@ -429,10 +429,10 @@
 		</profile>
 		<profile>
 			<!-- audio tracks, line-in recording and VST3 hosting: OFF by default (not yet tested on this platform), so CI
-				and releases are unchanged; enable with -Paudio or -Daudio=true. Builds the four audio modules (and runs
-				their tests unless -DskipTests), the native audio backend (PortAudio: CMake 3.25+, a C++17 compiler, the
-				platform's audio development files) and the VST3 host with their build.sh, and puts the jars in
-				share/plugins and the natives in lib -->
+				and releases are unchanged; enable with -Paudio or -Daudio=true. Builds the four audio modules and the note
+				detector's code (and runs their tests unless -DskipTests), the native audio backend (PortAudio: CMake 3.25+, a
+				C++17 compiler, the platform's audio development files) and the VST3 host with their build.sh, and puts the jars
+				in share/plugins, the natives in lib and the note detector's code in note-detector -->
 			<id>audio</id>
 			<activation>
 				<property>
@@ -444,11 +444,14 @@
 				<module>../../../common/TuxGuitar-audio-device</module>
 				<module>../../../common/TuxGuitar-vst3</module>
 				<module>../../../common/TuxGuitar-audio</module>
+				<module>../../../common/TuxGuitar-audio-detector-basicpitch</module>
 				<module>../../TuxGuitar-audio-ui</module>
 			</modules>
 			<properties>
 				<audio.plugins>${project.build.directory}/${project.finalName}/share/plugins</audio.plugins>
 				<audio.natives>${project.build.directory}/${project.finalName}/lib</audio.natives>
+				<!-- TuxGuitar's home (tuxguitar.home.path): the note detector's code goes in note-detector there -->
+				<audio.home>${project.build.directory}/${project.finalName}</audio.home>
 			</properties>
 			<build>
 				<plugins>
@@ -493,6 +496,13 @@
 											<destFileName>tuxguitar-audio-ui.jar</destFileName>
 											<outputDirectory>${audio.plugins}</outputDirectory>
 										</artifactItem>
+										<artifactItem>
+											<groupId>${project.groupId}</groupId>
+											<artifactId>tuxguitar-audio-detector-basicpitch</artifactId>
+											<version>${project.version}</version>
+											<destFileName>tuxguitar-audio-detector-basicpitch.jar</destFileName>
+											<outputDirectory>${audio.home}/note-detector</outputDirectory>
+										</artifactItem>
 									</artifactItems>
 								</configuration>
 							</execution>
@@ -519,6 +529,13 @@
 											<fileset file="${project.rootPath}/../common/TuxGuitar-vst3/native-build/bin/tuxguitar-vst3-host" />
 										</copy>
 										<chmod file="${audio.natives}/tuxguitar-vst3-host" perm="755" />
+										<!-- the note detector's code (TuxGuitar-audio-detector-basicpitch, with a port of Basic Pitch: Apache-2.0), in
+											note-detector under TuxGuitar's home, never on the class path: scoring loads it there with the ONNX Runtime it
+											downloads (TGDetectorInstall); Basic Pitch's licence and NOTICE beside it, NOTE-DETECTOR-NOTICE.txt with the
+											other notices -->
+										<copy file="${project.rootPath}/../common/TuxGuitar-audio-detector-basicpitch/legal/LICENSE" tofile="${audio.home}/note-detector/BASIC-PITCH-LICENSE.txt" overwrite="true" />
+										<copy file="${project.rootPath}/../common/TuxGuitar-audio-detector-basicpitch/legal/NOTICE" tofile="${audio.home}/note-detector/BASIC-PITCH-NOTICE.txt" overwrite="true" />
+										<copy file="${project.rootPath}/../common/TuxGuitar-audio-detector-basicpitch/legal/NOTE-DETECTOR-NOTICE.txt" todir="${audio.home}" overwrite="true" />
 									</target>
 								</configuration>
 								<goals>

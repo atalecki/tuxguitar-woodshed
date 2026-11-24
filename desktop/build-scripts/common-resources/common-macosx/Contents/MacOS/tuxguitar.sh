@@ -27,5 +27,7 @@ ls lib/*swt*.jar > /dev/null 2>&1 && SWT_ARGS="-XstartOnFirstThread"
 ##EXPORT VARS
 export CLASSPATH
 export LD_LIBRARY_PATH
+##No telemetry from ONNX Runtime, which the note detector downloads (see NOTE-DETECTOR-NOTICE.txt)
+export ORT_DISABLE_TELEMETRY=1
 ##LAUNCH
 "${JAVA}" ${SWT_ARGS} -cp ":${CLASSPATH}" -Dtuxguitar.home.path="${TG_DIR}" -Dtuxguitar.share.path="share" -Djava.library.path="${LD_LIBRARY_PATH}" -Dtuxguitar.theme=$(getTheme) ${MAINCLASS} "$@"

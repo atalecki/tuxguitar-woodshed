@@ -26,6 +26,8 @@ MAINCLASS=app.tuxguitar.app.TGMainSingleton
 ##EXPORT VARS
 export CLASSPATH
 export LD_LIBRARY_PATH
+##No telemetry from ONNX Runtime, which the note detector downloads (see NOTE-DETECTOR-NOTICE.txt)
+export ORT_DISABLE_TELEMETRY=1
 ##Avoid problems with Accelerated Compositing mode in SWT/WebKitGTK
 export WEBKIT_DISABLE_COMPOSITING_MODE=1
 ##LAUNCH
