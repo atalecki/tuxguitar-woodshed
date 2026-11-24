@@ -258,6 +258,12 @@ public class MidiPlayer{
 		return this.readLocked(() -> (this.isPractising() ? Optional.of(this.practice.turn(this.tickPosition)) : Optional.empty()));
 	}
 
+	// the break the session's player counts down now, as the app shows it (the break before turn 2, 0:12 left); none
+	// while a turn plays, while paused, or without a session
+	public Optional<TGPracticeTurn> getRest() {
+		return this.readLocked(() -> (this.isRunning() ? this.getPracticeTurn().filter(TGPracticeTurn::isBreak) : Optional.<TGPracticeTurn>empty()));
+	}
+
 	// the tempo scale the song is heard at now, as the app shows the tempo: in a session, the scale of the turn the
 	// player is in (a click-up step's); else the Percentage of Tempo in effect
 	public TGTempoScale getHeardScale() {

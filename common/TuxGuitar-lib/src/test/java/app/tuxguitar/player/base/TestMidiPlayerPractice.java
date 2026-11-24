@@ -92,6 +92,35 @@ public class TestMidiPlayerPractice {
 			+ live.startedBetween(from, from + 4 * BEAT));
 	}
 
+	// the rest the app covers its window for: none before a session, none while turn 1 plays (half a minute in), the
+	// break before turn 2 with its seconds left while it counts down (5.5 seconds into it), none once paused there, and
+	// none once Stop ends the session
+	@Test
+	public void aRestIsUnderWayOnlyWhileABreakCountsDown() throws Exception {
+		String before = rest();
+		practiseTimed();
+		live.blocks(1323000 / BLOCK);
+		String playing = rest();
+		live.blocks((2646000 + 242550 - 1323000) / BLOCK);
+		String counting = rest();
+		player.pause();
+		String paused = rest();
+		player.stop();
+		assertEquals(" |  | break 2 5 |  | ", before + " | " + playing + " | " + counting + " | " + paused + " | " + rest());
+	}
+
+	// a counted session has no breaks: no rest at any of its turns
+	@Test
+	public void aCountedSessionHasNoRest() throws Exception {
+		practise(3);
+		live.blocks(400);
+		assertEquals("", rest());
+	}
+
+	private String rest() {
+		return player.getRest().map(rest -> (rest.isBreak() ? "break " : "turn ") + rest.getTurn() + " " + rest.getSecondsLeft()).orElse("");
+	}
+
 	// the measures the seed chooses, in order
 	private List<Integer> chosen(int turns) {
 		return TestMidiPractice.chosen(session, SEED, turns);

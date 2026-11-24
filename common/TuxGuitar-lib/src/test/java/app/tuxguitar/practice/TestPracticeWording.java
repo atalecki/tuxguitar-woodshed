@@ -78,6 +78,26 @@ public class TestPracticeWording {
 		assertEquals("transport.practice.break(4, transport.practice.turn.line(), 7, 0:12)", turn(TGPracticeTurn.inBreak(4, plan(line(7)), 12)));
 	}
 
+	// the rest over the window names what comes next as the break does: a unit by its kind and number, a beat by its
+	// measure and beat, a block by its run
+	@Test
+	public void aRestNamesTheNextTurnsUnitBeatOrBlock() {
+		assertEquals("transport.practice.rest-next(4, transport.practice.turn.line(), 7, 0:12) | transport.practice.beat-rest-next(4, 9, 1, 0:12) | "
+			+ "transport.practice.block-rest-next(4, transport.practice.block.line(4, 5), 0:12)",
+			restNext(plan(line(7))) + " | " + restNext(plan(beat(9, 1))) + " | " + restNext(plan(line(4), line(5))));
+	}
+
+	private static String restNext(TGPracticePlan plan) {
+		return TGPracticeWording.restNext(TGPracticeTurn.inBreak(4, plan, 12), MESSAGES);
+	}
+
+	// the countdown in minutes and seconds, the seconds two digits
+	@Test
+	public void theClockShowsMinutesAndTwoDigitSeconds() {
+		assertEquals("0:00 0:09 0:12 1:00 10:05", TGPracticeWording.clock(0) + " " + TGPracticeWording.clock(9) + " " + TGPracticeWording.clock(12) + " "
+			+ TGPracticeWording.clock(60) + " " + TGPracticeWording.clock(605));
+	}
+
 	@Test
 	public void aBreakBeforeABeatNamesItsMeasureAndBeat() {
 		assertEquals("transport.practice.beat-break(4, 9, 1, 0:00)", turn(TGPracticeTurn.inBreak(4, plan(beat(9, 1)), 0)));
