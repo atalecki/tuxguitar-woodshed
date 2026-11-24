@@ -104,8 +104,8 @@ class TGClickUpPanel {
 	private void limit() {
 		TGPracticeUnitKind kind = this.unit.getSelectedValue();
 		TGPracticeForm.limit(this.goal, this.start.getValue(), MOST);
-		this.measuresPerLine.setEnabled(kind.rangeKind() != TGPracticeUnitKind.MEASURE);
-		this.linesPerPage.setEnabled(kind == TGPracticeUnitKind.PAGE);
+		this.measuresPerLine.setEnabled(kind.usesMeasuresPerLine());
+		this.linesPerPage.setEnabled(kind.usesLinesPerPage());
 		this.countInEveryPass.setEnabled(this.countInEachStep.isSelected());
 		this.steps.setText(steps(this.settings(), song()));
 		this.form.layout();

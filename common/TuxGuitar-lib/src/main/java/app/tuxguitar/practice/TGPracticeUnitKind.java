@@ -22,4 +22,14 @@ public enum TGPracticeUnitKind {
 	public TGPracticeUnitKind rangeKind() {
 		return (this == BEAT ? MEASURE : this);
 	}
+
+	// whether a unit of this kind is made of the measures per line: a line's and a page's
+	public boolean usesMeasuresPerLine() {
+		return (this.rangeKind() != MEASURE);
+	}
+
+	// whether a unit of this kind is made of the lines per page: a page's
+	public boolean usesLinesPerPage() {
+		return (this == PAGE);
+	}
 }

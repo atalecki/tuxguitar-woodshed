@@ -17,7 +17,8 @@ import app.tuxguitar.ui.widget.UIWindow;
  * Transport > Play Mode > Interleaved Practice: what a turn plays (measures, lines, pages or beats), the units per block
  * (a turn plays a block of so many units in a row, labelled by the unit, "Measures per block"; only this mode has it,
  * not Interleaved Click-Up), the number of turns, the fixed groups
- * (measures per line, lines per page), the two rules, whether each turn has a Count In (interleaved practice's own,
+ * (measures per line, lines per page; each greyed out unless the unit chosen is made of it: measures per line for a
+ * line or a page, lines per page for a page), the two rules, whether each turn has a Count In (interleaved practice's own,
  * whether or not Transport > Count In is on) and, right under it, whether every loop of a timed turn has one ("Count In
  * before every loop": a pass, as the session calls it); under them, the pool as a Loop Range of measures of its own
  * (every line or page they reach into; a highlight in the editor fills it as Play Mode opens). Play Mode's Start runs
@@ -97,6 +98,15 @@ class TGPracticePanel {
 		this.timeTheSession();
 		this.intervalClock.addSelectionListener(event -> this.timeTheSession());
 		this.countInEachTurn.addSelectionListener(event -> this.timeTheSession());
+		this.useGroupSizes();
+		this.unit.addSelectionListener(event -> this.useGroupSizes());
+	}
+
+	// the group sizes in use, the others greyed out: only those the unit chosen is made of
+	private void useGroupSizes() {
+		TGPracticeUnitKind kind = this.unit.getSelectedValue();
+		this.measuresPerLine.setEnabled(kind.usesMeasuresPerLine());
+		this.linesPerPage.setEnabled(kind.usesLinesPerPage());
 	}
 
 	// from 0, so that the session's own refusal says what is wrong with a 0
