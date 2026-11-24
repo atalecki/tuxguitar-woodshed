@@ -26,6 +26,16 @@ scoring is turned on, downloads them from their official sources, checks each ag
   mimalloc, Mbed TLS, SQLite and Microsoft's cpp_client_telemetry) and Microsoft's privacy statement for ONNX Runtime
   (Privacy.md). TuxGuitar keeps the jar exactly as downloaded, so both stay with it.
 
+How the licences fit together
+-----------------------------
+
+The note detector's code (note-detector/tuxguitar-audio-detector-basicpitch.jar) stays under the Apache License,
+Version 2.0. TuxGuitar is released under the GNU Lesser General Public License without naming a version, so any
+version may be chosen. TuxGuitar distributions that include the note detector are distributed under version 3 of the
+GNU Lesser General Public License (or version 3 of the GNU General Public License, where a distribution already is, as
+the Windows distribution is: COPYING-GPL3.txt). Those version 3 licences are compatible with the Apache License,
+Version 2.0.
+
 ONNX Runtime and telemetry
 --------------------------
 
