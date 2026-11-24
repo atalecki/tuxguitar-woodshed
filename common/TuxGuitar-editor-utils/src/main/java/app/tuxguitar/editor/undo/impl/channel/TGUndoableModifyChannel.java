@@ -11,6 +11,9 @@ import app.tuxguitar.song.models.TGChannel;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.util.TGContext;
 
+/**
+ * A change of a channel, undone and redone as a whole: the channel before and after it.
+ */
 public class TGUndoableModifyChannel extends TGUndoableEditBase {
 
 	private int doAction;
@@ -18,7 +21,7 @@ public class TGUndoableModifyChannel extends TGUndoableEditBase {
 	private TGChannel undoChannel;
 	private TGChannel redoChannel;
 
-	private TGUndoableModifyChannel(TGContext context, int channelId){
+	protected TGUndoableModifyChannel(TGContext context, int channelId){
 		super(context);
 
 		this.channelId = channelId;
@@ -49,10 +52,14 @@ public class TGUndoableModifyChannel extends TGUndoableEditBase {
 	}
 
 	public static TGUndoableModifyChannel startUndo(TGContext context, int channelId){
-		TGUndoableModifyChannel undoable = new TGUndoableModifyChannel(context, channelId);
-		undoable.doAction = UNDO_ACTION;
-		undoable.undoChannel = undoable.cloneChannel(undoable.getChannel());
-		return undoable;
+		return new TGUndoableModifyChannel(context, channelId).start();
+	}
+
+	// the channel as it is before the change
+	protected TGUndoableModifyChannel start(){
+		this.doAction = UNDO_ACTION;
+		this.undoChannel = this.cloneChannel(this.getChannel());
+		return this;
 	}
 
 	public TGUndoableModifyChannel endUndo(){

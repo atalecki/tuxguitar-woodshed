@@ -20,6 +20,7 @@ import app.tuxguitar.editor.TuxGuitarMessages;
 import app.tuxguitar.editor.action.SongActionFixture;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.editor.action.composition.TGChangeDifficultyAction;
+import app.tuxguitar.editor.action.channel.TGUpdateChannelAction;
 import app.tuxguitar.editor.action.composition.TGChangeTripletFeelAction;
 import app.tuxguitar.editor.action.edit.TGRedoAction;
 import app.tuxguitar.editor.action.edit.TGUndoAction;
@@ -31,6 +32,8 @@ import app.tuxguitar.editor.undo.TGUndoableActionController;
 import app.tuxguitar.editor.undo.TGUndoableEdit;
 import app.tuxguitar.editor.undo.TGUndoableManager;
 import app.tuxguitar.editor.undo.impl.TGUndoableEditComposite;
+import app.tuxguitar.editor.undo.impl.channel.TGUndoableModifyChannelController;
+import app.tuxguitar.editor.undo.impl.channel.TGUndoablePluginSettingsController;
 import app.tuxguitar.editor.undo.impl.custom.TGUndoableDifficultyController;
 import app.tuxguitar.editor.undo.impl.custom.TGUndoableTripletFeelController;
 import app.tuxguitar.editor.undo.impl.marker.TGUndoableMarkerGenericController;
@@ -49,7 +52,7 @@ import app.tuxguitar.util.TGContext;
 /**
  * Edits during an interleaved practice session (TGPracticeEdits), as the app runs them: a flag, and the undo or redo of
  * one, goes on when the next cycles can play its weights, else it is refused saying why and changes nothing; mute,
- * solo and a marker, and their undo and redo, go on unchecked; any other edit, or its undo, ends the session. Without
+ * solo, a marker and a plugin's settings, and their undo and redo, go on unchecked; any other edit, or its undo, ends the session. Without
  * a session under way nothing is checked.
  *
  * Each case: a song of four measures, the edits made before, then a session of 6 turns of measures over measures 1 to
@@ -72,7 +75,7 @@ public class TestPracticeEdits {
 		Edits() {
 			fixture.measureCount(4);
 			fixture.map(new TGSetTrackMuteAction(fixture.context), new TGSetTrackSoloAction(fixture.context), new TGUpdateMarkerAction(fixture.context),
-				new TGRemoveMarkerAction(fixture.context));
+				new TGRemoveMarkerAction(fixture.context), new TGUpdateChannelAction(fixture.context));
 			TGPracticeEdits.install(fixture.context);
 		}
 
@@ -171,6 +174,33 @@ public class TestPracticeEdits {
 			undo();
 		}
 
+		// channel 1's volume set to 100, kept as the controller given keeps a change of it
+		private void channel(TGUndoableActionController controller) {
+			fixture.actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_CHANNEL, fixture.song.getChannel(0));
+			fixture.actionContext.setAttribute(TGUpdateChannelAction.ATTRIBUTE_VOLUME, (short) 100);
+			executeUndoable(new TGUpdateChannelAction(fixture.context), controller);
+		}
+
+		// as the app keeps a plugin's settings (a profile loaded, a knob turned): a change of its channel
+		void pluginSettings() {
+			channel(new TGUndoablePluginSettingsController());
+		}
+
+		// any other change of the channel (an effect added, another instrument)
+		void channelChange() {
+			channel(new TGUndoableModifyChannelController());
+		}
+
+		void pluginSettingsUndone() {
+			pluginSettings();
+			undo();
+		}
+
+		// channel 1's volume
+		String volume() {
+			return String.valueOf(fixture.song.getChannel(0).getVolume());
+		}
+
 		void endedThenFlagged() {
 			session.end();
 			flag(2, 3);
@@ -251,6 +281,22 @@ public class TestPracticeEdits {
 			keeps("redoing a marker", "go on | - | m3 Verse | false", Edits::markedAndUndone, Edits::redo));
 	}
 
+	private static DynamicTest sounds(String name, String expected, Consumer<Edits> before, Consumer<Edits> edit) {
+		return DynamicTest.dynamicTest(name, () -> assertEquals(expected, new Edits().during(before, 4, edit, Edits::volume)));
+	}
+
+	// a plugin's settings change how a channel sounds, no note: the session goes on through them and their undo and
+	// redo; any other change of the channel ends it. Reads "go on | channel 1's volume | whether the session has ended"
+	@TestFactory
+	public List<DynamicTest> pluginSettingsKeepTheSession() {
+		return Arrays.asList(
+			sounds("a plugin's settings", "go on | 100 | false", NOTHING, Edits::pluginSettings),
+			sounds("undoing a plugin's settings", "go on | 127 | false", Edits::pluginSettings, Edits::undo),
+			sounds("redoing a plugin's settings", "go on | 100 | false", Edits::pluginSettingsUndone, Edits::redo),
+			sounds("a plugin's settings in a step of their own", "go on | 100 | false", NOTHING, edits -> edits.together(Edits::pluginSettings)),
+			sounds("any other change of the channel ends it", "go on | 100 | true", NOTHING, Edits::channelChange));
+	}
+
 	// a flag in a step of its own, as the desktop keeps it, then another
 	private static void flaggedTogetherTwice(Edits edits) {
 		edits.together(edit -> edit.flag(2, 3));
@@ -322,6 +368,12 @@ public class TestPracticeEdits {
 		edits.markedAndUndone();
 	}
 
+	// a plugin's settings kept twice, the second undone: one to undo and one to redo
+	private static void pluginSettingsTwiceAndUndone(Edits edits) {
+		edits.pluginSettings();
+		edits.pluginSettingsUndone();
+	}
+
 	// a mute and a marker each in a step of its own, as the desktop keeps them, the marker undone
 	private static void mutedThenMarkedTogetherAndUndone(Edits edits) {
 		edits.together(Edits::mute);
@@ -338,6 +390,7 @@ public class TestPracticeEdits {
 			disables("in a session, undo and redo of another edit are", "false true true true false", TestPracticeEdits::tripletFeelTwiceAndUndone, true, true),
 			disables("in a session, the undo of a mute and the redo of a marker are not", "false true false false false", TestPracticeEdits::mutedThenMarkedAndUndone, true, true),
 			disables("in a session, nor are they in steps of their own", "false true false false false", TestPracticeEdits::mutedThenMarkedTogetherAndUndone, true, true),
+			disables("in a session, nor are the undo and redo of a plugin's settings", "false true false false false", TestPracticeEdits::pluginSettingsTwiceAndUndone, true, true),
 			disables("in a paused session, as in a playing one", "false true false false false", TestPracticeEdits::flaggedTwiceAndUndone, false, true));
 	}
 

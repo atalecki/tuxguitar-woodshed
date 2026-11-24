@@ -10,7 +10,12 @@ import app.tuxguitar.util.TGContext;
 public class TGUndoableModifyChannelController implements TGUndoableActionController {
 
 	public TGUndoableEdit startUndoable(TGContext context, TGActionContext actionContext) {
-		return TGUndoableModifyChannel.startUndo(context, ((TGChannel) actionContext.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_CHANNEL)).getChannelId());
+		return this.startUndo(context, ((TGChannel) actionContext.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_CHANNEL)).getChannelId());
+	}
+
+	// the undo step of the change of the channel, started
+	protected TGUndoableModifyChannel startUndo(TGContext context, int channelId) {
+		return TGUndoableModifyChannel.startUndo(context, channelId);
 	}
 
 	public TGUndoableEdit endUndoable(TGContext context, TGActionContext actionContext, TGUndoableEdit undoableEdit) {
