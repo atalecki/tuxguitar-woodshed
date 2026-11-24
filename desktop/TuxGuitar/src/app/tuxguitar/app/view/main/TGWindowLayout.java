@@ -13,13 +13,16 @@ public class TGWindowLayout extends UITableLayout {
 	private UIControl divider;
 	private UIControl bottomContainer;
 	private UIControl bottom;
+	// over all the others, from the top row to the bottom one, while shown (TGRestOverlay); never sized by its content
+	private UIControl overlay;
 
-	public TGWindowLayout(UIControl top, UIControl topContainer, UIControl divider, UIControl bottomContainer, UIControl bottom) {
+	public TGWindowLayout(UIControl top, UIControl topContainer, UIControl divider, UIControl bottomContainer, UIControl bottom, UIControl overlay) {
 		this.top = top;
 		this.topContainer = topContainer;
 		this.divider = divider;
 		this.bottomContainer = bottomContainer;
 		this.bottom = bottom;
+		this.overlay = overlay;
 		this.configure();
 	}
 
@@ -56,5 +59,8 @@ public class TGWindowLayout extends UITableLayout {
 		this.set(this.divider, UITableLayout.MARGIN, 0f);
 		this.set(this.bottomContainer, 4, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, false, 1, 1, null, null, 0f);
 		this.set(this.bottom, 5, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, false, 1, 1, null, null, 0f);
+		this.set(this.overlay, 1, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, false, false, 5, 1, null, null, 0f);
+		this.set(this.overlay, MAXIMUM_PACKED_WIDTH, 0f);
+		this.set(this.overlay, MAXIMUM_PACKED_HEIGHT, 0f);
 	}
 }
