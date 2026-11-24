@@ -24,6 +24,7 @@ import app.tuxguitar.song.models.TGBeat;
 import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasure;
 import app.tuxguitar.song.models.TGMeasureHeader;
+import app.tuxguitar.ui.resource.UIColor;
 import app.tuxguitar.song.models.TGNote;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.ui.resource.UIPainter;
@@ -51,6 +52,8 @@ public class Tablature implements TGController {
 	private TGLayout viewLayout;
 	private EditorKit editorKit;
 	private Float scale;
+	// the notes' own colours (a take's verdicts while its Results window is open): none until given
+	private java.util.function.Function<TGNote, UIColor> noteColors = note -> null;
 
 	public Tablature(TGContext context, TGDocumentManager documentManager) {
 		this.context = context;
@@ -254,6 +257,15 @@ public class Tablature implements TGController {
 		return ( pm.isLoop() &&
 				(pm.getLoopSHeader() == measureHeader.getNumber()
 					|| (pm.getLoopSHeader() == -1 && measureHeader.getNumber()==1)) );
+	}
+
+	// the notes' own colours, painted over their style (none: null)
+	public void setNoteColors(java.util.function.Function<TGNote, UIColor> noteColors) {
+		this.noteColors = noteColors;
+	}
+
+	public UIColor getNoteColor(TGNote note) {
+		return this.noteColors.apply(note);
 	}
 
 	public boolean isLoopEHeader(TGMeasureHeader measureHeader){

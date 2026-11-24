@@ -17,12 +17,16 @@ import app.tuxguitar.audio.action.TGArmTrackAction;
 import app.tuxguitar.audio.action.TGChooseGeneralMidiAction;
 import app.tuxguitar.audio.action.TGKeepDefaultInstrumentAction;
 import app.tuxguitar.audio.action.TGChooseVst3InstrumentAction;
+import app.tuxguitar.audio.action.TGDeleteTakeAction;
 import app.tuxguitar.audio.action.TGDisarmTrackAction;
+import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
 import app.tuxguitar.audio.action.TGMoveEffectUpAction;
 import app.tuxguitar.audio.action.TGOpenPluginEditorAction;
 import app.tuxguitar.audio.action.TGRecordAction;
 import app.tuxguitar.audio.action.TGRemoveEffectAction;
 import app.tuxguitar.audio.action.TGResetClipIndicatorAction;
+import app.tuxguitar.audio.action.TGScoreRecordingAction;
+import app.tuxguitar.audio.action.TGScoreTakeAction;
 import app.tuxguitar.audio.action.TGSetEffectEnabledAction;
 import app.tuxguitar.audio.action.TGSetInputChannelsAction;
 import app.tuxguitar.audio.action.TGSetMonitoringAction;
@@ -32,19 +36,22 @@ import app.tuxguitar.audio.action.TGSetPluginStateAction;
 import app.tuxguitar.audio.action.TGSetVst3SoundAction;
 import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
 import app.tuxguitar.audio.undo.TGUndoableRecordingController;
+import app.tuxguitar.audio.undo.TGUndoableScoreController;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.editor.action.note.TGChangeNoteAction;
 import app.tuxguitar.editor.action.note.TGSetNoteFretNumberAction;
 import app.tuxguitar.editor.undo.TGUndoableActionController;
 import app.tuxguitar.editor.undo.impl.channel.TGUndoableModifyChannelController;
 import app.tuxguitar.editor.undo.impl.track.TGUndoableAddTrackController;
+import app.tuxguitar.editor.undo.impl.track.TGUndoableTrackGenericController;
 import app.tuxguitar.util.TGContext;
 
 /**
  * The audio actions as the desktop maps its own (TGActionConfigMap): what view each updates, and which change the song
  * and how they are undone. Arming and monitoring are session state: no undo step, the song not modified. A change of a
  * sound chain is sent to the player (its synthesizer loads the chain again: the live plugins follow). Only opening a
- * plugin's editor runs on the UI thread (a plugin's window); the record action waits until the recording ends.
+ * plugin's editor runs on the UI thread (a plugin's window), and scoring (its question dialog, its reading of the song,
+ * keeping its results); the record action waits until the recording ends.
  */
 final class TGAudioActions {
 
@@ -62,7 +69,19 @@ final class TGAudioActions {
 		map(context, new TGSetMonitoringAction(context), new TGUpdateItemsController(), null);
 		map(context, new TGResetClipIndicatorAction(context), new TGUpdateItemsController(), null);
 		mapSoundChain(context, channel);
+		mapScoring(context);
 		soundNotesOnce(context);
+	}
+
+	// scoring a take or a recording's takes asks (a dialog) and reads the song on the UI thread, changing nothing; the
+	// results are kept later, on the UI thread too, as an undo step of their own ("Score take"); deleting a take is one
+	// undo step of its track, only when it deleted one
+	private static void mapScoring(TGContext context) {
+		map(context, new TGScoreTakeAction(context), new TGUpdateItemsController(), null);
+		map(context, new TGScoreRecordingAction(context), new TGUpdateItemsController(), null);
+		map(context, new TGKeepTakeScoresAction(context), new TGUpdateSongController(), new TGUndoableScoreController());
+		map(context, new TGDeleteTakeAction(context), new TGUpdateSongController(), new TGUndoableOnSuccess(new TGUndoableTrackGenericController()));
+		Arrays.asList(TGScoreTakeAction.NAME, TGScoreRecordingAction.NAME, TGKeepTakeScoresAction.NAME).forEach(TGActionAdapterManager.getInstance(context).getSyncThreadInterceptor()::addActionId);
 	}
 
 	private static void mapSoundChain(TGContext context, TGUndoableActionController channel) {
