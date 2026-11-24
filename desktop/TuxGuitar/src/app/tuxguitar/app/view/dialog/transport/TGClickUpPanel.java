@@ -9,7 +9,6 @@ import app.tuxguitar.editor.action.transport.TGTransportClickUpAction;
 import app.tuxguitar.practice.TGClickUpLadder;
 import app.tuxguitar.practice.TGClickUpSettings;
 import app.tuxguitar.practice.TGClickUpTempoMode;
-import app.tuxguitar.practice.TGPracticeGrouping;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeUnitKind;
 import app.tuxguitar.song.models.TGSong;
@@ -22,16 +21,15 @@ import app.tuxguitar.ui.widget.UISpinner;
 import app.tuxguitar.ui.widget.UIWindow;
 
 /**
- * Transport > Play Mode > Interleaved Click-Up: what a section is (a measure, a line, a page), the passage (from, to), the fixed
- * groups, how the tempo ladder is given (percent of the written tempo, or bpm), its start, goal and increment, the passes
- * of each step, whether each step has a Count In (the click-up's own, whether or not Transport > Count In is on) and,
+ * Transport > Play Mode > Interleaved Click-Up: what a section is (a measure, a line, a page), the fixed groups, how
+ * the tempo ladder is given (percent of the written tempo, or bpm), its start, goal and increment, the passes of each
+ * step, whether each step has a Count In (the click-up's own, whether or not Transport > Count In is on) and,
  * if so, whether one comes before every pass (greyed out without one before each step); under them, how many steps that
- * makes. Play Mode's Start runs
+ * makes; the passage is a Loop Range of measures of its own, under them (every line or page they reach into; a highlight
+ * in the editor fills it as Play Mode opens). Play Mode's Start runs
  * TGTransportClickUpAction with them (a refusal shows as the app's error message). It opens with the settings of the
- * last start. The fields stop a value the click-up could not play: the passage lies in the song's units of the kind
- * chosen, from not past to; the ladder starts at 1 or more, its goal not below its start, its increment and the passes
- * 1 or more; the group sizes 1 or more, each greyed out unless the kind is made of it (beats are not: their passage is
- * in measures, and the passage's labels say so). Choosing another tempo unit gives
+ * last start. The fields stop a value the click-up could not play: the ladder starts at 1 or more, its goal not below
+ * its start, its increment and the passes 1 or more; the group sizes 1 or more, each greyed out unless the kind is made of it. Choosing another tempo unit gives
  * the ladder anew in it (TGClickUpSettings.setTempo).
  */
 class TGClickUpPanel {
@@ -40,9 +38,8 @@ class TGClickUpPanel {
 
 	private final TGViewContext context;
 	private final TGPracticeForm form;
+	private final TGLoopRange passage;
 	private UIDropDownSelect<TGPracticeUnitKind> unit;
-	private UISpinner from;
-	private UISpinner to;
 	private UISpinner measuresPerLine;
 	private UISpinner linesPerPage;
 	private UIDropDownSelect<TGClickUpTempoMode> tempoMode;
@@ -54,32 +51,33 @@ class TGClickUpPanel {
 	private UICheckBox countInEveryPass;
 	private UILabel steps;
 
-	// its fields in the panel given, which lies in the window given
-	TGClickUpPanel(TGViewContext context, UIWindow window, UILegendPanel panel) {
+	// its fields in the panel given, which lies in the window given; its passage the range given
+	TGClickUpPanel(TGViewContext context, UIWindow window, UILegendPanel panel, TGLoopRange passage) {
 		this.context = context;
 		this.form = new TGPracticeForm(context, window, panel);
+		this.passage = passage;
 	}
 
 	void build() {
 		TGClickUpSettings last = TGTransportClickUpAction.getLastSettings(this.context.getContext());
 		this.unit = this.form.units(1, "transport.click-up.unit", last.getUnit());
-		this.from = this.form.rangeSpinner(2, "transport.click-up.passage-from", last.getPassageFrom(), 1, MOST);
-		this.to = this.form.rangeSpinner(3, "transport.click-up.passage-to", last.getPassageTo(), 1, MOST);
-		this.measuresPerLine = this.spinner(4, "transport.practice.measures-per-line", last.getMeasuresPerLine());
-		this.linesPerPage = this.spinner(5, "transport.practice.lines-per-page", last.getLinesPerPage());
-		this.tempoMode = this.tempoModes(6, last.getTempoMode());
-		this.start = this.spinner(7, "transport.click-up.start", last.getStart());
-		this.goal = this.spinner(8, "transport.click-up.goal", last.getGoal());
-		this.increment = this.spinner(9, "transport.click-up.increment", last.getIncrement());
-		this.passes = this.spinner(10, "transport.click-up.passes", last.getPasses());
-		this.countInEachStep = this.form.checkBox(11, "transport.click-up.count-in-each-step", last.isCountInEachStep());
-		this.countInEveryPass = this.form.checkBox(12, "transport.practice.count-in-every-pass", last.isCountInEveryPass());
-		this.steps = this.form.text(13);
+		this.measuresPerLine = this.spinner(2, "transport.practice.measures-per-line", last.getMeasuresPerLine());
+		this.linesPerPage = this.spinner(3, "transport.practice.lines-per-page", last.getLinesPerPage());
+		this.tempoMode = this.tempoModes(4, last.getTempoMode());
+		this.start = this.spinner(5, "transport.click-up.start", last.getStart());
+		this.goal = this.spinner(6, "transport.click-up.goal", last.getGoal());
+		this.increment = this.spinner(7, "transport.click-up.increment", last.getIncrement());
+		this.passes = this.spinner(8, "transport.click-up.passes", last.getPasses());
+		this.countInEachStep = this.form.checkBox(9, "transport.click-up.count-in-each-step", last.isCountInEachStep());
+		this.countInEveryPass = this.form.checkBox(10, "transport.practice.count-in-every-pass", last.isCountInEveryPass());
+		this.steps = this.form.text(11);
+		this.passage.selectUnits(last.getUnit(), last.getMeasuresPerLine(), last.getLinesPerPage(), last.getPassageFrom(), last.getPassageTo());
 		this.limit();
+		this.passage.onChange(this::limit);
 		this.unit.addSelectionListener(event -> this.limit());
 		this.countInEachStep.addSelectionListener(event -> this.limit());
 		this.tempoMode.addSelectionListener(event -> this.giveTempoAnew());
-		for (UISpinner field : new UISpinner[] {this.from, this.to, this.measuresPerLine, this.linesPerPage, this.start, this.goal, this.increment, this.passes}) {
+		for (UISpinner field : new UISpinner[] {this.measuresPerLine, this.linesPerPage, this.start, this.goal, this.increment, this.passes}) {
 			field.addSelectionListener(event -> this.limit());
 		}
 	}
@@ -105,9 +103,6 @@ class TGClickUpPanel {
 	// each field's bounds as the others set them, the group sizes in use, and the steps the settings make
 	private void limit() {
 		TGPracticeUnitKind kind = this.unit.getSelectedValue();
-		int units = TGPracticeGrouping.poolLimit(kind, this.measuresPerLine.getValue(), this.linesPerPage.getValue(), song().countMeasureHeaders());
-		TGPracticeForm.limit(this.from, 1, units);
-		TGPracticeForm.limit(this.to, this.from.getValue(), units);
 		TGPracticeForm.limit(this.goal, this.start.getValue(), MOST);
 		this.measuresPerLine.setEnabled(kind.rangeKind() != TGPracticeUnitKind.MEASURE);
 		this.linesPerPage.setEnabled(kind == TGPracticeUnitKind.PAGE);
@@ -158,8 +153,8 @@ class TGClickUpPanel {
 	TGClickUpSettings settings() {
 		TGClickUpSettings settings = new TGClickUpSettings();
 		settings.setUnit(this.unit.getSelectedValue());
-		settings.setPassageFrom(this.from.getValue());
-		settings.setPassageTo(this.to.getValue());
+		settings.setPassageFrom(this.passage.firstUnit(settings.getUnit(), this.measuresPerLine.getValue(), this.linesPerPage.getValue()));
+		settings.setPassageTo(this.passage.lastUnit(settings.getUnit(), this.measuresPerLine.getValue(), this.linesPerPage.getValue()));
 		settings.setMeasuresPerLine(this.measuresPerLine.getValue());
 		settings.setLinesPerPage(this.linesPerPage.getValue());
 		settings.setTempoMode(this.tempoMode.getSelectedValue());

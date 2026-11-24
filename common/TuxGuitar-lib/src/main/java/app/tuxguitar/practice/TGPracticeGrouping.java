@@ -53,11 +53,6 @@ public final class TGPracticeGrouping {
 		return new TGPracticeGrouping(Math.max(1, measuresPerLine), Math.max(1, linesPerPage));
 	}
 
-	// the last unit a pool of the kind may reach in a song of that many measures, for a form still being filled in
-	public static int poolLimit(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage, int songMeasures) {
-		return ofForm(measuresPerLine, linesPerPage).count(kind, songMeasures);
-	}
-
 	// the number of the unit of the kind's range (measures for beats) that the measure lies in, for a form still being
 	// filled in: a range of measures covers every unit from its first measure's to its last measure's
 	public static int formUnitAt(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage, int measure) {

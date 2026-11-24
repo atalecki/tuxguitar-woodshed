@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.action.impl.caret.TGMoveToAction;
@@ -49,7 +50,8 @@ import app.tuxguitar.util.TGBeatRange;
 
 /**
  * Transport > Play Mode: a radio for each mode (Simple, Training, Interleaved Practice, Interleaved Click-Up) and, under
- * them, the settings of the one chosen only, with the Loop Range for Simple and Training. OK sets Simple or Training as
+ * them, the settings of the one chosen only, then its Loop Range (the player's for Simple and Training, one of its own
+ * for each practice mode, which a highlight in the editor fills). OK sets Simple or Training as
  * the player's mode; for Interleaved Practice and Interleaved Click-Up the button reads Start and starts the session at
  * once (a refusal shows as the app's error message). It opens on the mode asked for (ATTRIBUTE_CHOICE), else on the one
  * last started (TGTransportModeChoice.opening).
@@ -127,10 +129,13 @@ public class TGTransportModeDialog {
 		this.createSimpleGroup(settings, mode);
 		this.createTrainingGroup(settings, mode);
 		this.createPlayerRange(ranges, mode);
-		this.practice = new TGPracticePanel(this.context, this.dialog, this.group(settings, TGTransportModeChoice.INTERLEAVED_PRACTICE));
+		this.practice = new TGPracticePanel(this.context, this.dialog, this.group(settings, TGTransportModeChoice.INTERLEAVED_PRACTICE),
+			this.range(ranges, TGTransportModeChoice.INTERLEAVED_PRACTICE));
 		this.practice.build();
-		this.clickUp = new TGClickUpPanel(this.context, this.dialog, this.group(settings, TGTransportModeChoice.INTERLEAVED_CLICK_UP));
+		this.clickUp = new TGClickUpPanel(this.context, this.dialog, this.group(settings, TGTransportModeChoice.INTERLEAVED_CLICK_UP),
+			this.range(ranges, TGTransportModeChoice.INTERLEAVED_CLICK_UP));
 		this.clickUp.build();
+		this.selection().ifPresent(this::practise);
 
 		this.createButtons(dialogLayout);
 		this.createConfirms();
@@ -283,6 +288,11 @@ public class TGTransportModeDialog {
 		});
 		range.select(mode.getLoopSHeader(), mode.getLoopEHeader());
 		mHeaderRangeStatus.update();
+	}
+
+	// a highlight is the pool and the passage to practise, over their last start's
+	private void practise(TGBeatRange beats) {
+		Stream.of(TGTransportModeChoice.INTERLEAVED_PRACTICE, TGTransportModeChoice.INTERLEAVED_CLICK_UP).map(this.ranges::get).forEach(range -> range.select(beats));
 	}
 
 	// the highlight in the editor, if any

@@ -122,21 +122,8 @@ public class TestPracticeWording {
 	}
 
 	@Test
-	public void aRangeOfTheUnitsOwnKindIsLabelledAsItIs() {
-		assertEquals("transport.practice.pool-from() transport.practice.pool-from()",
-			TGPracticeWording.rangeField("transport.practice.pool-from", TGPracticeUnitKind.MEASURE, MESSAGES) + " "
-				+ TGPracticeWording.rangeField("transport.practice.pool-from", TGPracticeUnitKind.LINE, MESSAGES));
-	}
-
-	@Test
 	public void theUnitsPerBlockAreLabelledByTheUnitsKind() {
 		assertEquals("transport.practice.units-per-block.measure() transport.practice.units-per-block.beat()",
 			TGPracticeWording.blockField(TGPracticeUnitKind.MEASURE, MESSAGES) + " " + TGPracticeWording.blockField(TGPracticeUnitKind.BEAT, MESSAGES));
-	}
-
-	@Test
-	public void aRangeOfBeatsIsLabelledInMeasures() {
-		assertEquals("transport.practice.range.measure(transport.click-up.passage-to())",
-			TGPracticeWording.rangeField("transport.click-up.passage-to", TGPracticeUnitKind.BEAT, MESSAGES));
 	}
 }

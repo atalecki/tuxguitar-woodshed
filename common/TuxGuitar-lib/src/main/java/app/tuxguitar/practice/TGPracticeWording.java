@@ -15,9 +15,7 @@ import app.tuxguitar.util.TGMessagesManager;
  * step, "Step 7 of 23: lines 2-3 at 84 bpm"
  * (transport.click-up.step), its sections one alone (transport.click-up.section.&lt;kind&gt;: "line 3", "measure 2 beat
  * 3") or a run (transport.click-up.sections.&lt;kind&gt;), its tempo by transport.click-up.tempo.&lt;mode&gt;. And the
- * label of a field of a range of units: as it is, or, when the range is given in another kind (beats in measures), in
- * that kind (transport.practice.range.&lt;kind&gt;: "Pool from (measures)"); the label of the units per block by the
- * kind (transport.practice.units-per-block.&lt;kind&gt;: "Measures per block"). And the parts of a refusal (TGPracticeRefusal):
+ * label of the units per block by the kind (transport.practice.units-per-block.&lt;kind&gt;: "Measures per block"). And the parts of a refusal (TGPracticeRefusal):
  * a kind's noun for so many units (transport.practice.noun.&lt;kind&gt; for one, nouns for any other count: "measure",
  * "measures"), a block by its unit (transport.practice.refusal.unit.&lt;kind&gt;: "Line 3", "Measure 2 beat 3") or by its
  * first and last unit (transport.practice.refusal.block.&lt;kind&gt;: "The block of lines 1–2"), a tempo of the ladder
@@ -40,13 +38,6 @@ public final class TGPracticeWording {
 
 	public static String turn(TGPracticeTurn turn, Messages messages) {
 		return turn.getStep().map(step -> step(turn, step, messages)).orElseGet(() -> practice(turn, messages));
-	}
-
-	// the field's label, in the kind the range of units of the kind is given in when that is another
-	public static String rangeField(String key, TGPracticeUnitKind kind, Messages messages) {
-		String label = messages.get(key, NONE);
-		TGPracticeUnitKind ranged = kind.rangeKind();
-		return (ranged == kind ? label : messages.get("transport.practice.range." + ranged.getName(), new String[] {label}));
 	}
 
 	// the label of the units per block, by the kind of unit: "Measures per block"

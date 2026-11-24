@@ -63,12 +63,6 @@ final class TGPracticeForm {
 		return spinner;
 	}
 
-	// as spinner, for an end of a range of the units chosen (after units): its label names the kind the range is given
-	// in when that is another ("Pool from (measures)" for beats), anew as another unit is chosen
-	UISpinner rangeSpinner(int row, String key, int value, int least, int most) {
-		return this.namedSpinner(row, value, least, most, kind -> TGPracticeWording.rangeField(key, kind, TuxGuitar::getProperty));
-	}
-
 	// as spinner, for the units per block (after units): its label names the units chosen ("Measures per block"), anew as
 	// another unit is chosen
 	UISpinner blockSpinner(int row, int value, int least, int most) {
