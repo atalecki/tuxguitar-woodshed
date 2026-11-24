@@ -16,15 +16,17 @@ import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.ui.widget.UICheckBox;
 import app.tuxguitar.ui.widget.UIDropDownSelect;
 import app.tuxguitar.ui.widget.UILabel;
+import app.tuxguitar.ui.widget.UILegendPanel;
 import app.tuxguitar.ui.widget.UISelectItem;
 import app.tuxguitar.ui.widget.UISpinner;
+import app.tuxguitar.ui.widget.UIWindow;
 
 /**
- * Transport > Interleaved Click-Up: what a section is (a measure, a line, a page), the passage (from, to), the fixed
+ * Transport > Play Mode > Interleaved Click-Up: what a section is (a measure, a line, a page), the passage (from, to), the fixed
  * groups, how the tempo ladder is given (percent of the written tempo, or bpm), its start, goal and increment, the passes
  * of each step, whether each step has a Count In (the click-up's own, whether or not Transport > Count In is on) and,
  * if so, whether one comes before every pass (greyed out without one before each step); under them, how many steps that
- * makes. Start runs
+ * makes. Play Mode's Start runs
  * TGTransportClickUpAction with them (a refusal shows as the app's error message). It opens with the settings of the
  * last start. The fields stop a value the click-up could not play: the passage lies in the song's units of the kind
  * chosen, from not past to; the ladder starts at 1 or more, its goal not below its start, its increment and the passes
@@ -32,12 +34,12 @@ import app.tuxguitar.ui.widget.UISpinner;
  * in measures, and the passage's labels say so). Choosing another tempo unit gives
  * the ladder anew in it (TGClickUpSettings.setTempo).
  */
-public class TGClickUpDialog {
+class TGClickUpPanel {
 
 	private static final int MOST = 9999;
 
 	private final TGViewContext context;
-	private TGPracticeForm form;
+	private final TGPracticeForm form;
 	private UIDropDownSelect<TGPracticeUnitKind> unit;
 	private UISpinner from;
 	private UISpinner to;
@@ -52,13 +54,14 @@ public class TGClickUpDialog {
 	private UICheckBox countInEveryPass;
 	private UILabel steps;
 
-	public TGClickUpDialog(TGViewContext context) {
+	// its fields in the panel given, which lies in the window given
+	TGClickUpPanel(TGViewContext context, UIWindow window, UILegendPanel panel) {
 		this.context = context;
+		this.form = new TGPracticeForm(context, window, panel);
 	}
 
-	public void show() {
+	void build() {
 		TGClickUpSettings last = TGTransportClickUpAction.getLastSettings(this.context.getContext());
-		this.form = new TGPracticeForm(this.context, "transport.click-up.title");
 		this.unit = this.form.units(1, "transport.click-up.unit", last.getUnit());
 		this.from = this.form.rangeSpinner(2, "transport.click-up.passage-from", last.getPassageFrom(), 1, MOST);
 		this.to = this.form.rangeSpinner(3, "transport.click-up.passage-to", last.getPassageTo(), 1, MOST);
@@ -72,7 +75,6 @@ public class TGClickUpDialog {
 		this.countInEachStep = this.form.checkBox(11, "transport.click-up.count-in-each-step", last.isCountInEachStep());
 		this.countInEveryPass = this.form.checkBox(12, "transport.practice.count-in-every-pass", last.isCountInEveryPass());
 		this.steps = this.form.text(13);
-		this.form.buttons(14, TGTransportClickUpAction.NAME, TGTransportClickUpAction.ATTRIBUTE_SETTINGS, this::settings);
 		this.limit();
 		this.unit.addSelectionListener(event -> this.limit());
 		this.countInEachStep.addSelectionListener(event -> this.limit());
@@ -80,7 +82,6 @@ public class TGClickUpDialog {
 		for (UISpinner field : new UISpinner[] {this.from, this.to, this.measuresPerLine, this.linesPerPage, this.start, this.goal, this.increment, this.passes}) {
 			field.addSelectionListener(event -> this.limit());
 		}
-		this.form.open();
 	}
 
 	// from 1, which every field of it needs
@@ -153,7 +154,8 @@ public class TGClickUpDialog {
 		this.increment.setValue(settings.getIncrement());
 	}
 
-	private TGClickUpSettings settings() {
+	// the click-up as set, for Start
+	TGClickUpSettings settings() {
 		TGClickUpSettings settings = new TGClickUpSettings();
 		settings.setUnit(this.unit.getSelectedValue());
 		settings.setPassageFrom(this.from.getValue());

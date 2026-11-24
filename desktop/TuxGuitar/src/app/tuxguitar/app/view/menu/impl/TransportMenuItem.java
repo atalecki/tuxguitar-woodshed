@@ -1,8 +1,6 @@
 package app.tuxguitar.app.view.menu.impl;
 
 import app.tuxguitar.app.TuxGuitar;
-import app.tuxguitar.app.action.impl.transport.TGOpenClickUpDialogAction;
-import app.tuxguitar.app.action.impl.transport.TGOpenPracticeDialogAction;
 import app.tuxguitar.app.action.impl.transport.TGOpenTransportModeDialogAction;
 import app.tuxguitar.app.action.impl.transport.TGTransportPlayPauseAction;
 import app.tuxguitar.app.action.impl.transport.TGTransportSetLoopEHeaderAction;
@@ -35,7 +33,6 @@ public class TransportMenuItem extends TGMenuItem {
 	private MetronomeSoundMenuItem metronomeSound;
 	private UIMenuCheckableItem countDown;
 	private UIMenuActionItem mode;
-	private UIMenuActionItem practice;
 	private UIMenuActionItem repeatStep;
 	private UIMenuActionItem previousStep;
 	private UIMenuCheckableItem loopSHeader;
@@ -78,12 +75,7 @@ public class TransportMenuItem extends TGMenuItem {
 		this.mode = this.named(this.transportMenuItem.getMenu().createActionItem(), "transport.mode", TGOpenTransportModeDialogAction.NAME, null);
 		this.mode.addSelectionListener(this.createActionProcessor(TGOpenTransportModeDialogAction.NAME));
 
-		//--INTERLEAVED PRACTICE--
-		this.practice = this.named(this.transportMenuItem.getMenu().createActionItem(), "transport.practice", TGOpenPracticeDialogAction.NAME, null);
-		this.practice.addSelectionListener(this.createActionProcessor(TGOpenPracticeDialogAction.NAME));
-
-		//--INTERLEAVED CLICK-UP, ITS STEPS--
-		this.actionItem(this.transportMenuItem.getMenu().createActionItem(), "transport.click-up", TGOpenClickUpDialogAction.NAME, null);
+		//--INTERLEAVED CLICK-UP'S STEPS (Play Mode starts it)--
 		this.repeatStep = this.actionItem(this.transportMenuItem.getMenu().createActionItem(), "transport.repeat-step", TGTransportStepAction.NAME_REPEAT, null);
 		this.previousStep = this.actionItem(this.transportMenuItem.getMenu().createActionItem(), "transport.previous-step", TGTransportStepAction.NAME_PREVIOUS, null);
 

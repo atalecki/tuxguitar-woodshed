@@ -1,48 +1,42 @@
 package app.tuxguitar.app.view.dialog.transport;
 
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.view.controller.TGViewContext;
-import app.tuxguitar.app.view.util.TGDialogUtil;
-import app.tuxguitar.editor.action.TGActionProcessor;
 import app.tuxguitar.practice.TGPracticeUnitKind;
 import app.tuxguitar.practice.TGPracticeWording;
 import app.tuxguitar.ui.UIFactory;
 import app.tuxguitar.ui.layout.UITableLayout;
-import app.tuxguitar.ui.widget.UIButton;
 import app.tuxguitar.ui.widget.UICheckBox;
 import app.tuxguitar.ui.widget.UIControl;
 import app.tuxguitar.ui.widget.UIDropDownSelect;
 import app.tuxguitar.ui.widget.UILabel;
-import app.tuxguitar.ui.widget.UIPanel;
+import app.tuxguitar.ui.widget.UILegendPanel;
 import app.tuxguitar.ui.widget.UISelectItem;
 import app.tuxguitar.ui.widget.UISpinner;
 import app.tuxguitar.ui.widget.UIWindow;
 
 /**
- * The form of a practice dialog (Transport > Interleaved Practice, Interleaved Click-Up): a modal window of numbered
- * rows, each a field after its label, a checkbox or a line of text, and last Start and Cancel. Start closes the window,
- * then runs the start action with the settings the form gives (a refusal shows as the app's error message).
+ * The form of a practice mode in Transport > Play Mode (Interleaved Practice, Interleaved Click-Up): numbered rows in
+ * the mode's panel, each a field after its label, a checkbox or a line of text. Play Mode's Start runs the practice.
  */
 final class TGPracticeForm {
 
-	private final TGViewContext context;
 	private final UIFactory factory;
-	private final UITableLayout layout;
 	private final UIWindow window;
+	private final UILegendPanel panel;
+	private final UITableLayout layout;
 	private UIDropDownSelect<TGPracticeUnitKind> units;
 
-	// the window, titled by the key's message, over the view's parent
-	TGPracticeForm(TGViewContext context, String title) {
-		this.context = context;
+	// the rows go in the panel given, which lies in the window given
+	TGPracticeForm(TGViewContext context, UIWindow window, UILegendPanel panel) {
 		this.factory = TGApplication.getInstance(context.getContext()).getFactory();
+		this.window = window;
+		this.panel = panel;
 		this.layout = new UITableLayout();
-		this.window = this.factory.createWindow(context.getAttribute(TGViewContext.ATTRIBUTE_PARENT), true, false);
-		this.window.setLayout(this.layout);
-		this.window.setText(TuxGuitar.getProperty(title));
+		this.panel.setLayout(this.layout);
 	}
 
 	// the unit kinds (a measure, a line, a page, a beat), the one given chosen
@@ -57,7 +51,7 @@ final class TGPracticeForm {
 
 	// an empty drop-down list
 	<T> UIDropDownSelect<T> dropDown(int row, String key) {
-		UIDropDownSelect<T> dropDown = this.factory.createDropDownSelect(this.window);
+		UIDropDownSelect<T> dropDown = this.factory.createDropDownSelect(this.panel);
 		this.label(row, TuxGuitar.getProperty(key), dropDown);
 		return dropDown;
 	}
@@ -91,7 +85,7 @@ final class TGPracticeForm {
 	}
 
 	private UISpinner createSpinner(int value, int least, int most) {
-		UISpinner spinner = this.factory.createSpinner(this.window);
+		UISpinner spinner = this.factory.createSpinner(this.panel);
 		limit(spinner, least, most);
 		spinner.setValue(Math.max(least, Math.min(value, most)));
 		return spinner;
@@ -115,7 +109,7 @@ final class TGPracticeForm {
 
 	// the control on the row, after its label, the text given
 	private UILabel label(int row, String text, UIControl control) {
-		UILabel label = this.factory.createLabel(this.window);
+		UILabel label = this.factory.createLabel(this.panel);
 		label.setText(text + ":");
 		this.layout.set(label, row, 1, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, false, false);
 		this.layout.set(control, row, 2, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_CENTER, true, false);
@@ -123,7 +117,7 @@ final class TGPracticeForm {
 	}
 
 	UICheckBox checkBox(int row, String key, boolean selected) {
-		UICheckBox checkBox = this.factory.createCheckBox(this.window);
+		UICheckBox checkBox = this.factory.createCheckBox(this.panel);
 		checkBox.setText(TuxGuitar.getProperty(key));
 		checkBox.setSelected(selected);
 		this.layout.set(checkBox, row, 1, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, true, false, 1, 2);
@@ -132,46 +126,13 @@ final class TGPracticeForm {
 
 	// a line of text across the row, empty at first
 	UILabel text(int row) {
-		UILabel text = this.factory.createLabel(this.window);
+		UILabel text = this.factory.createLabel(this.panel);
 		this.layout.set(text, row, 1, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, true, false, 1, 2);
 		return text;
-	}
-
-	// Start (the default button: it runs the action, with the settings as the attribute, once the window has closed) and
-	// Cancel
-	void buttons(int row, String action, String attribute, Supplier<Object> settings) {
-		UITableLayout buttonsLayout = new UITableLayout(0f);
-		UIPanel buttons = this.factory.createPanel(this.window, false);
-		buttons.setLayout(buttonsLayout);
-		this.layout.set(buttons, row, 1, UITableLayout.ALIGN_RIGHT, UITableLayout.ALIGN_FILL, true, true, 1, 2);
-
-		UIButton start = this.factory.createButton(buttons);
-		start.setText(TuxGuitar.getProperty("transport.practice.start"));
-		start.setDefaultButton();
-		start.addSelectionListener(event -> this.start(action, attribute, settings.get()));
-		buttonsLayout.set(start, 1, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 1, 80f, 25f, null);
-
-		UIButton cancel = this.factory.createButton(buttons);
-		cancel.setText(TuxGuitar.getProperty("cancel"));
-		cancel.addSelectionListener(event -> this.window.dispose());
-		buttonsLayout.set(cancel, 1, 2, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 1, 80f, 25f, null);
-		buttonsLayout.set(cancel, UITableLayout.MARGIN_RIGHT, 0f);
-	}
-
-	// the practice as set starts (or is refused, saying why); the window closes
-	private void start(String action, String attribute, Object settings) {
-		TGActionProcessor processor = new TGActionProcessor(this.context.getContext(), action);
-		processor.setAttribute(attribute, settings);
-		this.window.dispose();
-		processor.process();
 	}
 
 	// the window laid out again, as a text of another length needs
 	void layout() {
 		this.window.layout();
-	}
-
-	void open() {
-		TGDialogUtil.openDialog(this.window, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
 	}
 }

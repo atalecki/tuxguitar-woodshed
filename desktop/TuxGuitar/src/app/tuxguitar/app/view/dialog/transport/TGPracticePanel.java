@@ -10,15 +10,17 @@ import app.tuxguitar.practice.TGPracticeUnitKind;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.ui.widget.UICheckBox;
 import app.tuxguitar.ui.widget.UIDropDownSelect;
+import app.tuxguitar.ui.widget.UILegendPanel;
 import app.tuxguitar.ui.widget.UISpinner;
+import app.tuxguitar.ui.widget.UIWindow;
 
 /**
- * Transport > Interleaved Practice: what a turn plays (measures, lines, pages or beats), the pool (from, to), the units
- * per block (a turn plays a block of so many units in a row, labelled by the unit, "Measures per block"; only this
- * dialog has it, not Interleaved Click-Up), the number of turns, the fixed groups
+ * Transport > Play Mode > Interleaved Practice: what a turn plays (measures, lines, pages or beats), the pool (from, to),
+ * the units per block (a turn plays a block of so many units in a row, labelled by the unit, "Measures per block"; only
+ * this mode has it, not Interleaved Click-Up), the number of turns, the fixed groups
  * (measures per line, lines per page), the two rules and whether each turn has a Count In (interleaved practice's own,
- * whether or not Transport > Count In is on); Start runs TGTransportPractiseAction with them (a refusal shows as the
- * app's error message). It opens with the settings of the last start. The pool's fields cannot go past the song's last
+ * whether or not Transport > Count In is on); Play Mode's Start runs TGTransportPractiseAction with them (a refusal
+ * shows as the app's error message). It opens with the settings of the last start. The pool's fields cannot go past the song's last
  * unit of the kind chosen (for beats, its last measure: a pool of beats is given in measures, and the pool's labels say
  * so). With the interval clock on, the session is timed (a turn's minutes, a break's seconds, the session's minutes, at
  * least a turn's, and a Count In before every pass or not) instead of counting its turns: the fields of the one not in
@@ -27,7 +29,7 @@ import app.tuxguitar.ui.widget.UISpinner;
  * the clock off, more than 1 turn: TGPracticeSession.blockLimit, which Start agrees with); the field shows the value
  * last chosen, or the limit while that is lower, and the value chosen comes back when the limit rises again.
  */
-public class TGPracticeDialog {
+class TGPracticePanel {
 
 	private static final int MOST = 9999;
 	private static final int MOST_TURN_MINUTES = 60;
@@ -35,7 +37,7 @@ public class TGPracticeDialog {
 	private static final int MOST_SESSION_MINUTES = 600;
 
 	private final TGViewContext context;
-	private TGPracticeForm form;
+	private final TGPracticeForm form;
 	private UIDropDownSelect<TGPracticeUnitKind> unit;
 	private UISpinner from;
 	private UISpinner to;
@@ -57,13 +59,14 @@ public class TGPracticeDialog {
 	// change made in code as a selection; an SWT one does not)
 	private boolean limiting;
 
-	public TGPracticeDialog(TGViewContext context) {
+	// its fields in the panel given, which lies in the window given
+	TGPracticePanel(TGViewContext context, UIWindow window, UILegendPanel panel) {
 		this.context = context;
+		this.form = new TGPracticeForm(context, window, panel);
 	}
 
-	public void show() {
+	void build() {
 		TGPracticeSettings last = TGTransportPractiseAction.getLastSettings(this.context.getContext());
-		this.form = new TGPracticeForm(this.context, "transport.practice.title");
 		this.unit = this.form.units(1, "transport.practice.unit", last.getUnit());
 		this.from = this.form.rangeSpinner(2, "transport.practice.pool-from", last.getPoolFrom(), 0, MOST);
 		this.to = this.form.rangeSpinner(3, "transport.practice.pool-to", last.getPoolTo(), 0, MOST);
@@ -79,7 +82,6 @@ public class TGPracticeDialog {
 		this.breakSeconds = this.form.spinner(13, "transport.practice.break-seconds", last.getBreakSeconds(), 0, MOST_BREAK_SECONDS);
 		this.sessionMinutes = this.form.spinner(14, "transport.practice.session-minutes", last.getSessionMinutes(), 1, MOST_SESSION_MINUTES);
 		this.countInEveryPass = this.form.checkBox(15, "transport.practice.count-in-every-pass", last.isCountInEveryPass());
-		this.form.buttons(16, TGTransportPractiseAction.NAME, TGTransportPractiseAction.ATTRIBUTE_SETTINGS, this::settings);
 		this.chosenPerBlock = last.getUnitsPerBlock();
 		this.unitsPerBlock.addSelectionListener(event -> this.choosePerBlock());
 		this.limitPool();
@@ -96,7 +98,6 @@ public class TGPracticeDialog {
 		this.timeTheSession();
 		this.intervalClock.addSelectionListener(event -> this.timeTheSession());
 		this.countInEachTurn.addSelectionListener(event -> this.timeTheSession());
-		this.form.open();
 	}
 
 	// from 0, so that the session's own refusal says what is wrong with a 0
@@ -150,7 +151,8 @@ public class TGPracticeDialog {
 		this.countInEveryPass.setEnabled(timed && this.countInEachTurn.isSelected());
 	}
 
-	private TGPracticeSettings settings() {
+	// the session as set, for Start
+	TGPracticeSettings settings() {
 		TGPracticeSettings settings = new TGPracticeSettings();
 		settings.setUnit(this.unit.getSelectedValue());
 		settings.setUnitsPerBlock(this.unitsPerBlock.getValue());
