@@ -58,6 +58,20 @@ public final class TGPracticeGrouping {
 		return ofForm(measuresPerLine, linesPerPage).count(kind, songMeasures);
 	}
 
+	// the number of the unit of the kind's range (measures for beats) that the measure lies in, for a form still being
+	// filled in: a range of measures covers every unit from its first measure's to its last measure's
+	public static int formUnitAt(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage, int measure) {
+		return (measure - 1) / ofForm(measuresPerLine, linesPerPage).measures(kind.rangeKind()) + 1;
+	}
+
+	// the unit of the kind's range with that number, for a form still being filled in, brought within a song of that
+	// many measures (a number past its end as its last unit, below 1 as its first), to show the measures it holds
+	public static TGPracticeUnit formUnit(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage, int number, int songMeasures) {
+		TGPracticeGrouping grouping = ofForm(measuresPerLine, linesPerPage);
+		TGPracticeUnitKind ranged = kind.rangeKind();
+		return grouping.unit(ranged, Math.max(1, Math.min(number, grouping.count(ranged, songMeasures))), songMeasures);
+	}
+
 	// how many units the pool of a form still being filled in holds, counted without building them: 1 for each unit of
 	// its range, or each measure's beats for beats; the numbers before 1 or past the song's end left out; 0 when that
 	// leaves none

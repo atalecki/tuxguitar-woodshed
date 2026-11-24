@@ -49,18 +49,38 @@ public class TestPracticeGrouping {
 			+ " " + grouping.count(TGPracticeUnitKind.PAGE, SONG));
 	}
 
-	// what a form lets the pool reach: the song's last unit, as the group sizes set so far make it
-	@Test
-	public void thePoolReachesNoFurtherThanTheSongsLastUnit() {
-		assertEquals("64 13 5", TGPracticeGrouping.poolLimit(TGPracticeUnitKind.MEASURE, 5, 3, SONG) + " "
-			+ TGPracticeGrouping.poolLimit(TGPracticeUnitKind.LINE, 5, 3, SONG) + " " + TGPracticeGrouping.poolLimit(TGPracticeUnitKind.PAGE, 5, 3, SONG));
+	// the numbers of the units of the kind's range that a form's measures lie in, with lines of so many measures and
+	// pages of so many lines
+	private static String unitsAt(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage, int... measures) {
+		return Arrays.stream(measures).mapToObj(measure -> String.valueOf(TGPracticeGrouping.formUnitAt(kind, measuresPerLine, linesPerPage, measure)))
+			.collect(Collectors.joining(" "));
 	}
 
-	// a group size of 0 is refused when the session starts; until then it bounds the pool as 1 would
+	// a range of measures covers every line or page it reaches into: its first measure's and its last measure's; a range
+	// of measures or of beats (given in measures) the measure itself
 	@Test
-	public void aGroupSizeOfNoneBoundsThePoolAsOneWould() {
-		assertEquals("64 16", TGPracticeGrouping.poolLimit(TGPracticeUnitKind.LINE, 0, 4, SONG) + " "
-			+ TGPracticeGrouping.poolLimit(TGPracticeUnitKind.PAGE, 4, 0, SONG));
+	public void aMeasureLiesInTheLineOrPageThatHoldsIt() {
+		assertEquals("1 2 2 3 | 1 1 2 2 | 7 | 7", unitsAt(TGPracticeUnitKind.LINE, 4, 4, 1, 5, 8, 9) + " | " + unitsAt(TGPracticeUnitKind.PAGE, 4, 4, 1, 16, 17, 32)
+			+ " | " + unitsAt(TGPracticeUnitKind.MEASURE, 4, 4, 7) + " | " + unitsAt(TGPracticeUnitKind.BEAT, 4, 4, 7));
+	}
+
+	// a group size of 0 is refused when the session starts; until then it groups as 1 would
+	@Test
+	public void aGroupSizeOfNoneGroupsTheMeasuresAsOneWould() {
+		assertEquals("5 | 5", unitsAt(TGPracticeUnitKind.LINE, 0, 4, 5) + " | " + unitsAt(TGPracticeUnitKind.PAGE, 4, 0, 17));
+	}
+
+	// "<first>-<last>": the measures of a form's unit of the kind's range with that number, lines and pages of 4
+	private static String formUnit(TGPracticeUnitKind kind, int number) {
+		TGPracticeUnit unit = TGPracticeGrouping.formUnit(kind, 4, 4, number, SONG);
+		return unit.getFirst() + "-" + unit.getLast();
+	}
+
+	// a last start's range shows within the song open now: a number past its end as its last unit, below 1 as its first
+	@Test
+	public void aFormsUnitHoldsItsMeasuresWithinTheSong() {
+		assertEquals("5-8 17-32 7-7 61-64 1-4", formUnit(TGPracticeUnitKind.LINE, 2) + " " + formUnit(TGPracticeUnitKind.PAGE, 2) + " "
+			+ formUnit(TGPracticeUnitKind.BEAT, 7) + " " + formUnit(TGPracticeUnitKind.LINE, 99) + " " + formUnit(TGPracticeUnitKind.LINE, 0));
 	}
 
 	@Test
@@ -111,12 +131,6 @@ public class TestPracticeGrouping {
 	public void aRangeOfBeatsIsRefusedInMeasures() {
 		assertEquals("The pool reaches past the song's 64 measures. | The pool starts before measure 1. | The pool is empty. | accepted",
 			beatsRefusal(60, 70) + " | " + beatsRefusal(0, 2) + " | " + beatsRefusal(9, 8) + " | " + beatsRefusal(1, 64));
-	}
-
-	// the form bounds a pool of beats by the song's measures
-	@Test
-	public void aPoolOfBeatsReachesNoFurtherThanTheSongsLastMeasure() throws TGPracticeRefusal {
-		assertEquals("64 64", TGPracticeGrouping.poolLimit(TGPracticeUnitKind.BEAT, 5, 3, SONG) + " " + TGPracticeGrouping.of(5, 3).count(TGPracticeUnitKind.BEAT, SONG));
 	}
 
 	// how many units a form's pool of the kind holds, counted without building them, for each pool (from, to, from,
