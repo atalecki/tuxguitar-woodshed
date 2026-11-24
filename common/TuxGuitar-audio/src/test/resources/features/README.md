@@ -1103,7 +1103,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   kept is no undo step). The tab track asked for (and the download offered) are asked first. Scenarios score **at once**
   (all three on the scenario's thread), unless **takes are scored in the background**: then hearing and judging wait
   until **scoring finishes**. A reason it cannot score found while hearing (no note detector, it cannot be installed or
-  loaded) is told, not refused (`I am told`). **Scoring progress reading**: while a job is heard, `Scoring take <n>…
+  loaded) is told by the scoring progress, not refused. **Scoring progress reading**: while a job is heard, `Scoring take <n>…
   <p>%` (n the take being heard; p, rounded down, the share of the job done: each take an equal share, a take's share
   done as far as the note detector says it has heard it: the Test Detector says halfway once, the real one after each of
   its windows), read each time it changes; then `Scored take <n>: <score>` for the take kept last (nothing kept: ``), or

@@ -149,15 +149,15 @@ Feature: The note detector
     Given the note detector has been installed
     And I have set the scoring preset to Relaxed
     When I turn on scoring my takes
-    Then TuxGuitar's settings remember scoring my takes on, Relaxed
+    Then TuxGuitar's settings now remember scoring my takes on, Relaxed
     When I turn off scoring my takes
-    Then TuxGuitar's settings remember scoring my takes off, Relaxed
+    Then TuxGuitar's settings now remember scoring my takes off, Relaxed
 
   Scenario: turning scoring on that is refused is remembered off
     Given the note detector is not installed
     And I will decline the download of the note detector
     When I turn on scoring my takes
-    Then TuxGuitar's settings remember scoring my takes off, Normal
+    Then TuxGuitar's settings now remember scoring my takes off, Normal
 
   # Scoring a take with it
 
@@ -172,7 +172,7 @@ Feature: The note detector
     And I will decline the download of the note detector
     When I score take 1 of track 2 against track 1
     Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?"
-    And I am told "There is no note detector to hear the take with."
+    And the scoring progress reads "Not scored: There is no note detector to hear the take with."
     And the test site was asked for nothing
 
   Scenario: a detector damaged after it was installed is found when it is loaded to score a take
@@ -188,7 +188,7 @@ Feature: The note detector
     And I will decline the download of the note detector
     When I score take 1 of track 2 against track 1
     Then TuxGuitar offers to download the note detector, saying "The note detector is damaged. Download it again (48.8 MB)?"
-    And I am told "There is no note detector to hear the take with."
+    And the scoring progress reads "Not scored: There is no note detector to hear the take with."
 
   # Hearing real notes: Basic Pitch on a plucked string, installed from the pinned files (see the README, @detector).
   # Thresholds are measured on Woodshed Guitar's dry voice (README, "How well the note detector hears"), to be
