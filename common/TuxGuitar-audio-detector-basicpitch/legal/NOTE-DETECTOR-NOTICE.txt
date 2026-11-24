@@ -1,0 +1,59 @@
+TuxGuitar's note detector: third-party licence notice
+=====================================================
+
+Scoring my takes (Tools > Recording..., "Score my takes") hears the notes I played with the note detector: Spotify's
+Basic Pitch model, run by Microsoft's ONNX Runtime for Java. Only TuxGuitar's own part of it comes with TuxGuitar.
+The model and the runtime are not part of TuxGuitar's download: TuxGuitar offers to download them the first time
+scoring is turned on, downloads them from their official sources, checks each against the SHA-256 TuxGuitar pins
+(common/TuxGuitar-audio, TGDetectorPins), and keeps them in the note-detector folder of TuxGuitar's user folder:
+
+    Windows: %APPDATA%\tuxguitar\note-detector
+    macOS:   ~/Library/Application Support/tuxguitar/note-detector
+    Linux:   $XDG_CONFIG_HOME/tuxguitar/note-detector, else ~/.config/tuxguitar/note-detector
+
+- note-detector/tuxguitar-audio-detector-basicpitch.jar (comes with TuxGuitar, in the note-detector folder next to
+  this notice): TuxGuitar's detector code, built from common/TuxGuitar-audio-detector-basicpitch in the TuxGuitar
+  sources. Parts of it are a Java port of Basic Pitch v0.4.0 (https://github.com/spotify/basic-pitch, from
+  basic_pitch/inference.py and basic_pitch/note_creation.py), Copyright 2022 Spotify AB, under the Apache License,
+  Version 2.0, whose full text is note-detector/BASIC-PITCH-LICENSE.txt. Basic Pitch's NOTICE is
+  note-detector/BASIC-PITCH-NOTICE.txt. Both are also in the jar, as META-INF/LICENSE and META-INF/NOTICE. Each ported
+  source file says what TuxGuitar changed.
+- nmp.onnx (downloaded from https://github.com/spotify/basic-pitch at v0.4.0): Basic Pitch's ICASSP 2022 model,
+  Copyright 2022 Spotify AB, under the same Apache License, Version 2.0 and NOTICE.
+- onnxruntime-1.31.1.jar (downloaded from Maven Central, com.microsoft.onnxruntime:onnxruntime:1.31.1): ONNX Runtime
+  for Java, under the MIT License below. The jar holds the notices of the third-party software built into its native
+  libraries (ThirdPartyNotices.txt: among them protobuf, ONNX, Eigen, abseil, re2, flatbuffers, nlohmann/json, SafeInt,
+  mimalloc, Mbed TLS, SQLite and Microsoft's cpp_client_telemetry) and Microsoft's privacy statement for ONNX Runtime
+  (Privacy.md). TuxGuitar keeps the jar exactly as downloaded, so both stay with it.
+
+ONNX Runtime and telemetry
+--------------------------
+
+ONNX Runtime's Privacy.md says its official builds collect trace events and, depending on the platform, may send
+them to Microsoft: on Linux and macOS its native library holds an uploader to Microsoft's telemetry service, on Windows
+it writes the events to the system's event tracing. TuxGuitar turns this off:
+- tuxguitar.sh (Linux, macOS) sets ORT_DISABLE_TELEMETRY=1 before TuxGuitar starts, which ONNX Runtime reads to make
+  no uploader, events or device identifier;
+- the note detector tells ONNX Runtime not to send telemetry (OrtEnvironment.setTelemetry(false)) as it loads.
+Neither the download nor the note detector sends anything about you or your songs.
+
+
+ONNX Runtime
+------------
+
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

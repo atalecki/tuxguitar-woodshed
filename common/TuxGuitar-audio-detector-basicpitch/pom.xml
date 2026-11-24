@@ -26,6 +26,19 @@
 
 	<build>
 		<sourceDirectory>src/main/java</sourceDirectory>
+		<!-- Basic Pitch's licence and NOTICE (legal/, as at v0.4.0) in the jar's META-INF: the jar holds a port of its code.
+			The desktop builds put the jar in note-detector under TuxGuitar's home, these two files beside it, and
+			legal/NOTE-DETECTOR-NOTICE.txt next to TuxGuitar's other notices -->
+		<resources>
+			<resource>
+				<directory>legal</directory>
+				<targetPath>META-INF</targetPath>
+				<includes>
+					<include>LICENSE</include>
+					<include>NOTICE</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
