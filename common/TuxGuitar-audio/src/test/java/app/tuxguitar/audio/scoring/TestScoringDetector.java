@@ -128,8 +128,8 @@ public class TestScoringDetector {
 	public void scoringATakeHearsItWithTheInstalledDetectorLoadedOnce() throws TGScoringRefusal {
 		accept = true;
 		TGTake take = record();
-		scoring.score(audio, take, song.getTrack(0), TGTrack::setTakeScore);
-		scoring.score(audio, take, song.getTrack(0), TGTrack::setTakeScore);
+		score(take);
+		score(take);
 		assertEquals(1, loads);
 		assertEquals(1, offered.size());
 		assertEquals("right", TGScoreReadings.verdict(audio.getTakeScore(take).getVerdicts().get(0)));
@@ -138,7 +138,7 @@ public class TestScoringDetector {
 	@Test
 	public void scoringATakeWithoutTheDetectorDeclinedIsRefused() {
 		TGTake take = record();
-		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, song.getTrack(0), TGTrack::setTakeScore));
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> score(take));
 		assertEquals("There is no note detector to hear the take with.", refused.getMessage());
 		assertEquals(0, loads);
 	}
@@ -152,10 +152,21 @@ public class TestScoringDetector {
 		TGTake second = record();
 		Map<TGTrack, Integer> firstTakes = new LinkedHashMap<TGTrack, Integer>();
 		firstTakes.put(audio, 1);
-		scoring.scoreRecording(song, firstTakes, TGTrack::setTakeScore);
+		List<List<TGScoringTask>> given = new ArrayList<List<TGScoringTask>>();
+		scoring.scoreRecording(song, firstTakes, given::add);
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.score(given.get(0), (take, share) -> {
+		}));
+		assertEquals("There is no note detector to hear the take with.", refused.getMessage());
 		assertEquals(1, offered.size());
+		assertEquals(2, given.get(0).size());
 		assertEquals(null, audio.getTakeScore(first));
 		assertEquals(null, audio.getTakeScore(second));
+	}
+
+	// the take prepared, scored and its result kept on its track, as the app does it
+	private void score(TGTake take) throws TGScoringRefusal {
+		scoring.score(java.util.Arrays.asList(scoring.prepare(audio, take, song.getTrack(0))), (scored, share) -> {
+		}).forEach(scored -> scored.keepIn(song, TGTrack::setTakeScore));
 	}
 	@Test
 	public void onAComputerTheRuntimeDoesNotRunOnTurningOnIsRefusedAndNothingOffered() {
@@ -167,7 +178,7 @@ public class TestScoringDetector {
 		assertEquals(new ArrayList<String>(), offered);
 		assertEquals(new ArrayList<DetectorTestSite.Request>(), site.getRequests());
 		TGTake take = record();
-		assertEquals(refused.getMessage(), assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, song.getTrack(0), TGTrack::setTakeScore)).getMessage());
+		assertEquals(refused.getMessage(), assertThrows(TGScoringRefusal.class, () -> score(take)).getMessage());
 	}
 
 	@Test

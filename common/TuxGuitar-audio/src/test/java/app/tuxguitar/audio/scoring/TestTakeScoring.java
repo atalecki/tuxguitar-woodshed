@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -95,9 +98,38 @@ public class TestTakeScoring {
 	}
 
 	private void answer(TGTrack answer) {
-		scoring.setQuestion((offered, first) -> {
+		scoring.setQuestion((offered, first, chosen) -> {
 			asked.add(offered.stream().map(track -> String.valueOf(track.getNumber())).collect(Collectors.joining(" ")) + " first " + first.getNumber());
-			return answer;
+			if (answer != null) {
+				chosen.chosen(answer);
+			}
+		});
+	}
+
+	// the tab track chosen (none: declined)
+	private TGTrack choose() throws TGScoringRefusal {
+		List<TGTrack> chosen = new ArrayList<TGTrack>();
+		scoring.chooseTabTrack(song, chosen::add);
+		return (chosen.isEmpty() ? null : chosen.get(0));
+	}
+
+	// the take prepared, scored and its result kept through the keeping, as the app does it
+	private TGTakeScore score(TGTake take, TGScoreKeeping keeping) throws TGScoringRefusal {
+		TGScoredTake scored = scoring.score(Arrays.asList(scoring.prepare(audio, take, tab)), (scoredTake, share) -> {
+		}).get(0);
+		assertTrue(scored.keepIn(song, keeping));
+		return scored.getScore();
+	}
+
+	// a recording's takes scored from the first take number given, their results kept on their tracks
+	private void scoreRecording(int first) {
+		scoring.scoreRecording(song, firstTakes(first), tasks -> {
+			try {
+				scoring.score(tasks, (take, share) -> {
+				}).forEach(scored -> scored.keepIn(song, TGTrack::setTakeScore));
+			} catch (TGScoringRefusal refused) {
+				throw new IllegalStateException(refused);
+			}
 		});
 	}
 
@@ -118,14 +150,14 @@ public class TestTakeScoring {
 	@Test
 	public void withNoTabTrackChoosingIsRefusedSayingWhy() {
 		songManager.removeTrack(song, tab);
-		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.chooseTabTrack(song));
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, this::choose);
 		assertEquals("There is no tab track to score against.", refused.getMessage());
 	}
 
 	@Test
 	public void theOnlyTabTrackIsChosenWithoutAsking() throws TGScoringRefusal {
 		answer(null);
-		assertSame(tab, scoring.chooseTabTrack(song));
+		assertSame(tab, choose());
 		assertEquals(new ArrayList<String>(), asked);
 	}
 
@@ -133,10 +165,10 @@ public class TestTakeScoring {
 	public void ofSeveralTheOneChosenIsAskedTheOneChosenLastOfferedFirst() throws TGScoringRefusal {
 		TGTrack lead = addTrack();
 		answer(lead);
-		assertSame(lead, scoring.chooseTabTrack(song));
+		assertSame(lead, choose());
 		answer(null);
-		assertNull(scoring.chooseTabTrack(song));
-		assertNull(scoring.chooseTabTrack(song));
+		assertNull(choose());
+		assertNull(choose());
 		assertEquals(Arrays.asList("1 3 first 1", "1 3 first 3", "1 3 first 3"), asked);
 	}
 
@@ -144,18 +176,18 @@ public class TestTakeScoring {
 	public void theTrackChosenLastIsOfferedFirstOnlyWhileItIsATabTrack() throws TGScoringRefusal {
 		TGTrack lead = addTrack();
 		answer(lead);
-		scoring.chooseTabTrack(song);
+		choose();
 		songManager.removeTrack(song, lead);
 		addTrack();
 		answer(null);
-		scoring.chooseTabTrack(song);
+		choose();
 		assertEquals("1 3 first 1", asked.get(1));
 	}
 
 	@Test
 	public void aTakeWhereTheTabTrackHasNoNotesIsRefusedSayingWhy() {
 		TGTake take = record(3, 4);
-		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, tab, TGTrack::setTakeScore));
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> score(take, TGTrack::setTakeScore));
 		assertEquals("Track 1 has no notes where take 1 is.", refused.getMessage());
 	}
 
@@ -165,7 +197,7 @@ public class TestTakeScoring {
 		scoring.setDetector(null);
 		scoring.setInstall(new TGDetectorInstall(TGDetectorPins.PRODUCTION, java.nio.file.Files.createTempDirectory("none-"), null));
 		scoring.setComputer(new TGComputer("Windows 11", "amd64"));
-		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> scoring.score(audio, take, tab, TGTrack::setTakeScore));
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> score(take, TGTrack::setTakeScore));
 		assertEquals("There is no note detector to hear the take with.", refused.getMessage());
 	}
 
@@ -174,7 +206,7 @@ public class TestTakeScoring {
 		TGTake take = record(1, 3);
 		heard = Arrays.asList(new TGPlayedNote(0.5, 0.99, new double[] {6600}), new TGPlayedNote(2.07, 2.56, new double[] {6400}));
 		scoring.setPreset(TGScoringPreset.STRICT);
-		TGTakeScore score = scoring.score(audio, take, tab, TGTrack::setTakeScore);
+		TGTakeScore score = score(take, TGTrack::setTakeScore);
 		assertSame(score, audio.getTakeScore(take));
 		assertEquals("score 93: pitch 100, timing 71, length 100; against track 1, Strict", TGScoreReadings.score(score));
 		assertEquals(1234L, score.getScoredAt());
@@ -186,7 +218,7 @@ public class TestTakeScoring {
 	public void aResultIsKeptThroughTheKeepingWithWhatTheTabHeldInEachMeasure() throws TGScoringRefusal {
 		TGTake take = record(1, 3);
 		List<String> kept = new ArrayList<String>();
-		TGTakeScore score = scoring.score(audio, take, tab, (track, scored, result) -> kept.add(track.getNumber() + " " + scored.getNumber() + " " + result.getPreset()));
+		TGTakeScore score = score(take, (track, scored, result) -> kept.add(track.getNumber() + " " + scored.getNumber() + " " + result.getPreset()));
 		assertEquals(Arrays.asList("2 1 Normal"), kept);
 		assertEquals(null, audio.getTakeScore(take));
 		assertEquals("[1, 2]", score.getTabDigests().keySet().toString());
@@ -197,7 +229,7 @@ public class TestTakeScoring {
 	@Test
 	public void aDeletedTakesResultGoesWithIt() throws TGScoringRefusal {
 		TGTake take = record(1, 2);
-		scoring.score(audio, take, tab, TGTrack::setTakeScore);
+		score(take, TGTrack::setTakeScore);
 		TGTakes.delete(audio, take);
 		assertEquals(null, audio.getTakeScore(take));
 	}
@@ -205,9 +237,9 @@ public class TestTakeScoring {
 	@Test
 	public void scoringATakeAgainReplacesItsResult() throws TGScoringRefusal {
 		TGTake take = record(1, 2);
-		scoring.score(audio, take, tab, TGTrack::setTakeScore);
+		score(take, TGTrack::setTakeScore);
 		heard = Arrays.asList(new TGPlayedNote(0.5, 0.99, new double[] {6600}));
-		TGTakeScore again = scoring.score(audio, take, tab, TGTrack::setTakeScore);
+		TGTakeScore again = score(take, TGTrack::setTakeScore);
 		assertSame(again, audio.getTakeScore(take));
 		assertEquals("score 100: pitch 100, timing 100, length 100; against track 1, Normal", TGScoreReadings.score(again));
 	}
@@ -217,7 +249,7 @@ public class TestTakeScoring {
 		TGTake take = record(1, 3);
 		heard = Arrays.asList(new TGPlayedNote(-0.2, -0.1, new double[] {6900}), new TGPlayedNote(0.5, 0.99, new double[] {6600}), new TGPlayedNote(2.0, 2.49, new double[] {6400}),
 			new TGPlayedNote(3.16, 3.3, new double[] {6900}), new TGPlayedNote(4.0, 4.2, new double[] {6900}));
-		TGTakeScore score = scoring.score(audio, take, tab, TGTrack::setTakeScore);
+		TGTakeScore score = score(take, TGTrack::setTakeScore);
 		assertEquals("A4 at m2b3 +160 ms", TGScoreReadings.extraNotes(song, score));
 	}
 
@@ -234,7 +266,7 @@ public class TestTakeScoring {
 	@Test
 	public void withScoringOffARecordingsTakesAreNotScored() {
 		TGTake take = record(1, 2);
-		scoring.scoreRecording(song, firstTakes(1), TGTrack::setTakeScore);
+		scoreRecording(1);
 		assertNull(audio.getTakeScore(take));
 	}
 
@@ -250,7 +282,7 @@ public class TestTakeScoring {
 		// the take of measure 2 begins with an F#4, the others hear it on beat 2
 		scoring.setDetector((samples, rate) -> Arrays.asList(new TGPlayedNote(samples[0] == 0.2f ? 0.0 : 0.5, 0.99, new double[] {6600})));
 		scoring.turnOn();
-		scoring.scoreRecording(song, firstTakes(2), TGTrack::setTakeScore);
+		scoreRecording(2);
 		assertEquals(Arrays.asList("1 3 first 1"), asked);
 		assertNull(audio.getTakeScore(older));
 		assertEquals("score 100: pitch 100, timing 100, length 100; against track 1, Normal", TGScoreReadings.score(audio.getTakeScore(first)));
@@ -263,10 +295,10 @@ public class TestTakeScoring {
 		addTrack();
 		answer(tab);
 		scoring.turnOn();
-		scoring.scoreRecording(song, firstTakes(1), TGTrack::setTakeScore);
+		scoreRecording(1);
 		assertEquals(new ArrayList<String>(), asked);
 		TGTake take = record(3, 4);
-		scoring.scoreRecording(song, firstTakes(1), TGTrack::setTakeScore);
+		scoreRecording(1);
 		assertNull(audio.getTakeScore(take));
 		assertEquals(1, asked.size());
 	}
@@ -277,11 +309,11 @@ public class TestTakeScoring {
 		answer(null);
 		scoring.turnOn();
 		TGTake take = record(1, 2);
-		scoring.scoreRecording(song, firstTakes(1), TGTrack::setTakeScore);
+		scoreRecording(1);
 		assertNull(audio.getTakeScore(take));
 		songManager.removeTrack(song, tab);
 		songManager.removeTrack(song, song.getTrack(1));
-		scoring.scoreRecording(song, firstTakes(1), TGTrack::setTakeScore);
+		scoreRecording(1);
 		assertNull(audio.getTakeScore(take));
 	}
 
@@ -294,7 +326,92 @@ public class TestTakeScoring {
 	@Test
 	public void aStereoTakeIsHeardAsTheMeanOfItsSides() {
 		TGTake take = new TGTake(1, new float[][] {{1f, 0.5f}, {0f, -0.5f}}, RATE);
-		assertEquals("0.5 0.0", TGTakeScoring.mono(take)[0] + " " + TGTakeScoring.mono(take)[1]);
-		assertEquals("0.25", String.valueOf(TGTakeScoring.mono(new TGTake(1, new float[] {0.25f}, RATE))[0]));
+		assertEquals("0.5 0.0", TGScoringTask.mono(take)[0] + " " + TGScoringTask.mono(take)[1]);
+		assertEquals("0.25", String.valueOf(TGScoringTask.mono(new TGTake(1, new float[] {0.25f}, RATE))[0]));
+	}
+
+	// the settings remembered: told each change of scoring my takes or its preset, a refused turning on as off
+	@Test
+	public void eachChangeIsRememberedInTuxGuitarsSettings() throws TGScoringRefusal {
+		List<String> remembered = new ArrayList<String>();
+		scoring.setRemembered(settings -> remembered.add(settings.isOn() + " " + settings.getPreset()));
+		scoring.setPreset(TGScoringPreset.STRICT);
+		scoring.turnOn();
+		scoring.turnOff();
+		scoring.setDetector(null);
+		scoring.setComputer(new TGComputer("Mac OS X", "x86_64"));
+		assertThrows(TGScoringRefusal.class, scoring::turnOn);
+		assertEquals(Arrays.asList("false STRICT", "true STRICT", "false STRICT", "false STRICT"), remembered);
+	}
+
+	// starting: the preset remembered, and on only with a note detector given or installed, nothing offered
+	@Test
+	public void startingTakesThePresetAndIsOnQuietlyOnlyWithANoteDetector() throws java.io.IOException {
+		List<String> offered = new ArrayList<String>();
+		scoring.setOffer(offer -> offered.add(offer));
+		scoring.start(new TGScoringSettings(true, TGScoringPreset.RELAXED));
+		assertEquals("true RELAXED", scoring.isOn() + " " + scoring.getPreset());
+		scoring.start(new TGScoringSettings(false, TGScoringPreset.STRICT));
+		assertEquals("false STRICT", scoring.isOn() + " " + scoring.getPreset());
+		scoring.setDetector(null);
+		scoring.setInstall(new TGDetectorInstall(TGDetectorPins.PRODUCTION, java.nio.file.Files.createTempDirectory("none-"), null));
+		scoring.setComputer(new TGComputer("Windows 11", "amd64"));
+		scoring.start(new TGScoringSettings(true, TGScoringPreset.NORMAL));
+		assertFalse(scoring.isOn());
+		assertEquals(new ArrayList<String>(), offered);
+	}
+
+	// scoring tells which take it hears and how far the tasks have got: each an equal share, done as far as heard
+	@Test
+	public void scoringTellsWhichTakeItHearsAndHowFarItHasGot() throws TGScoringRefusal {
+		TGTake first = record(1, 2);
+		TGTake second = record(2, 3);
+		scoring.setDetector(new TGNoteDetector() {
+			public List<TGPlayedNote> detect(float[] samples, int rate) {
+				return heard;
+			}
+
+			public List<TGPlayedNote> detect(float[] samples, int rate, java.util.function.DoubleConsumer told) {
+				told.accept(0.5);
+				return heard;
+			}
+		});
+		List<String> told = new ArrayList<String>();
+		List<TGScoredTake> scored = scoring.score(Arrays.asList(scoring.prepare(audio, first, tab), scoring.prepare(audio, second, tab)), (take, share) -> told.add(take.getNumber() + " " + share));
+		assertEquals(Arrays.asList("1 0.0", "1 0.25", "2 0.5", "2 0.75"), told);
+		assertEquals("1 2", scored.get(0).getTake().getNumber() + " " + scored.get(1).getTake().getNumber());
+		assertEquals("2 2", scored.get(0).getTrack() + " " + scored.get(1).getTrack());
+	}
+
+	// a task is apart from the song: its measures are copies, so a change of the song's does not reach it
+	@Test
+	public void aTaskReadsTheSongWhenPreparedAndNotAfter() throws TGScoringRefusal {
+		TGTake take = record(1, 3);
+		TGScoringTask task = scoring.prepare(audio, take, tab);
+		scoring.setPreset(TGScoringPreset.STRICT);
+		heard = Arrays.asList(new TGPlayedNote(0.5, 0.99, new double[] {6600}), new TGPlayedNote(2.0, 2.49, new double[] {6400}), new TGPlayedNote(3.4, 3.5, new double[] {6900}));
+		song.getMeasureHeader(1).getTimeSignature().getDenominator().setValue(8);
+		quarter(tab, 0, 2, 1, 3);
+		TGScoredTake scored = scoring.score(Arrays.asList(task), (scoredTake, share) -> {
+		}).get(0);
+		assertEquals("score 75: pitch 100, timing 100, length 100; against track 1, Normal", TGScoreReadings.score(scored.getScore()));
+		// in quarters, as prepared (in the eighths the song has now: 2400, 150 ms)
+		assertEquals("2 1920 400", scored.getScore().getExtraNotes().get(0).getMeasure() + " " + scored.getScore().getExtraNotes().get(0).getBeat() + " " + Math.round(scored.getScore().getExtraNotes().get(0).getOffset()));
+		TGTakePlacement placement = TGTakePlacement.of(audio, take);
+		assertNotSame(placement.getHeader(0), placement.copy().getHeader(0));
+		assertEquals(placement.getHeader(1).getNumber(), placement.copy().getHeader(1).getNumber());
+	}
+
+	// a result is kept only while its take is on its track
+	@Test
+	public void aResultIsKeptOnlyWhileItsTakeIsOnItsTrack() throws TGScoringRefusal {
+		TGTake take = record(1, 2);
+		TGScoredTake scored = scoring.score(Arrays.asList(scoring.prepare(audio, take, tab)), (scoredTake, share) -> {
+		}).get(0);
+		TGTakes.delete(audio, take);
+		List<String> kept = new ArrayList<String>();
+		assertFalse(scored.keepIn(song, (track, kept1, score) -> kept.add("kept")));
+		assertFalse(new TGScoredTake(1, take, scored.getScore()).keepIn(song, (track, kept1, score) -> kept.add("kept")));
+		assertEquals(new ArrayList<String>(), kept);
 	}
 }

@@ -16,7 +16,6 @@ import app.tuxguitar.audio.action.TGArmTrackAction;
 import app.tuxguitar.audio.action.TGDisarmTrackAction;
 import app.tuxguitar.audio.action.TGRecordAction;
 import app.tuxguitar.audio.action.TGScoreRecordingAction;
-import app.tuxguitar.audio.undo.TGUndoableScoreController;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.audio.action.TGSetPunchRangeAction;
 import app.tuxguitar.audio.undo.TGUndoableRecordingController;
@@ -132,9 +131,13 @@ public class RecordingSteps {
 		world.fixture().actionContext.setAttribute(TGRecordAction.ATTRIBUTE_STOP_SAMPLE, stop.sample(from, world.song(), percent, world.device().getSampleRate()));
 		world.executeUndoable(new TGRecordAction(world.fixture().context), new TGUndoableRecordingController());
 		boolean recorded = world.succeeded();
-		// as the app scores a recording's takes once its undo step is kept
-		world.executeUndoable(new TGScoreRecordingAction(world.fixture().context), new TGUndoableScoreController());
+		// as the app scores a recording's takes once its undo step is kept (keeping them is an undo step of its own)
+		world.execute(new TGScoreRecordingAction(world.fixture().context));
 		world.fixture().actionContext.setAttribute(TGActionBase.ATTRIBUTE_SUCCESS, (recorded ? Boolean.TRUE : null));
+		this.rememberEveryTracksTakes();
+	}
+
+	private void rememberEveryTracksTakes() {
 		for (int number = 1; number <= world.song().countTracks(); number++) {
 			world.rememberTakes(number);
 		}

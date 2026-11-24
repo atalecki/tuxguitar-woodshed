@@ -5,13 +5,13 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.ObjDoubleConsumer;
 
 import app.tuxguitar.audio.TGTakeSpan;
 import app.tuxguitar.audio.TGTakes;
-import app.tuxguitar.song.models.TGExtraNote;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTake;
-import app.tuxguitar.song.models.TGTakeScore;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.log.TGLog;
@@ -19,14 +19,17 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
  * Scoring takes against the tab, one per TuxGuitar: the setting scoring my takes (off until turned on) and its preset
- * (Normal until another is chosen), which the app keeps in its settings, not in the song; the note detector, given or
- * installed (TuxGuitar's install until another is given) and the offer to download it (declined until the app asks);
- * the question which tab track to score against, and the track chosen last. Turning scoring on goes through the install
- * check: refused on a computer the note detector does not run on; on with a note detector given or installed, else once
- * I accept the offer to download it and it installs. Scoring a take hears it with the note detector (the installed one
- * is loaded the first time, after the same check), its contour notes read finely from the take (TGFinePitch), judges
- * what it hears against the tab track's expected notes where the take is, and keeps the result with the take on its
- * audio track through the keeping given (an undo step).
+ * (Normal until another is chosen), which TuxGuitar's settings remember (TGScoringSettings, told each change), not the
+ * song; the note detector, given or installed (TuxGuitar's install until another is given) and the offer to download it
+ * (declined until the app asks); the question which tab track to score against, and the track chosen last. Turning
+ * scoring on goes through the install check: refused on a computer the note detector does not run on; on with a note
+ * detector given or installed, else once I accept the offer to download it and it installs. When TuxGuitar starts, it
+ * is on quietly: only with a note detector given or installed, offering nothing.
+ *
+ * Scoring is in two parts (README, Scoring in the background): preparing a take (prepare, where the song is edited) reads
+ * the tab track's expected notes where it is into a TGScoringTask; scoring the tasks (score, anywhere) hears each with
+ * the note detector (the installed one is loaded the first time, after the same check) and judges it, giving results
+ * kept later (TGScoredTake).
  */
 public final class TGTakeScoring {
 
@@ -40,6 +43,8 @@ public final class TGTakeScoring {
 	private volatile TGComputer computer = TGComputer.current();
 	private volatile TGScoringQuestion question = TGScoringQuestion.DECLINE;
 	private volatile Clock clock = Clock.systemDefaultZone();
+	private volatile Consumer<TGScoringSettings> remembered = settings -> {
+	};
 	private volatile TGTrack chosenLast;
 
 	public static TGTakeScoring getInstance(TGContext context) {
@@ -51,13 +56,31 @@ public final class TGTakeScoring {
 	}
 
 	// on once there is a note detector: one given, or the one installed; when it is not installed (or is damaged), only
-	// once I accept the offer to download it and it installs; refused, saying why, when that download fails
+	// once I accept the offer to download it and it installs; refused, saying why, when that download fails. Remembered,
+	// on or off, either way
 	public void turnOn() throws TGScoringRefusal {
-		this.on = (this.detector != null || this.installed());
+		try {
+			this.on = (this.detector != null || this.installed());
+		} finally {
+			this.remember();
+		}
 	}
 
 	public void turnOff() {
 		this.on = false;
+		this.remember();
+	}
+
+	// as TuxGuitar starts, with the settings it remembers: their preset, and on when they say so and there is a note
+	// detector given or installed (nothing offered, nothing downloaded)
+	public void start(TGScoringSettings settings) {
+		this.preset = settings.getPreset();
+		this.on = (settings.isOn() && this.ready());
+	}
+
+	// a note detector given, or installed on a computer it runs on
+	private boolean ready() {
+		return (this.detector != null || (this.computer.runsTheDetector() && this.install.state() == TGDetectorState.INSTALLED));
 	}
 
 	public TGScoringPreset getPreset() {
@@ -66,6 +89,16 @@ public final class TGTakeScoring {
 
 	public void setPreset(TGScoringPreset preset) {
 		this.preset = preset;
+		this.remember();
+	}
+
+	// what TuxGuitar's settings are told each time scoring my takes or its preset changes
+	public void setRemembered(Consumer<TGScoringSettings> remembered) {
+		this.remembered = remembered;
+	}
+
+	private void remember() {
+		this.remembered.accept(new TGScoringSettings(this.on, this.preset));
 	}
 
 	public void setDetector(TGNoteDetector detector) {
@@ -99,7 +132,7 @@ public final class TGTakeScoring {
 		if (!this.offer.accept(this.install.offer(state))) {
 			return false;
 		}
-		this.install.install();
+		this.install.install(this.offer.watch());
 		return true;
 	}
 
@@ -137,125 +170,97 @@ public final class TGTakeScoring {
 		return tracks;
 	}
 
-	// the tab track to score against: the only one, without asking; of several, the one I choose (none when I decline),
-	// the one I chose last offered first (else the first); refused when there is none
-	public TGTrack chooseTabTrack(TGSong song) throws TGScoringRefusal {
+	// the tab track to score against, given to the answer: the only one, at once, without asking; of several, the one I
+	// choose (nothing follows when I decline), the one I chose last offered first (else the first); refused when there is
+	// none
+	public void chooseTabTrack(TGSong song, TGScoringAnswer answer) throws TGScoringRefusal {
 		List<TGTrack> tracks = tabTracks(song);
 		if (tracks.isEmpty()) {
 			throw TGScoringRefusal.of(TGScoringRefusal.NO_TAB_TRACK);
 		}
 		if (tracks.size() == 1) {
-			return tracks.get(0);
+			answer.chosen(tracks.get(0));
+			return;
 		}
-		TGTrack chosen = this.question.ask(tracks, (tracks.contains(this.chosenLast) ? this.chosenLast : tracks.get(0)));
-		this.chosenLast = (chosen != null ? chosen : this.chosenLast);
-		return chosen;
+		this.question.ask(tracks, (tracks.contains(this.chosenLast) ? this.chosenLast : tracks.get(0)), chosen -> {
+			this.chosenLast = chosen;
+			answer.chosen(chosen);
+		});
 	}
 
-	// scores the take of the audio track against the tab track, with the preset, and keeps the result through the keeping
-	// (it replaces the one the take had); refused when the tab track has no notes where the take is, or there is no note
-	// detector
-	public TGTakeScore score(TGTrack track, TGTake take, TGTrack tab, TGScoreKeeping keeping) throws TGScoringRefusal {
+	// what scoring the take of the audio track against the tab track with the preset needs, read from the song now;
+	// refused when the tab track has no notes where the take is
+	public TGScoringTask prepare(TGTrack track, TGTake take, TGTrack tab) throws TGScoringRefusal {
 		TGTakePlacement placement = TGTakePlacement.of(track, take);
-		List<TGExpectedNote> expected = this.expected(tab, placement, take);
-		TGScoringPreset preset = this.preset;
-		TGJudgement judgement = TGJudge.judge(expected, this.hear(take, expected), preset);
-		TGTakeScore score = new TGTakeScore(tab.getNumber(), preset.getName(), this.clock.millis(), judgement.getTuning(), judgement.getVerdicts(), extraNotes(placement, judgement),
-			TGTabChange.digests(placement, expected));
-		keeping.keep(track, take, score);
-		return score;
-	}
-
-	// the tab track's expected notes where the take is; refused when there are none
-	private List<TGExpectedNote> expected(TGTrack tab, TGTakePlacement placement, TGTake take) throws TGScoringRefusal {
 		List<TGExpectedNote> expected = TGExpectedNotes.of(tab, placement);
 		if (expected.isEmpty()) {
 			throw TGScoringRefusal.of(TGScoringRefusal.NO_NOTES, tab.getNumber(), take.getNumber());
 		}
-		return expected;
+		return new TGScoringTask(track.getNumber(), take, tab.getNumber(), this.preset, expected, placement.copy(), TGTabChange.digests(placement, expected));
+	}
+
+	// each task heard and judged, in turn, with the note detector (found once: the installed one loaded the first time,
+	// offering its download when it is not installed), each scored at the clock's moment then; told, as it goes, which
+	// take is heard and how far the tasks have got (a share from 0 to 1: each task an equal share, done as far as the
+	// note detector says it has heard it); refused when there is no note detector
+	public List<TGScoredTake> score(List<TGScoringTask> tasks, ObjDoubleConsumer<TGTake> progress) throws TGScoringRefusal {
+		TGNoteDetector heard = this.detector();
+		List<TGScoredTake> scored = new ArrayList<TGScoredTake>();
+		for (int index = 0; index < tasks.size(); index++) {
+			TGScoringTask task = tasks.get(index);
+			double done = index;
+			progress.accept(task.getTake(), done / tasks.size());
+			scored.add(task.score(heard, this.clock.millis(), share -> progress.accept(task.getTake(), (done + share) / tasks.size())));
+		}
+		return scored;
 	}
 
 	// the notes played in the take of the audio track, as scoring it against the tab track hears them: by the note
 	// detector, a contour note read finely from the take where it can be (TGFinePitch); refused as scoring is
 	public List<TGPlayedNote> hear(TGTrack track, TGTake take, TGTrack tab) throws TGScoringRefusal {
-		return this.hear(take, this.expected(tab, TGTakePlacement.of(track, take), take));
-	}
-
-	private List<TGPlayedNote> hear(TGTake take, List<TGExpectedNote> expected) throws TGScoringRefusal {
-		float[] mono = mono(take);
-		return TGFinePitch.refine(mono, take.getSampleRate(), expected, this.detector().detect(mono, take.getSampleRate()));
-	}
-
-	// the played notes left over that start inside the take's measures, each where it starts: its measure, the beat
-	// before it and how long after that beat
-	static List<TGExtraNote> extraNotes(TGTakePlacement placement, TGJudgement judgement) {
-		List<TGExtraNote> extras = new ArrayList<TGExtraNote>();
-		for (TGPlayedNote played : judgement.getExtras()) {
-			double start = played.getStart();
-			if (start >= placement.start() && start < placement.end()) {
-				int placed = placement.placedAt(start);
-				long beat = placement.beatBefore(placed, start);
-				extras.add(new TGExtraNote(placement.getHeader(placed).getNumber(), beat, TGJudge.ms(start - placement.seconds(placed, beat)), judgement.cents(played)));
-			}
-		}
-		return extras;
+		return this.prepare(track, take, tab).hear(this.detector(), share -> {
+		});
 	}
 
 	// when scoring my takes is on: the takes a recording made (on each armed track, those numbered from the number given
-	// on), oldest first, each scored on its own against the tab track chosen once (not asked when it made none), with the
-	// note detector found once (none: all are left unscored); a take that cannot be scored is left unscored; the results
-	// kept through the keeping
-	public void scoreRecording(TGSong song, Map<TGTrack, Integer> firstTakes, TGScoreKeeping keeping) {
+	// on), oldest first, prepared against the tab track chosen once (not asked when it made none) and given to what
+	// scores them (none prepared: nothing given); a take that cannot be prepared is left unscored, as are all when there is
+	// no tab track to choose
+	public void scoreRecording(TGSong song, Map<TGTrack, Integer> firstTakes, Consumer<List<TGScoringTask>> scoring) {
 		List<TGTake> made = new ArrayList<TGTake>();
 		List<TGTrack> on = new ArrayList<TGTrack>();
 		firstTakes.forEach((track, first) -> TGTakes.list(track).stream().map(TGTakeSpan::getTake).filter(take -> take.getNumber() >= first).forEach(take -> {
 			made.add(0, take);
 			on.add(0, track);
 		}));
-		TGTrack tab = (this.on && !made.isEmpty() ? this.tabTrackOf(song) : null);
-		boolean heard = (tab != null && this.hasDetector());
-		for (int index = 0; index < made.size() && heard; index++) {
-			this.scoreQuietly(on.get(index), made.get(index), tab, keeping);
+		if (this.on && !made.isEmpty()) {
+			this.scoreQuietly(song, tab -> this.prepared(on, made, tab, scoring));
 		}
 	}
 
-	private TGTrack tabTrackOf(TGSong song) {
+	private void scoreQuietly(TGSong song, TGScoringAnswer answer) {
 		try {
-			return this.chooseTabTrack(song);
+			this.chooseTabTrack(song, answer);
 		} catch (TGScoringRefusal refused) {
 			LOG.info("takes not scored: " + refused.getMessage());
-			return null;
 		}
 	}
 
-	// whether there is a note detector to hear with, found the first time (offering its download when it is not installed)
-	private boolean hasDetector() {
-		try {
-			return this.detector() != null;
-		} catch (TGScoringRefusal refused) {
-			LOG.info("takes not scored: " + refused.getMessage());
-			return false;
+	private void prepared(List<TGTrack> on, List<TGTake> made, TGTrack tab, Consumer<List<TGScoringTask>> scoring) {
+		List<TGScoringTask> tasks = new ArrayList<TGScoringTask>();
+		for (int index = 0; index < made.size(); index++) {
+			this.prepareQuietly(on.get(index), made.get(index), tab, tasks);
+		}
+		if (!tasks.isEmpty()) {
+			scoring.accept(tasks);
 		}
 	}
 
-	private void scoreQuietly(TGTrack track, TGTake take, TGTrack tab, TGScoreKeeping keeping) {
+	private void prepareQuietly(TGTrack track, TGTake take, TGTrack tab, List<TGScoringTask> tasks) {
 		try {
-			this.score(track, take, tab, keeping);
+			tasks.add(this.prepare(track, take, tab));
 		} catch (TGScoringRefusal refused) {
 			LOG.info("take " + take.getNumber() + " not scored: " + refused.getMessage());
 		}
-	}
-
-	// the take mixed to mono: the mean of its sides
-	static float[] mono(TGTake take) {
-		float[] mono = new float[take.countSamples()];
-		for (int sample = 0; sample < mono.length; sample++) {
-			float sum = 0;
-			for (int side = 0; side < take.countChannels(); side++) {
-				sum += take.getSample(side, sample);
-			}
-			mono[sample] = sum / take.countChannels();
-		}
-		return mono;
 	}
 }

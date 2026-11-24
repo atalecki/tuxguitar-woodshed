@@ -16,9 +16,11 @@ import app.tuxguitar.song.models.TGNoteVerdict;
 import app.tuxguitar.song.models.TGScoredNote;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTakeScore;
+import app.tuxguitar.util.TGMessagesManager;
 
 /**
- * A take's result read as the README's Scoring glossary writes it: the score reading (saying in which measures the tab
+ * A take's result read as the README's Scoring glossary writes it (a verdict and the tuning in TuxGuitar's language, the
+ * English words the glossary's): the score reading (saying in which measures the tab
  * has changed since scoring, TGTabChange), the measures reading, a verdict, the verdicts reading (of a measure that
  * has changed: "changed since scoring"), the extra notes reading, the tuning reading and when it was scored. Notes are named with sharps, octave from C (E4
  * = MIDI 64); positions are `m<measure>b<beat>`, a beat being the unit of the measure's time signature. Scores are read
@@ -29,6 +31,35 @@ public final class TGScoreReadings {
 	private static final String[] NAMES = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 	// a tuning offset under this many cents is in tune
 	private static final double IN_TUNE = 10;
+
+	/** Words of the readings in TuxGuitar's language (audio.scoring.verdict.*, audio.scoring.tuning.*), {0} and {1} filled in. */
+	static final class Words {
+		private final String key;
+
+		Words(String key) {
+			this.key = key;
+		}
+
+		String say(Object... arguments) {
+			return TGMessagesManager.getProperty(this.key, arguments);
+		}
+	}
+
+	static final Words RIGHT = new Words("audio.scoring.verdict.right");
+	static final Words EARLY = new Words("audio.scoring.verdict.early");
+	static final Words LATE = new Words("audio.scoring.verdict.late");
+	static final Words SHORT = new Words("audio.scoring.verdict.short");
+	static final Words WRONG_PITCH = new Words("audio.scoring.verdict.wrong-pitch");
+	static final Words BENT = new Words("audio.scoring.verdict.bent");
+	static final Words TRILL_WITHOUT = new Words("audio.scoring.verdict.trill-without");
+	static final Words CENTS = new Words("audio.scoring.verdict.cents");
+	static final Words MISSED = new Words("audio.scoring.verdict.missed");
+	static final Words NOT_SCORED = new Words("audio.scoring.verdict.not-scored");
+	static final Words CHANGED = new Words("audio.scoring.verdict.changed");
+	static final Words NO_NOTES = new Words("audio.scoring.result.no-notes");
+	static final Words IN_TUNE_WORDS = new Words("audio.scoring.tuning.in-tune");
+	static final Words FLAT = new Words("audio.scoring.tuning.flat");
+	static final Words SHARP = new Words("audio.scoring.tuning.sharp");
 
 	private TGScoreReadings() {
 	}
@@ -53,7 +84,7 @@ public final class TGScoreReadings {
 	// the verdicts of the measure's expected notes; "changed since scoring" when its tab has changed since
 	public static String verdicts(TGSong song, TGTakeScore score, int measure, List<Integer> changed) {
 		List<TGNoteVerdict> verdicts = score.getVerdicts().stream().filter(verdict -> verdict.getNote().getMeasure() == measure).collect(Collectors.toList());
-		return (changed.contains(measure) ? "changed since scoring" : verdicts(song, verdicts));
+		return (changed.contains(measure) ? CHANGED.say() : verdicts(song, verdicts));
 	}
 
 	// "2026-11-23 10:15": when it was scored, by the clock of the zone
@@ -66,9 +97,14 @@ public final class TGScoreReadings {
 		List<String> read = new ArrayList<String>();
 		for (int measure : measures) {
 			double value = TGScoreTotals.measure(score, measure);
-			read.add("m" + measure + ": " + (Double.isNaN(value) ? "none" : Long.toString(whole(value))));
+			read.add("m" + measure + ": " + measure(value));
 		}
 		return String.join(", ", read);
+	}
+
+	// a measure's score, rounded; "none" without expected notes
+	static String measure(double value) {
+		return (Double.isNaN(value) ? NO_NOTES.say() : Long.toString(whole(value)));
 	}
 
 	// "m1b2 1:2 right, m1b3 1:3 missed": each verdict's note and verdict
@@ -88,9 +124,9 @@ public final class TGScoreReadings {
 		case WRONG_PITCH:
 			return wrongPitch((TGNoteVerdict.WrongPitched) verdict);
 		case MISSED:
-			return "missed";
+			return MISSED.say();
 		default:
-			return "not scored";
+			return NOT_SCORED.say();
 		}
 	}
 
@@ -98,30 +134,30 @@ public final class TGScoreReadings {
 	private static String played(TGNoteVerdict.Played verdict) {
 		List<String> off = new ArrayList<String>();
 		if (verdict.getTimingCredit() < 1) {
-			off.add((verdict.getOffset() > 0 ? "late " : "early ") + fives(Math.abs(verdict.getOffset())) + " ms");
+			off.add((verdict.getOffset() > 0 ? LATE : EARLY).say(fives(Math.abs(verdict.getOffset()))));
 		}
 		if (verdict.getLengthCredit() < 1) {
-			off.add("short " + Math.round(verdict.getHeld() * 100) + "%");
+			off.add(SHORT.say(Math.round(verdict.getHeld() * 100)));
 		}
-		return (off.isEmpty() ? "right" : String.join(", ", off));
+		return (off.isEmpty() ? RIGHT.say() : String.join(", ", off));
 	}
 
 	private static String wrongPitch(TGNoteVerdict.WrongPitched verdict) {
 		int played = verdict.getPlayedCents();
 		switch (verdict.getWhy()) {
 		case BENT:
-			return "wrong pitch (bent to " + note(played) + ", expected " + note(verdict.getExpectedCents()) + ")";
+			return BENT.say(note(played), note(verdict.getExpectedCents()));
 		case TRILL_WITHOUT:
-			return "wrong pitch (trill without " + note(played) + ")";
+			return TRILL_WITHOUT.say(note(played));
 		default:
-			return "wrong pitch (played " + note(played) + nearby(played, verdict.getExpectedCents()) + ")";
+			return WRONG_PITCH.say(note(played) + nearby(played, verdict.getExpectedCents()));
 		}
 	}
 
 	// within a semitone of the expected pitch, how far from its own nearest semitone: " +40 cents"
 	private static String nearby(int played, int expected) {
 		long off = played - 100 * Math.round(played / 100.0);
-		return (Math.abs(played - expected) < 100 && off != 0 ? " " + (off > 0 ? "+" : "-") + Math.abs(off) + " cents" : "");
+		return (Math.abs(played - expected) < 100 && off != 0 ? " " + CENTS.say((off > 0 ? "+" : "-") + Math.abs(off)) : "");
 	}
 
 	// "A4 at m2b3 +100 ms, F#4 at m1b2 +160 ms", or "none"
@@ -133,7 +169,7 @@ public final class TGScoreReadings {
 
 	// "in tune" under 10 cents, else "about 20 cents flat" (or sharp)
 	public static String tuning(double tuning) {
-		return (Math.abs(tuning) < IN_TUNE ? "in tune" : "about " + fives(Math.abs(tuning)) + " cents " + (tuning < 0 ? "flat" : "sharp"));
+		return (Math.abs(tuning) < IN_TUNE ? IN_TUNE_WORDS.say() : (tuning < 0 ? FLAT : SHARP).say(fives(Math.abs(tuning))));
 	}
 
 	// the nearest semitone of a pitch in cents, named: "F#4"

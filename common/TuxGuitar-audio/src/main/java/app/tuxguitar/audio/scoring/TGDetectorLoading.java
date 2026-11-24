@@ -9,4 +9,10 @@ import java.nio.file.Path;
 public interface TGDetectorLoading {
 
 	TGNoteDetector load(Path runtime, Path model) throws TGScoringRefusal;
+
+	// whether the runtime jar was loaded in this run (it stays open until TuxGuitar restarts: Windows will not let it be
+	// written over); none is, unless the loading says so
+	default boolean holds(Path runtime) {
+		return false;
+	}
 }

@@ -15,6 +15,8 @@ import app.tuxguitar.audio.MapProperties;
 import app.tuxguitar.audio.TestBackend;
 import app.tuxguitar.midi.synth.TGSynthModel;
 import app.tuxguitar.audio.action.TGKeepDefaultInstrumentAction;
+import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
+import app.tuxguitar.audio.undo.TGUndoableScoreController;
 import app.tuxguitar.audio.action.TGRecordingVeto;
 import app.tuxguitar.audio.action.TGSetPluginStateAction;
 import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
@@ -139,6 +141,9 @@ public class AudioWorld {
 		this.fixture.map(new TGSetPluginStateAction(this.fixture.context), new TGKeepDefaultInstrumentAction(this.fixture.context));
 		UndoableActions.install(this.fixture.context, TGSetPluginStateAction.NAME, new TGUndoableOnSuccess(new TGUndoableModifyChannelController()));
 		UndoableActions.install(this.fixture.context, TGKeepDefaultInstrumentAction.NAME, new TGUndoableOnSuccess(new TGUndoableModifyChannelController()));
+		// scoring keeps its results by an action the module runs once the takes are scored (TGScoringQueue): undoable
+		this.fixture.map(new TGKeepTakeScoresAction(this.fixture.context));
+		UndoableActions.install(this.fixture.context, TGKeepTakeScoresAction.NAME, new TGUndoableScoreController());
 		TGUndoableManager.getInstance(this.fixture.context).setBuffer(this.undoHistory);
 		TGPropertiesManager.getInstance(this.fixture.context).setPropertiesFactory(MapProperties::new);
 		// as the app refuses, during a recording, the editing actions it disables while playing (desktop's

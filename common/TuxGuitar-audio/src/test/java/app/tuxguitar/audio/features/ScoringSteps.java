@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +25,7 @@ import app.tuxguitar.audio.TGSongTime;
 import app.tuxguitar.audio.TGTakes;
 import app.tuxguitar.audio.TGTimeline;
 import app.tuxguitar.audio.action.TGChooseTakeAction;
+import app.tuxguitar.audio.TGScoringQueue;
 import app.tuxguitar.audio.action.TGScoreTakeAction;
 import app.tuxguitar.audio.scoring.TGPlayedNote;
 import app.tuxguitar.audio.scoring.TGScoreReadings;
@@ -32,7 +34,6 @@ import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTabChange;
 import app.tuxguitar.audio.scoring.TGTakePlacement;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
-import app.tuxguitar.audio.undo.TGUndoableScoreController;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.song.models.TGTake;
@@ -61,6 +62,9 @@ public class ScoringSteps {
 	private final List<String> asked = new ArrayList<String>();
 	// the answer to the question, given the track chosen first: that one, unless I decline or name another
 	private UnaryOperator<TGTrack> answer = UnaryOperator.identity();
+	// the work scoring left for when it finishes (takes scored in the background), and each scoring progress reading
+	private final List<Runnable> waiting = new ArrayList<Runnable>();
+	private final List<String> progress = new ArrayList<String>();
 	private static final DateTimeFormatter MINUTES = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
 	public ScoringSteps(AudioWorld world, RecordingSteps recording, PluginSteps plugins, PlaySteps play) {
@@ -77,11 +81,46 @@ public class ScoringSteps {
 	// the question as the scenarios answer it
 	@Before
 	public void answerTheQuestion() {
-		scoring().setQuestion((offered, first) -> {
+		scoring().setQuestion((offered, first, chosen) -> {
 			asked.add("offering \"" + offered.stream().map(track -> "track " + track.getNumber() + ": " + track.getName()).collect(Collectors.joining(", "))
 				+ "\", track " + first.getNumber() + " chosen first");
-			return answer.apply(first);
+			TGTrack answered = answer.apply(first);
+			if (answered != null) {
+				chosen.chosen(answered);
+			}
 		});
+		TGScoringQueue.getInstance(world.fixture().context).addWatcher(progress::add);
+	}
+
+	// in the background: heard and judged when scoring finishes, then kept as the app keeps them, on the scenario's
+	// thread; at once: all on the scenario's thread
+	@ParameterType("in the background|at once")
+	public java.util.concurrent.Executor scoringWorker(String text) {
+		return (text.equals("at once") ? Runnable::run : waiting::add);
+	}
+
+	@Given("takes are scored {scoringWorker}")
+	public void scoredBy(java.util.concurrent.Executor worker) {
+		TGScoringQueue.getInstance(world.fixture().context).setWorker(worker);
+	}
+
+	@When("scoring finishes")
+	@Given("scoring has finished")
+	public void scoringFinishes() {
+		while (!waiting.isEmpty()) {
+			waiting.remove(0).run();
+		}
+	}
+
+	// each reading of the scoring progress as it changed, joined by ", "
+	@Then("the scoring progress read {string}")
+	public void progressRead(String readings) {
+		assertEquals(Arrays.asList(readings.split(", ")), progress);
+	}
+
+	@Then("the scoring progress reads {string}")
+	public void progressReads(String reading) {
+		assertEquals(reading, TGScoringQueue.getInstance(world.fixture().context).getProgress());
 	}
 
 	@ParameterType("the Test Detector|the Test Detector hearing by the contour")
@@ -204,7 +243,7 @@ public class ScoringSteps {
 		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, world.track(number));
 		world.fixture().actionContext.setAttribute(TGChooseTakeAction.ATTRIBUTE_TAKE, take);
 		world.fixture().actionContext.setAttribute(TGScoreTakeAction.ATTRIBUTE_TAB_TRACK, tab);
-		world.attemptUndoable(new TGScoreTakeAction(world.fixture().context), new TGUndoableScoreController());
+		world.attempt(new TGScoreTakeAction(world.fixture().context));
 	}
 
 	@Given("I have scored take {int} of track {int} against track {int}")

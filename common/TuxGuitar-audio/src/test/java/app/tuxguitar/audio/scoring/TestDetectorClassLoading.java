@@ -1,6 +1,7 @@
 package app.tuxguitar.audio.scoring;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -71,6 +72,16 @@ public class TestDetectorClassLoading {
 		TGNoteDetector second = new TGDetectorClassLoading(code).load(runtime, model);
 		assertNotSame(first, second);
 		assertSame(first.getClass(), second.getClass());
+	}
+
+	@Test
+	public void aRuntimeIsHeldOnceAClassLoaderWasMadeWithItEvenWhenLoadingFailed() {
+		Path other = folder.resolve("other-runtime.jar");
+		TGDetectorClassLoading loading = new TGDetectorClassLoading(folder.resolve("none"));
+		assertFalse(loading.holds(other));
+		assertThrows(TGScoringRefusal.class, () -> loading.load(other, model));
+		assertTrue(loading.holds(other));
+		assertFalse(loading.holds(folder.resolve("never-loaded.jar")));
 	}
 
 	@Test

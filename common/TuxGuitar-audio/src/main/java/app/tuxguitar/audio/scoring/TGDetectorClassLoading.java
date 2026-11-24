@@ -39,6 +39,11 @@ public final class TGDetectorClassLoading implements TGDetectorLoading {
 		}
 	}
 
+	// a class loader was made with the runtime jar in this run (whether or not the detector loaded)
+	public boolean holds(Path runtime) {
+		return LOADERS.keySet().stream().anyMatch(paths -> paths.get(0).equals(runtime.toString()));
+	}
+
 	private static ClassLoader loader(List<String> paths) {
 		URL[] urls = new URL[paths.size()];
 		for (int index = 0; index < urls.length; index++) {

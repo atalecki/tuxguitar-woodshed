@@ -18,7 +18,8 @@ import app.tuxguitar.audio.scoring.TGPlayedNote;
  * it finds where they sit in what the player played (a take is the dry input, so it matches the player's signal sample
  * for sample from where it starts), then reports each tone that sounds in it, in the take's seconds (cut to the take),
  * its loudness the tone's level, its pitch as it hears: EXACTLY, every 5 ms (fine notes), or BY_THE_CONTOUR, as the real
- * detector pitches notes: every 11.6 ms, rounded to a third of a semitone (contour notes).
+ * detector pitches notes: every 11.6 ms, rounded to a third of a semitone (contour notes). It says it has heard half a
+ * take once, halfway.
  */
 final class TestDetector implements TGNoteDetector {
 
@@ -44,6 +45,12 @@ final class TestDetector implements TGNoteDetector {
 	TestDetector(Supplier<PlayerTones> played, Hearing hearing) {
 		this.played = played;
 		this.hearing = hearing;
+	}
+
+	// it says it has heard half the take once, halfway
+	public List<TGPlayedNote> detect(float[] samples, int sampleRate, java.util.function.DoubleConsumer heard) {
+		heard.accept(0.5);
+		return this.detect(samples, sampleRate);
 	}
 
 	public List<TGPlayedNote> detect(float[] samples, int sampleRate) {

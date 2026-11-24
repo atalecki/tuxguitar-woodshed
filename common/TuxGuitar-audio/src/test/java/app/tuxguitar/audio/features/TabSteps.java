@@ -156,6 +156,12 @@ public class TabSteps {
 		assertTrue(effects.hasAnyEffect(), effect);
 	}
 
+	// the note of the track's beat at "m1b2" on the string; none when there is none
+	TGNote noteOn(int number, String beat, int string) {
+		TGBeat found = this.beat(world.track(number), beat);
+		return (found == null ? null : found.getVoice(0).getNotes().stream().filter(note -> note.getString() == string).findFirst().orElse(null));
+	}
+
 	private TGNote note(TGTrack track, String beat, int string) {
 		return this.beat(track, beat).getVoice(0).getNotes().stream().filter(note -> note.getString() == string).findFirst().get();
 	}

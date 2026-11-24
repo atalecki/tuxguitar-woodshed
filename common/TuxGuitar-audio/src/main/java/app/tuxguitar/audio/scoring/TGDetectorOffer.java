@@ -11,4 +11,10 @@ public interface TGDetectorOffer {
 	TGDetectorOffer DECLINE = offer -> false;
 
 	boolean accept(String offer);
+
+	// what is told how far the download has got once the offer is accepted, and can cancel it (the download dialog):
+	// none, unless the offer says
+	default TGDownloadWatch watch() {
+		return TGDownloadWatch.ON;
+	}
 }

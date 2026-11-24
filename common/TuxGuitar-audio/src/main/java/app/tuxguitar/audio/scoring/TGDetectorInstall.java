@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.function.LongPredicate;
 
 import app.tuxguitar.util.TGMessagesManager;
 import app.tuxguitar.util.TGUserFileUtils;
@@ -64,33 +65,62 @@ public final class TGDetectorInstall {
 		return TGMessagesManager.getProperty(state.getOffer(), new Object[] {this.pins.megabytes()});
 	}
 
-	// downloads and installs every pinned file; refused, saying why, when the folder cannot be written, the site cannot
-	// be reached, or a download is damaged: then no part file is left
+	// downloads and installs every pinned file (see install(TGDownloadWatch)), with no one watching
 	public void install() throws TGScoringRefusal {
+		this.install(TGDownloadWatch.ON);
+	}
+
+	// downloads and installs every pinned file, telling the watch how far the download has got (from none); refused,
+	// saying why, when its files were loaded in this run (Windows keeps them open until TuxGuitar restarts), the folder
+	// cannot be written, the site cannot be reached, a download is damaged, or the watch cancels it: then no part file is
+	// left
+	public void install(TGDownloadWatch watch) throws TGScoringRefusal {
 		try {
-			Files.createDirectories(this.folder);
-		} catch (IOException unwritable) {
-			throw TGScoringRefusal.of(TGScoringRefusal.FOLDER, this.folder);
-		}
-		try {
-			this.downloadAll();
+			this.writable();
+			this.downloadAll(watch);
 			for (TGPinnedFile pinned : this.pins.files()) {
 				this.move(pinned);
 			}
 		} finally {
 			this.pins.files().forEach(this::removePart);
+			watch.ended();
 		}
 	}
 
-	private void downloadAll() throws TGScoringRefusal {
-		for (TGPinnedFile pinned : this.pins.files()) {
-			this.download(pinned);
+	// the folder made, unless the runtime jar was loaded in this run
+	private void writable() throws TGScoringRefusal {
+		if (this.loading.holds(this.file(this.pins.getRuntime()))) {
+			throw TGScoringRefusal.of(TGScoringRefusal.IN_USE);
 		}
-	}
-
-	private void download(TGPinnedFile pinned) throws TGScoringRefusal {
 		try {
-			TGDownload.fetch(pinned.getUrl(), this.part(pinned), pinned.getSize() + 1);
+			Files.createDirectories(this.folder);
+		} catch (IOException unwritable) {
+			throw TGScoringRefusal.of(TGScoringRefusal.FOLDER, this.folder);
+		}
+	}
+
+	private void downloadAll(TGDownloadWatch watch) throws TGScoringRefusal {
+		long total = this.pins.bytes();
+		long before = 0;
+		this.goOn(watch, 0, total);
+		for (TGPinnedFile pinned : this.pins.files()) {
+			long done = before;
+			this.download(pinned, got -> watch.got(done + got, total));
+			before += pinned.getSize();
+		}
+	}
+
+	private void goOn(TGDownloadWatch watch, long bytes, long total) throws TGScoringRefusal {
+		if (!watch.got(bytes, total)) {
+			throw TGScoringRefusal.of(TGScoringRefusal.CANCELLED);
+		}
+	}
+
+	private void download(TGPinnedFile pinned, LongPredicate watch) throws TGScoringRefusal {
+		try {
+			TGDownload.fetch(pinned.getUrl(), this.part(pinned), pinned.getSize() + 1, watch);
+		} catch (TGDownload.Cancelled cancelled) {
+			throw TGScoringRefusal.of(TGScoringRefusal.CANCELLED);
 		} catch (IOException unreachable) {
 			throw TGScoringRefusal.of(TGScoringRefusal.UNREACHABLE);
 		}

@@ -170,8 +170,59 @@ public class TestDetectorInstall {
 	@Test
 	public void aDownloadLongerThanItsPinIsDamagedAndReadNoFurtherThanOneByteMore() throws IOException {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		TGDownload.copy(new ByteArrayInputStream(new byte[200000]), out, 70001);
+		List<Long> got = new ArrayList<Long>();
+		TGDownload.copy(new ByteArrayInputStream(new byte[200000]), out, 70001, bytes -> got.add(bytes));
 		assertEquals(70001, out.size());
+		assertEquals(Arrays.asList(65536L, 70001L), got);
+	}
+
+	@Test
+	public void theDownloadTellsTheWatchHowFarItHasGotOfTheWhole() throws Exception {
+		List<String> told = new ArrayList<String>();
+		install.install((bytes, total) -> told.add(bytes + "/" + total));
+		assertEquals("0/4000", told.get(0));
+		assertEquals("4000/4000", told.get(told.size() - 1));
+		assertTrue(told.contains("3000/4000"), told.toString());
+		assertEquals(TGDetectorState.INSTALLED, install.state());
+		assertEquals("1.2 of 48.8 MB", TGDownloadWatch.reading(1288490, TGDetectorPins.PRODUCTION.bytes()));
+	}
+
+	@Test
+	public void aWatchThatSaysStopCancelsTheDownloadLeavingNothing() throws IOException {
+		List<String> ended = new ArrayList<String>();
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, () -> install.install(new TGDownloadWatch() {
+			public boolean got(long bytes, long total) {
+				return bytes < 3000;
+			}
+
+			public void ended() {
+				ended.add("ended");
+			}
+		}));
+		assertEquals("The download of the note detector was cancelled.", refused.getMessage());
+		assertEquals(Arrays.asList("ended"), ended);
+		assertEquals(new ArrayList<String>(), held());
+		assertEquals(refused.getMessage(), assertThrows(TGScoringRefusal.class, () -> install.install((bytes, total) -> false)).getMessage());
+		assertEquals(1, site.getRequests().size(), "cancelled before the first file: nothing more asked");
+	}
+
+	@Test
+	public void aRuntimeLoadedInThisRunIsNotDownloadedAgainUntilTuxGuitarRestarts() {
+		TGDetectorInstall held = new TGDetectorInstall(site.getPins(), folder, new TGDetectorLoading() {
+			public TGNoteDetector load(Path runtime, Path model) {
+				return detector;
+			}
+
+			public boolean holds(Path runtime) {
+				return runtime.equals(folder.resolve("runtime.jar"));
+			}
+		});
+		TGScoringRefusal refused = assertThrows(TGScoringRefusal.class, held::install);
+		assertEquals("The note detector is in use until TuxGuitar restarts. Restart TuxGuitar, then turn on scoring my takes again to download it again.", refused.getMessage());
+		assertEquals(new ArrayList<DetectorTestSite.Request>(), site.getRequests());
+		assertFalse(Files.exists(folder));
+		TGDetectorLoading saysNothing = (runtime, model) -> detector;
+		assertFalse(saysNothing.holds(folder.resolve("runtime.jar")), "a loading holds nothing unless it says");
 	}
 
 	@Test
@@ -183,7 +234,7 @@ public class TestDetectorInstall {
 		TGDetectorPins wrong = new TGDetectorPins(SMALL.getRuntime(), SMALL.getModel());
 		try (DetectorTestSite other = new DetectorTestSite(wrong)) {
 			TGPinnedFile elsewhere = new TGPinnedFile("model.onnx", new java.net.URL(other.getPins().getModel().getUrl(), "/nothing"), 1000, other.getPins().getModel().getSha256());
-			TGDetectorInstall missing = new TGDetectorInstall(new TGDetectorPins(other.getPins().getRuntime(), elsewhere), folder, null);
+			TGDetectorInstall missing = new TGDetectorInstall(new TGDetectorPins(other.getPins().getRuntime(), elsewhere), folder, (runtime, model) -> detector);
 			assertEquals(refused.getMessage(), assertThrows(TGScoringRefusal.class, missing::install).getMessage());
 		}
 	}

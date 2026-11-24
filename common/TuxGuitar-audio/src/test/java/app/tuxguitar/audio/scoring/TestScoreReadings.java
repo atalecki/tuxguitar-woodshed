@@ -7,8 +7,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+
+import app.tuxguitar.editor.TuxGuitarMessages;
 
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGExtraNote;
@@ -21,6 +24,11 @@ import app.tuxguitar.song.models.TGTakeScore;
  * A take's score and sub-scores from its verdicts, and its readings (the README's Scoring glossary).
  */
 public class TestScoreReadings {
+
+	{
+		TuxGuitarMessages.speak(Map.of());
+	}
+
 
 	private final TGSongManager songManager = new TGSongManager();
 	private final TGSong song = songManager.newSong();

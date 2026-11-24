@@ -10,6 +10,7 @@ import java.util.function.IntFunction;
 import app.tuxguitar.player.base.MidiNoteSound;
 import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasure;
+import app.tuxguitar.song.factory.TGFactory;
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.models.TGTakeClip;
@@ -49,6 +50,14 @@ public final class TGTakePlacement implements MidiNoteSound.PlayedMeasures {
 		}
 		order.sort(Comparator.comparingInt(i -> clips.get(i).getFirstSample()));
 		return new TGTakePlacement(map(order, i -> measures.get(i).getHeader()), map(order, clips::get));
+	}
+
+	// the same placement on copies of its measures' headers, apart from the song's, which may change meanwhile
+	public TGTakePlacement copy() {
+		TGFactory factory = new TGFactory();
+		List<TGMeasureHeader> copies = new ArrayList<TGMeasureHeader>();
+		this.headers.forEach(header -> copies.add(header.clone(factory)));
+		return new TGTakePlacement(copies, this.clips);
 	}
 
 	private static <T> List<T> map(List<Integer> order, IntFunction<T> value) {

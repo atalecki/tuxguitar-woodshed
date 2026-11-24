@@ -4,7 +4,6 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The files the note detector is made of, pinned (the README's "pinned files"): ONNX Runtime's jar and Basic Pitch's
@@ -20,7 +19,7 @@ public final class TGDetectorPins {
 		new TGPinnedFile("nmp.onnx", url("https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx"),
 			230444L, "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec"));
 
-	private static final double MEGABYTE = 1024 * 1024;
+	static final double MEGABYTE = 1024 * 1024;
 
 	private final TGPinnedFile runtime;
 	private final TGPinnedFile model;
@@ -47,7 +46,12 @@ public final class TGDetectorPins {
 
 	// their size in all, in MB of 1048576 bytes to one decimal, as the offer reads it
 	public String megabytes() {
-		return String.format(Locale.ROOT, "%.1f", (this.runtime.getSize() + this.model.getSize()) / MEGABYTE);
+		return TGDownloadWatch.megabytes(this.bytes());
+	}
+
+	// the size of the download: every pinned file's
+	public long bytes() {
+		return this.runtime.getSize() + this.model.getSize();
 	}
 
 	static URL url(String address) {
