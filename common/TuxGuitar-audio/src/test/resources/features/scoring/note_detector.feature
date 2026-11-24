@@ -91,6 +91,74 @@ Feature: The note detector
     And the test site was asked for nothing
     And scoring my takes is off
 
+  # While it downloads
+
+  Scenario: the download says how far it has got, in MB of the whole
+    Given the note detector is not installed
+    And I will accept the download of the note detector
+    When I turn on scoring my takes
+    Then the download said how far it had got, from "0.0 of 48.8 MB" to "48.8 of 48.8 MB", never going back
+    And scoring my takes is on
+
+  Scenario: cancelling the download installs nothing, leaves scoring off and says so
+    Given the note detector is not installed
+    And I will accept the download of the note detector and cancel it halfway
+    When I turn on scoring my takes
+    Then I am told "The download of the note detector was cancelled."
+    And the note detector is not installed
+    And the note detector's folder holds nothing
+    And scoring my takes is off
+
+  Scenario: a note detector TuxGuitar has loaded is downloaded again only after TuxGuitar restarts
+    Given the note detector has been installed
+    And TuxGuitar has loaded the note detector's files
+    And one byte of its model file has changed
+    And I will accept the download of the note detector
+    When I turn on scoring my takes
+    Then I am told "The note detector is in use until TuxGuitar restarts. Restart TuxGuitar, then turn on scoring my takes again to download it again."
+    And the test site was asked for nothing
+    And scoring my takes is off
+
+  # When TuxGuitar starts
+
+  Scenario: scoring my takes remembered on starts on, quietly, when the note detector is installed
+    Given the note detector has been installed
+    And TuxGuitar's settings remember scoring my takes on, Strict
+    When TuxGuitar starts
+    Then scoring my takes is on
+    And the scoring preset is Strict
+    And TuxGuitar did not offer to download the note detector
+
+  Scenario: scoring my takes remembered on starts off, offering nothing, when the note detector is not installed
+    Given the note detector is not installed
+    And TuxGuitar's settings remember scoring my takes on, Strict
+    When TuxGuitar starts
+    Then scoring my takes is off
+    And the scoring preset is Strict
+    And TuxGuitar did not offer to download the note detector
+    And the test site was asked for nothing
+
+  Scenario: TuxGuitar's settings without scoring start with scoring off and Normal
+    Given the note detector has been installed
+    And TuxGuitar's settings hold nothing about scoring
+    When TuxGuitar starts
+    Then scoring my takes is off
+    And the scoring preset is Normal
+
+  Scenario: turning scoring on or off and choosing a preset are remembered in TuxGuitar's settings
+    Given the note detector has been installed
+    And I have set the scoring preset to Relaxed
+    When I turn on scoring my takes
+    Then TuxGuitar's settings remember scoring my takes on, Relaxed
+    When I turn off scoring my takes
+    Then TuxGuitar's settings remember scoring my takes off, Relaxed
+
+  Scenario: turning scoring on that is refused is remembered off
+    Given the note detector is not installed
+    And I will decline the download of the note detector
+    When I turn on scoring my takes
+    Then TuxGuitar's settings remember scoring my takes off, Normal
+
   # Scoring a take with it
 
   Scenario: scoring a take without the detector offers to download it; declining refuses, saying why
@@ -104,7 +172,7 @@ Feature: The note detector
     And I will decline the download of the note detector
     When I score take 1 of track 2 against track 1
     Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?"
-    And the action is refused, saying "There is no note detector to hear the take with."
+    And I am told "There is no note detector to hear the take with."
     And the test site was asked for nothing
 
   Scenario: a detector damaged after it was installed is found when it is loaded to score a take
@@ -120,7 +188,7 @@ Feature: The note detector
     And I will decline the download of the note detector
     When I score take 1 of track 2 against track 1
     Then TuxGuitar offers to download the note detector, saying "The note detector is damaged. Download it again (48.8 MB)?"
-    And the action is refused, saying "There is no note detector to hear the take with."
+    And I am told "There is no note detector to hear the take with."
 
   # Hearing real notes: Basic Pitch on a plucked string, installed from the pinned files (see the README, @detector).
   # Thresholds are measured on Woodshed Guitar's dry voice (README, "How well the note detector hears"), to be

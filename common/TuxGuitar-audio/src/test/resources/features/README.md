@@ -1084,11 +1084,51 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   (`, <name>'s at fret <f>` and `and <name>'s at fret <f>` for more) renders those notes at that fret instead, the tab
   left as written. **The player plays track 1 on Woodshed Guitar's dry voice**: that render, played into the input as the
   player hears the output, so it lands on the beat in the take recorded.
+- **TuxGuitar's settings** (not the song) **remember** scoring my takes and its preset (`audio.scoring.on`, `true` or
+  `false`, and `audio.scoring.preset`, the preset's name in capitals, in the audio module's settings), each time I turn
+  it on or off (a refused turning on is remembered off) or choose a preset. **When TuxGuitar starts** it takes the preset
+  remembered (Normal when none, or one it does not know) and, remembered on, turns scoring on **quietly**: on only when a
+  note detector is given or installed (checked as installing does), else off, offering nothing and downloading nothing.
+- **The download** of the note detector says how far it has got, as `<n> of <total> MB` (a MB is 1048576 bytes, one
+  decimal; from `0.0 of 48.8 MB` to the whole, never going back); I can **cancel** it, which leaves the folder as a failed
+  download does, scoring off, and tells me `The download of the note detector was cancelled.` A note detector whose files
+  TuxGuitar has loaded in this run (its runtime jar in a class loader: Windows keeps the file open) is not downloaded
+  again: turning on scoring that would is refused saying `The note detector is in use until TuxGuitar restarts.
+  Restart TuxGuitar, then turn on scoring my takes again to download it again.`, before anything is asked of the site.
+- **Scoring in the background**: scoring a take, or a recording's takes, reads what it needs from the song first, where
+  the song is edited (the takes, the tab track's expected notes where each take is, the measures' places, what the tab
+  holds there, the preset), then hears and judges that copy elsewhere (the app: a thread of its own, one job after
+  another), then keeps the results where the song is edited, as one undo step (one for all the takes of a recording),
+  only for the takes still on their track then (a take deleted, or its recording undone, meanwhile keeps nothing; none
+  kept is no undo step). The tab track asked for (and the download offered) are asked first. Scenarios score **at once**
+  (all three on the scenario's thread), unless **takes are scored in the background**: then hearing and judging wait
+  until **scoring finishes**. A reason it cannot score found while hearing (no note detector, it cannot be installed or
+  loaded) is told, not refused (`I am told`). **Scoring progress reading**: while a job is heard, `Scoring take <n>…
+  <p>%` (n the take being heard; p, rounded down, the share of the job done: each take an equal share, a take's share
+  done as far as the note detector says it has heard it: the Test Detector says halfway once, the real one after each of
+  its windows), read each time it changes; then `Scored take <n>: <score>` for the take kept last (nothing kept: ``), or
+  `Not scored: <reason>`. Before any job: ``.
+- **A result's summary**: `score <s>: pitch <p>, timing <t>, length <l>; <tuning reading>; <counts>`. **Counts reading**:
+  `right <n>, wrong pitch <n>, missed <n>, early <n>, late <n>, short <n>, extra <n>`: a note is **right** when its verdict
+  reads `right`; **early** or **late** when played at its pitch beyond the on-time window, **short** when its length
+  credit is under 1 (a note late and short counts in both); **extra** counts extra notes; a note not scored counts
+  nowhere. **Rows reading**: each measure the take covers, `m<m>: <score>` (`none` without expected notes), or `m<m>:
+  changed since scoring`; **choosing a row** goes to that measure of the tab track (its first beat). A result **says the
+  tab has changed since scoring** when any measure has. **A result is gone** when its take is no longer on its track.
+- **Verdict colour** of a tab note in a take's result (shown while its Results window is open): **green** right (all its
+  points); **amber** played at its pitch but early, late or short (part of its timing or length points); **red** a wrong
+  pitch or missed (no points); **none** for a note not scored, a note in a measure whose tab has changed since scoring,
+  or a note the result does not have (another track, outside the take). A grace note's own verdict is not coloured: the
+  note it leads to has its colour. **The verdict shown** for a tab note (the note under the caret): `<name>: <verdict
+  reading>` of the note at that place (beat, string) the result has, named as the note in the tab is now (`m1b2 1:2:
+  late 100 ms`); in a measure changed since scoring, `<name>: changed since scoring`; else ``.
+- **The latest result** of a song: the scored take whose result was scored last (by when it was scored; of results
+  scored at the same moment, the last in the song's order of tracks, then takes); a song without one has none.
 - **Shown by the desktop** (checked by hand, not by these scenarios): the Score my takes checkbox and preset in the
-  Recording window, the question which track, the scoring progress, the Results window (score, sub-scores, counts,
-  measures, tuning, Listen), the tab's notes coloured by verdict (green right; amber early, late, short or long; red wrong
-  pitch or missed; extra notes marked red where they start) while that take's Results window is open, and the Takes
-  window (Tools > Takes...).
+  Recording window, the download dialog (offer, progress, Cancel), the question which track, the scoring progress, the
+  Results window (score, sub-scores, tuning, counts, measures, the verdict of the note under the caret, Score again when
+  the tab has changed), the tab's notes coloured by verdict while that take's Results window is open (extra notes are
+  listed in its counts, not drawn), and later the Takes window (Tools > Takes...) and the Results window's Listen.
 
 ## Out of scope
 
