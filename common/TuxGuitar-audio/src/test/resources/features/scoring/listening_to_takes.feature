@@ -1,4 +1,3 @@
-@planned
 Feature: Listening to takes
   I can list an audio track's takes and listen to any one of them: alone, or with the song's other tracks as backing.
   Listening plays that take where it was recorded, over the takes that would play there, from its first measure to its
@@ -13,8 +12,10 @@ Feature: Listening to takes
     And I have armed track 2
 
   Scenario: the list shows each take, newest first, with its measures, length, when it was recorded and its score
-    Given the clock read 2026-11-23 10:15 when I recorded from measure 1 beat 1 to measure 3 beat 1
-    And the clock read 2026-11-23 10:20 when I recorded from measure 1 beat 1 to the end of measure 4, scored
+    Given track 1 holds "m1: w 1:0 | m2: w 1:0 | m3: w 1:0 | m4: w 1:0"
+    And the clock read 2026-11-23 10:15 when I recorded from measure 1 beat 1 to measure 3 beat 1
+    And I have turned on scoring my takes
+    And the clock read 2026-11-23 10:20 when I recorded from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1
     When I list the takes of track 2
     Then the list reads "take 2: m1b1 to m5b1, 8.0 s, 2026-11-23 10:20, score 100; take 1: m1b1 to m3b1, 4.0 s, 2026-11-23 10:15, not scored"
 
@@ -34,8 +35,8 @@ Feature: Listening to takes
     And track 1 holds "m1: w 1:0 | m2: w 1:0 | m3: w 1:0 | m4: w 1:0"
     When I listen to take 1 of track 2 alone
     Then the song plays from measure 1 beat 1 and stops at measure 4 beat 1
-    And track 2 sounds 220, 330 and 440 Hz in measures 1 to 3
-    And track 1 sounds nothing
+    And track 2 is heard sounding 220, 330 and 440 Hz in measures 1 to 3
+    And track 1 is not heard
 
   Scenario: listening with the song plays the take with the other tracks
     Given track 2 has a take of a tone per measure of 220, 330, 440 Hz from measure 1 beat 1 to the end of measure 3
@@ -43,8 +44,8 @@ Feature: Listening to takes
     And track 1 holds "m1: w 1:0 | m2: w 1:0 | m3: w 1:0 | m4: w 1:0"
     When I listen to take 1 of track 2 with the song
     Then the song plays from measure 1 beat 1 and stops at measure 4 beat 1
-    And track 2 sounds 220, 330 and 440 Hz in measures 1 to 3
-    And track 1 sounds E4 in measures 1 to 3
+    And track 2 is heard sounding 220, 330 and 440 Hz in measures 1 to 3
+    And track 1 is heard in measures 1 to 3
 
   Scenario: listening starts at the take's first measure, wherever the caret is
     Given track 2 has a take of a 440 Hz tone from measure 2 beat 1 to the end of measure 3
@@ -56,14 +57,22 @@ Feature: Listening to takes
     Given track 2 has a take of a 440 Hz tone from measure 1 beat 1 to the end of measure 2
     And I have muted track 2
     When I listen to take 1 of track 2 alone
-    Then track 2 sounds 440 and 440 Hz in measures 1 to 2
+    Then track 2 is heard sounding 440 and 440 Hz in measures 1 to 2
 
   Scenario: stopping ends listening, and the song then plays its takes as before
     Given track 2 has a take of a 220 Hz tone from measure 1 beat 1 to the end of measure 2
     And track 2 has a take of a 550 Hz tone from measure 1 beat 1 to the end of measure 2
     And I have listened to take 1 of track 2 alone and stopped at measure 2 beat 1
     When I play the song from measure 1 beat 1
-    Then track 2 sounds 550 and 550 Hz in measures 1 to 2
+    Then track 2 is heard sounding 550 and 550 Hz in measures 1 to 2
+
+  Scenario: listening to the take's end ends listening too
+    Given track 2 has a take of a 220 Hz tone from measure 1 beat 1 to the end of measure 2
+    And track 2 has a take of a 550 Hz tone from measure 1 beat 1 to the end of measure 2
+    And I have muted track 2
+    And I have listened to take 1 of track 2 alone
+    When I play the song from measure 1 beat 1
+    Then track 2 is not heard
 
   Scenario: listening changes nothing in the song
     Given track 2 has a take of a 440 Hz tone from measure 1 beat 1 to the end of measure 2

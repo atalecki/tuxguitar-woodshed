@@ -982,15 +982,22 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   that keeps no result (declined, refused, nothing to score) is no undo step. A TuxGuitar without scoring opens the
   song with its takes and without the results (it reads only the elements it knows). **Scored at reading**: `take <n>
   of track <t> was scored at <yyyy-mm-dd hh:mm>`, the computer's clock then, in its time zone.
-- **When a take was recorded**: the computer's clock when its recording ended, kept with the take and saved; a take saved
-  before TuxGuitar kept it has none. **Takes list reading**: each take, newest first, as `take <n>: <from> to <to>,
+- **When a take was recorded**: the computer's clock when its recording ended, kept with the take and saved (an attribute
+  of the take in `content.xml`, so a TuxGuitar that does not know it still opens the song), through undo and redo; a
+  take saved before TuxGuitar kept it has none, nor has a take made by pasting. **Takes list reading**: each take, newest first, as `take <n>: <from> to <to>,
   <seconds> s, <yyyy-mm-dd hh:mm>, score <s>` (the time left out when there is none, `not scored` for the score when it
   has none), joined by `; `.
 - **Listening to a take**: plays the song from the take's first measure to its end (Count In and the Metronome as set),
   with that take playing on its track wherever it covers, over every other take and choice there, even with the track
   muted; **alone**, every other track is silent; **with the song**, they play as usual. Stop or its end ends it. It is
   not an edit: nothing in the song changes, nothing is undoable. Refused while recording. **Using** a take chooses it
-  for the measures it covers (comping); **deleting** it from the list is deleting the take.
+  for the measures it covers (comping); **deleting** it from the list is deleting the take. A track is **heard** where
+  the output mix takes in its tap: a muted track, a track other than the soloed ones, and every track but the take's
+  while listening alone are not heard (listening, the take's track is heard even muted or not soloed). **Live** (the
+  app, checked by hand): listening while it listens, or while the song plays, first stops what plays, then listens;
+  Stop, Pause, the end of the take or the song stopping for any reason ends it, and ending it again changes nothing;
+  moving the caret while it listens moves the player as when a selection plays (within the take's measures it listens
+  on from there, before them it starts again at the take's first measure, past them it ends).
 - **The note detector**: what hears the played notes of a take. In TuxGuitar it is Spotify's Basic Pitch model
   (`nmp.onnx`, ICASSP 2022, Apache-2.0), run by Microsoft's ONNX Runtime for Java (MIT, CPU); the take is mixed to mono
   and resampled to 22050 Hz for it (anti-aliased), cut into Basic Pitch's windows with their overlap, and its notes made
@@ -1128,7 +1135,9 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   Recording window, the download dialog (offer, progress, Cancel), the question which track, the scoring progress, the
   Results window (score, sub-scores, tuning, counts, measures, the verdict of the note under the caret, Score again when
   the tab has changed), the tab's notes coloured by verdict while that take's Results window is open (extra notes are
-  listed in its counts, not drawn), and later the Takes window (Tools > Takes...) and the Results window's Listen.
+  listed in its counts, not drawn), the Takes window (Tools > Takes...: the takes
+  of the audio track at the caret, or of the one chosen in it, with Play alone, Play with the song, Stop, Show score, Use
+  this take, Delete and Score or Score again) and the Results window's Listen, which opens it on that take.
 
 ## Out of scope
 
