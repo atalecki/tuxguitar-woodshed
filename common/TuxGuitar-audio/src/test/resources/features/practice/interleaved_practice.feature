@@ -510,6 +510,42 @@ Feature: Interleaved practice
       | a solo   | soloed track 1                        | solo  |          |
       | a marker | added the marker "Intro" at measure 2 | -     | m2 Intro |
 
+  # a plugin's settings change how a track sounds, no note: a profile loaded or a control moved in a plugin's own
+  # editor, an effect bypassed. The session goes on through them, each still an undo step (the song keeps the plugin's
+  # state). Adding an effect is a change of the sound chain itself: it ends the session
+  Scenario: loading a NAM capture into Woodshed Guitar during a session keeps it
+    Given the VST3 folders hold the test plugins and TuxGuitar's own plugins
+    And there is a NAM capture "Gain 3.nam" that multiplies the signal by 3.0
+    And I have chosen the VST3 instrument "Woodshed Guitar" for track 1
+    And I have opened the editor of the source of track 1
+    And I have set interleaved practice to measures over measures 1 to 4
+    When I practise 3 turns live, loading the NAM capture "Gain 3.nam" into Woodshed Guitar of track 1 during turn 2
+    Then the player stopped by itself at the end of the block turn 3's end is heard in
+    And Woodshed Guitar's editor of track 1 shows "Profile: Gain 3.nam" and ""
+
+  Scenario: moving a control in Woodshed Guitar's editor during a session keeps it
+    Given the VST3 folders hold the test plugins and TuxGuitar's own plugins
+    And there is a NAM capture "Gain 3.nam" that multiplies the signal by 3.0
+    And I have chosen the VST3 instrument "Woodshed Guitar" for track 1
+    And I have opened the editor of the source of track 1
+    And I have set interleaved practice to measures over measures 1 to 4
+    When I practise 3 turns live, setting "Input gain" to -20.0 in Woodshed Guitar's editor of track 1 during turn 2
+    Then the player stopped by itself at the end of the block turn 3's end is heard in
+    And Woodshed Guitar of track 1 has "Input gain" at -20.0
+
+  Scenario: bypassing an effect during a session keeps it
+    Given I have added the VST3 effect "Test Gain" to track 1
+    And I have set interleaved practice to measures over measures 1 to 4
+    When I practise 3 turns live, disabling VST3 effect 1 of track 1 during turn 2
+    Then the player stopped by itself at the end of the block turn 3's end is heard in
+    And VST3 effect 1 of track 1 is disabled
+
+  Scenario: adding an effect during a session ends it
+    Given I have set interleaved practice to lines over lines 1 to 4, with lines of 4 measures
+    When I practise 6 turns live, adding the VST3 effect "Test Gain" to track 1 during turn 2
+    Then the player stopped at the edit, during turn 2
+    And interleaved practice has ended
+
   # Tools > Record is greyed out during a session, playing or paused; the action (a key bound to Record runs it) refuses
   # too, quietly: the status line says why, no error message; and the session goes on
   Scenario: Record during a session is refused, the status line saying why, and the session goes on

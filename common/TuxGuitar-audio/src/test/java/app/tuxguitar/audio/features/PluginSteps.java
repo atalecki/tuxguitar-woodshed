@@ -34,9 +34,8 @@ import app.tuxguitar.audio.action.TGSetMidiSoundAction;
 import app.tuxguitar.audio.action.TGSetPluginParameterAction;
 import app.tuxguitar.audio.action.TGSetVst3SoundAction;
 import app.tuxguitar.audio.action.TGSoundChainAction;
-import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
+import app.tuxguitar.audio.undo.TGSoundChainUndo;
 import app.tuxguitar.document.TGDocumentContextAttributes;
-import app.tuxguitar.editor.undo.impl.channel.TGUndoableModifyChannelController;
 import app.tuxguitar.midi.synth.TGAudioProcessor;
 import app.tuxguitar.midi.synth.TGProgram;
 import app.tuxguitar.midi.synth.TGProgramElement;
@@ -225,7 +224,7 @@ public class PluginSteps {
 	// runs the sound chain action on the track's channel, undoably when it succeeds, as the app runs a channel change
 	private void change(int track, TGSoundChainAction action) {
 		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_CHANNEL, world.channel(world.track(track)));
-		world.executeUndoable(action, new TGUndoableOnSuccess(new TGUndoableModifyChannelController()));
+		world.executeUndoable(action, TGSoundChainUndo.controller(action.getName()));
 	}
 
 	private void add(TGVst3Plugin effect, int track) {
@@ -345,6 +344,11 @@ public class PluginSteps {
 		world.fixture().actionContext.setAttribute(TGSetEffectEnabledAction.ATTRIBUTE_ENABLED, enabled);
 		changeEffect(effect, track, new TGSetEffectEnabledAction(world.fixture().context));
 		assertTrue(world.succeeded());
+	}
+
+	@Then("VST3 effect {int} of track {int} is disabled")
+	public void isDisabled(int effect, int track) {
+		assertFalse(element(effect, track).isEnabled());
 	}
 
 	@Given("I have kept VST3 effect {int} of track {int} enabled")

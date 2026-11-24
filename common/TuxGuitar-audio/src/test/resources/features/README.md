@@ -709,8 +709,10 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   itself. A turn's end is a jump in song time: takes fade out before it and start at full level after it (see
   Crossfade), live as offline, and effect tails ring on into the next turn as across a loop's jump back. The Metronome
   clicks on the turns' beats as usual. Stop, moving the position, or an edit to the song ends the session, except
-  flagging a measure (see Difficulty flag), muting or soloing a track, and adding, changing or removing a marker
-  (each still an undo step; their undo and redo keep the session too). The caret moves freely during a session,
+  flagging a measure (see Difficulty flag), muting or soloing a track, adding, changing or removing a marker, and
+  changing a plugin's settings (a profile loaded or a control moved in its own editor, an effect bypassed; the song
+  keeps its state) (each still an undo step; their undo and redo keep the session too). Adding, removing or moving an
+  effect, or choosing another instrument, ends it. The caret moves freely during a session,
   playing or paused: clicking the score or moving the caret, a measure at a time too (Measure First, Previous, Next
   and Last, from the menu, the toolbar or the Transport window), moves only the caret, not the position, so the
   session goes on (and the Difficulty flag goes to the caret's measure); moving the position (the transport) still

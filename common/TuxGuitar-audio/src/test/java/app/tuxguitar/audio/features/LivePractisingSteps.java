@@ -54,6 +54,7 @@ public class LivePractisingSteps {
 	private final Practice practice;
 	private final SongSteps songSteps;
 	private final RecordingSteps recordingSteps;
+	private final PluginSteps pluginSteps;
 	// the sample of the change (the first after the blocks played before it), the turn it was made in (from 1), and
 	// for each block whether the player ran after its turn of the play loop, and the turn it showed (none: empty)
 	private long change;
@@ -63,11 +64,12 @@ public class LivePractisingSteps {
 	private final List<Boolean> running = new ArrayList<Boolean>();
 	private final List<Optional<TGPracticeTurn>> shown = new ArrayList<Optional<TGPracticeTurn>>();
 
-	public LivePractisingSteps(AudioWorld world, Practice practice, SongSteps songSteps, RecordingSteps recordingSteps) {
+	public LivePractisingSteps(AudioWorld world, Practice practice, SongSteps songSteps, RecordingSteps recordingSteps, PluginSteps pluginSteps) {
 		this.world = world;
 		this.practice = practice;
 		this.songSteps = songSteps;
 		this.recordingSteps = recordingSteps;
+		this.pluginSteps = pluginSteps;
 	}
 
 	MidiPlayer player() {
@@ -191,6 +193,12 @@ public class LivePractisingSteps {
 	@When("I practise {int} turns live, removing measure {int} during turn {int}")
 	public void practiseLiveRemoving(int turns, int measure, int during) throws MidiPlayerException, TGAudioDeviceException, TGPracticeRefusal {
 		practiseLive(turns, during, () -> songSteps.removeMeasure(measure));
+	}
+
+	// a change of the sound chain itself, which ends the session
+	@When("I practise {int} turns live, adding the VST3 effect {string} to track {int} during turn {int}")
+	public void practiseLiveAddingAnEffect(int turns, String effect, int track, int during) throws MidiPlayerException, TGAudioDeviceException, TGPracticeRefusal {
+		practiseLive(turns, during, () -> pluginSteps.addTheVst3Effect(effect, track));
 	}
 
 	// an edit the session goes on through (see KeptEditSteps), as the app makes it

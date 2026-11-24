@@ -19,9 +19,8 @@ import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
 import app.tuxguitar.audio.undo.TGUndoableScoreController;
 import app.tuxguitar.audio.action.TGRecordingVeto;
 import app.tuxguitar.audio.action.TGSetPluginStateAction;
-import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
+import app.tuxguitar.audio.undo.TGSoundChainUndo;
 import app.tuxguitar.editor.TuxGuitarMessages;
-import app.tuxguitar.editor.undo.impl.channel.TGUndoableModifyChannelController;
 import app.tuxguitar.editor.action.composition.TGChangeTempoRangeAction;
 import app.tuxguitar.editor.action.composition.TGChangeTimeSignatureAction;
 import app.tuxguitar.editor.action.edit.TGRedoAction;
@@ -139,8 +138,8 @@ public class AudioWorld {
 		// a gesture in a plugin's editor changes the song by an action the module runs (the first change in a default
 		// instrument's editor keeps it in the song): the app maps them, undoable however they are run
 		this.fixture.map(new TGSetPluginStateAction(this.fixture.context), new TGKeepDefaultInstrumentAction(this.fixture.context));
-		UndoableActions.install(this.fixture.context, TGSetPluginStateAction.NAME, new TGUndoableOnSuccess(new TGUndoableModifyChannelController()));
-		UndoableActions.install(this.fixture.context, TGKeepDefaultInstrumentAction.NAME, new TGUndoableOnSuccess(new TGUndoableModifyChannelController()));
+		UndoableActions.install(this.fixture.context, TGSetPluginStateAction.NAME, TGSoundChainUndo.controller(TGSetPluginStateAction.NAME));
+		UndoableActions.install(this.fixture.context, TGKeepDefaultInstrumentAction.NAME, TGSoundChainUndo.controller(TGKeepDefaultInstrumentAction.NAME));
 		// scoring keeps its results by an action the module runs once the takes are scored (TGScoringQueue): undoable
 		this.fixture.map(new TGKeepTakeScoresAction(this.fixture.context));
 		UndoableActions.install(this.fixture.context, TGKeepTakeScoresAction.NAME, new TGUndoableScoreController());
