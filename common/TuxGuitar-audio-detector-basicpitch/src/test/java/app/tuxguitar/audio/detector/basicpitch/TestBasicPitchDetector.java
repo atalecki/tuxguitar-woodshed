@@ -48,4 +48,11 @@ public class TestBasicPitchDetector {
 		assertEquals("1 note: 1.0 to 2.0 s, 6900", notes.size() + " note: " + notes.stream()
 			.map(note -> String.format(java.util.Locale.ROOT, "%.1f to %.1f s, %.0f", note.getStart(), note.getEnd(), note.getPitch())).collect(Collectors.joining()));
 	}
+
+	@Test
+	public void itTellsHowFarItHasHeardAfterEachWindow() {
+		List<Double> told = new ArrayList<Double>();
+		new TGBasicPitchDetector(this::hear).detect(new float[44100 * 3], 44100, told::add);
+		assertEquals(java.util.Arrays.asList(0.5, 1.0), told);
+	}
 }
