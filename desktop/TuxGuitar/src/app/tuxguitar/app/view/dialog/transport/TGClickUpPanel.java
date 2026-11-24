@@ -8,7 +8,7 @@ import app.tuxguitar.document.TGDocumentManager;
 import app.tuxguitar.editor.action.transport.TGTransportClickUpAction;
 import app.tuxguitar.practice.TGClickUpLadder;
 import app.tuxguitar.practice.TGClickUpSettings;
-import app.tuxguitar.practice.TGClickUpTempoMode;
+import app.tuxguitar.practice.TGTempoMode;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeUnitKind;
 import app.tuxguitar.song.models.TGSong;
@@ -42,7 +42,7 @@ class TGClickUpPanel {
 	private UIDropDownSelect<TGPracticeUnitKind> unit;
 	private UISpinner measuresPerLine;
 	private UISpinner linesPerPage;
-	private UIDropDownSelect<TGClickUpTempoMode> tempoMode;
+	private UIDropDownSelect<TGTempoMode> tempoMode;
 	private UISpinner start;
 	private UISpinner goal;
 	private UISpinner increment;
@@ -87,10 +87,10 @@ class TGClickUpPanel {
 		return this.form.spinner(row, key, value, 1, MOST);
 	}
 
-	private UIDropDownSelect<TGClickUpTempoMode> tempoModes(int row, TGClickUpTempoMode chosen) {
-		UIDropDownSelect<TGClickUpTempoMode> modes = this.form.dropDown(row, "transport.click-up.tempo-mode");
-		for (TGClickUpTempoMode mode : TGClickUpTempoMode.values()) {
-			modes.addItem(new UISelectItem<TGClickUpTempoMode>(TuxGuitar.getProperty("transport.click-up.tempo-mode." + mode.getName()), mode));
+	private UIDropDownSelect<TGTempoMode> tempoModes(int row, TGTempoMode chosen) {
+		UIDropDownSelect<TGTempoMode> modes = this.form.dropDown(row, "transport.click-up.tempo-mode");
+		for (TGTempoMode mode : TGTempoMode.values()) {
+			modes.addItem(new UISelectItem<TGTempoMode>(TuxGuitar.getProperty("transport.click-up.tempo-mode." + mode.getName()), mode));
 		}
 		modes.setSelectedValue(chosen);
 		return modes;

@@ -13,10 +13,10 @@ public final class TGClickUpStep {
 	private final int firstSection;
 	private final int lastSection;
 	private final int rung;
-	private final TGClickUpTempoMode tempoMode;
+	private final TGTempoMode tempoMode;
 	private final TGTempoScale scale;
 
-	TGClickUpStep(TGPracticeUnit first, TGPracticeUnit last, int firstSection, int lastSection, int rung, TGClickUpTempoMode tempoMode, TGTempoScale scale) {
+	TGClickUpStep(TGPracticeUnit first, TGPracticeUnit last, int firstSection, int lastSection, int rung, TGTempoMode tempoMode, TGTempoScale scale) {
 		this.from = first;
 		this.to = last;
 		this.firstSection = firstSection;
@@ -52,7 +52,7 @@ public final class TGClickUpStep {
 		return this.rung;
 	}
 
-	public TGClickUpTempoMode getTempoMode() {
+	public TGTempoMode getTempoMode() {
 		return this.tempoMode;
 	}
 

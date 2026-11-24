@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import app.tuxguitar.practice.TGClickUpSettings;
-import app.tuxguitar.practice.TGClickUpTempoMode;
+import app.tuxguitar.practice.TGTempoMode;
 import app.tuxguitar.practice.TGPracticeCourse;
 import app.tuxguitar.practice.TGPracticeUnit;
 import app.tuxguitar.practice.TGPracticeUnitKind;
@@ -43,9 +43,9 @@ public class ClickUpSteps {
 	/** A tempo on the ladder, as given: its value in its unit. */
 	static final class Rung {
 		final int value;
-		final TGClickUpTempoMode mode;
+		final TGTempoMode mode;
 
-		Rung(int value, TGClickUpTempoMode mode) {
+		Rung(int value, TGTempoMode mode) {
 			this.value = value;
 			this.mode = mode;
 		}
@@ -53,7 +53,7 @@ public class ClickUpSteps {
 
 	@ParameterType("(\\d+)(%| bpm)")
 	public Rung rung(String value, String unit) {
-		return new Rung(Integer.parseInt(value), "%".equals(unit) ? TGClickUpTempoMode.PERCENT : TGClickUpTempoMode.BPM);
+		return new Rung(Integer.parseInt(value), "%".equals(unit) ? TGTempoMode.PERCENT : TGTempoMode.BPM);
 	}
 
 	@When("I set interleaved click-up to {unit}s over {pool}")
@@ -107,7 +107,7 @@ public class ClickUpSteps {
 	@Then("interleaved click-up's ladder runs from {int}% to {int}% by {int}%, with {int} pass(es) a step")
 	public void theLadderRuns(int start, int goal, int increment, int passes) {
 		TGClickUpSettings settings = clickUp.settings();
-		assertEquals(TGClickUpTempoMode.PERCENT + " " + start + " " + goal + " " + increment + " " + passes,
+		assertEquals(TGTempoMode.PERCENT + " " + start + " " + goal + " " + increment + " " + passes,
 			settings.getTempoMode() + " " + settings.getStart() + " " + settings.getGoal() + " " + settings.getIncrement() + " " + settings.getPasses());
 	}
 

@@ -42,14 +42,14 @@ public class TestPracticeWording {
 	}
 
 	// step 5 of 11 of from to, at that rung of the tempo mode
-	private static String step(TGPracticeUnit from, TGPracticeUnit to, int rung, TGClickUpTempoMode mode) {
+	private static String step(TGPracticeUnit from, TGPracticeUnit to, int rung, TGTempoMode mode) {
 		TGClickUpStep step = new TGClickUpStep(from, to, 1, 2, rung, mode, TGTempoScale.percent(100));
 		return turn(new TGPracticeTurn(5, 11, new TGPracticePlan(step, 1, false, false)));
 	}
 
 	// the sections of step 5 of 11 of from to at 70%: "line(2)", "beat(9, 2)", "sections.line(2, 3)"
 	private static String sections(TGPracticeUnit from, TGPracticeUnit to) {
-		String read = step(from, to, 70, TGClickUpTempoMode.PERCENT);
+		String read = step(from, to, 70, TGTempoMode.PERCENT);
 		return read.substring("transport.click-up.step(5, 11, transport.click-up.".length(), read.length() - ", transport.click-up.tempo.percent(70))".length());
 	}
 
@@ -110,7 +110,7 @@ public class TestPracticeWording {
 	public void aStepNamesItsNumberItsSectionsAndItsTempoInItsMode() {
 		assertEquals("transport.click-up.step(5, 11, transport.click-up.section.line(2), transport.click-up.tempo.bpm(84)) "
 			+ "transport.click-up.step(5, 11, transport.click-up.section.line(2), transport.click-up.tempo.percent(70))",
-			step(line(2), line(2), 84, TGClickUpTempoMode.BPM) + " " + step(line(2), line(2), 70, TGClickUpTempoMode.PERCENT));
+			step(line(2), line(2), 84, TGTempoMode.BPM) + " " + step(line(2), line(2), 70, TGTempoMode.PERCENT));
 	}
 
 	// a run from a beat to the same beat of the next measure is a run, not one section

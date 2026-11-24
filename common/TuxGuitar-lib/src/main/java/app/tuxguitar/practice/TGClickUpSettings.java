@@ -17,7 +17,7 @@ public class TGClickUpSettings {
 	private int passageTo = 1;
 	private int measuresPerLine = TGPracticeSettings.DEFAULT_GROUP;
 	private int linesPerPage = TGPracticeSettings.DEFAULT_GROUP;
-	private TGClickUpTempoMode tempoMode = TGClickUpTempoMode.PERCENT;
+	private TGTempoMode tempoMode = TGTempoMode.PERCENT;
 	private int start = DEFAULT_START;
 	private int goal = DEFAULT_GOAL;
 	private int increment = DEFAULT_INCREMENT;
@@ -65,11 +65,11 @@ public class TGClickUpSettings {
 		this.linesPerPage = linesPerPage;
 	}
 
-	public TGClickUpTempoMode getTempoMode() {
+	public TGTempoMode getTempoMode() {
 		return this.tempoMode;
 	}
 
-	public void setTempoMode(TGClickUpTempoMode tempoMode) {
+	public void setTempoMode(TGTempoMode tempoMode) {
 		this.tempoMode = tempoMode;
 	}
 
@@ -107,8 +107,8 @@ public class TGClickUpSettings {
 
 	// the ladder given anew in the mode: from 60% of the written tempo (rounded) to it, by 5, in the mode's unit; in
 	// percent 60% to 100%, in bpm against the written bpm it is read against (see TGClickUpLadder.getWrittenBpm)
-	public void setTempo(TGClickUpTempoMode tempoMode, int writtenBpm) {
-		int written = (tempoMode == TGClickUpTempoMode.PERCENT ? DEFAULT_GOAL : writtenBpm);
+	public void setTempo(TGTempoMode tempoMode, int writtenBpm) {
+		int written = (tempoMode == TGTempoMode.PERCENT ? DEFAULT_GOAL : writtenBpm);
 		this.tempoMode = tempoMode;
 		this.start = (written * DEFAULT_START + DEFAULT_GOAL / 2) / DEFAULT_GOAL;
 		this.goal = written;

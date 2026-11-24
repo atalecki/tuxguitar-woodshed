@@ -59,7 +59,7 @@ public class TestPracticeRefusalTexts {
 	// a click-up whose ladder in bpm starts at 0, in English but for the messages the language says its own way
 	private static String belowOneBpm(Map<String, String> said) {
 		TGClickUpSettings clickUp = new TGClickUpSettings();
-		clickUp.setTempoMode(TGClickUpTempoMode.BPM);
+		clickUp.setTempoMode(TGTempoMode.BPM);
 		clickUp.setStart(0);
 		TGSong song = PracticeSongs.song(4);
 		return PracticeRefusals.outcome(said, () -> TGClickUpLadder.of(clickUp, song));

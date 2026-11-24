@@ -44,7 +44,7 @@ public final class TGClickUpLadder {
 	}
 
 	// the steps, the sections coming into play one at a time, the tail of each at the goal, the last rung
-	private static List<TGClickUpStep> steps(List<TGPracticeUnit> sections, int[] rungs, TGClickUpTempoMode mode, int writtenBpm) {
+	private static List<TGClickUpStep> steps(List<TGPracticeUnit> sections, int[] rungs, TGTempoMode mode, int writtenBpm) {
 		List<TGClickUpStep> steps = new ArrayList<TGClickUpStep>();
 		for (int inPlay = 1; inPlay <= sections.size(); inPlay++) {
 			for (int i = 0; i < rungs.length || first(inPlay, i - 1) != 1; i++) {
@@ -67,7 +67,7 @@ public final class TGClickUpLadder {
 
 	// the ladder's rungs: start, start + increment, ... not past the goal, and the goal itself where the increment does
 	// not land on it; or the reason it cannot be climbed
-	private static int[] rungs(TGClickUpTempoMode mode, int start, int goal, int increment) throws TGPracticeRefusal {
+	private static int[] rungs(TGTempoMode mode, int start, int goal, int increment) throws TGPracticeRefusal {
 		if (start < 1) {
 			throw new TGPracticeRefusal("transport.click-up.refusal.start", TGPracticeWording.tempo(mode, 1, TGPracticeWording.APP));
 		}

@@ -59,7 +59,7 @@ public final class TGPracticeWording {
 	}
 
 	// a tempo of the ladder in its mode: "60%", "60 bpm"
-	static String tempo(TGClickUpTempoMode mode, int value, Messages messages) {
+	static String tempo(TGTempoMode mode, int value, Messages messages) {
 		return messages.get("transport.click-up.tempo." + mode.getName(), new String[] {String.valueOf(value)});
 	}
 
