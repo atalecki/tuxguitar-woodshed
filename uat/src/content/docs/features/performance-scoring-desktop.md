@@ -26,14 +26,9 @@ not saved in the song.
 Build and launch commit `2c3502658` (or later) with the VS Code task **app: build + run** (lib and the audio module
 changed: run **maven: install shared modules** first if the task does not).
 
-Until slice 7 packages it, put the note detector's code beside the app by hand, once:
-
-1. In a terminal at the repository root: `mvn -f common/TuxGuitar-audio-detector-basicpitch/pom.xml package`.
-2. Copy `common/TuxGuitar-audio-detector-basicpitch/target/tuxguitar-audio-detector-basicpitch-9.99-SNAPSHOT.jar` to
-   `desktop/build-scripts/tuxguitar-windows-swt-x86_64/target/tuxguitar-9.99-SNAPSHOT-windows-swt-x86_64/note-detector/`
-   and rename it `tuxguitar-audio-detector-basicpitch.jar` (make the `note-detector` folder).
-
-Then:
+The note detector's code comes with the build (since slice 7): `note-detector/tuxguitar-audio-detector-basicpitch.jar`
+next to `tuxguitar.exe` in `desktop/build-scripts/tuxguitar-windows-swt-x86_64/target/tuxguitar-9.99-SNAPSHOT-windows-swt-x86_64/`.
+Nothing to copy by hand. Then:
 
 - The note detector's downloaded files go to `%APPDATA%\tuxguitar\note-detector`. **Delete that folder** before
   step 1 so the download is offered. You need an internet connection for steps 3 and 4 (about 49 MB).
@@ -51,7 +46,7 @@ Then:
 | --- | --- | --- | --- |
 | 1   | With song A open, open **Tools > Recording...**. | Under the Record line: a **Score my takes** box (unticked) and a drop-down showing **Normal** (its tooltip says "Preset"); the line under them is empty. | not run |
 | 2   | Open the preset drop-down. | Relaxed, Normal, Strict. Leave it on Normal. | not run |
-| 3   | Tick **Score my takes**. | The box greys out. A **Note Detector** window opens: "The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?" with an empty bar, **Download** and **Cancel**. You can still click and scroll the score behind it. | not run |
+| 3   | Tick **Score my takes**. | The box greys out. A **Note Detector** window opens: "The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime, MIT License) is not installed. Download it now (48.8 MB)?" with an empty bar, **Download** and **Cancel**. You can still click and scroll the score behind it. | not run |
 | 4   | Press **Cancel**. | The window closes; the box is unticked and enabled again. No error message (you declined). `%APPDATA%\tuxguitar\note-detector` holds nothing. | not run |
 | 5   | Tick the box again, press **Download**, then press **Cancel** while the bar is moving. | The text reads "3.2 of 48.8 MB" and climbs; on Cancel the window closes, an error message says "The download of the note detector was cancelled.", the box is unticked. The folder holds no `.part` file. | not run |
 | 6   | Turn off the network (airplane mode). Tick the box, press **Download**. | The window closes; an error message says "The note detector could not be installed: the download site cannot be reached."; the box is unticked. Turn the network back on. | not run |

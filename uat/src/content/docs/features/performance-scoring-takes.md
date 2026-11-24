@@ -39,8 +39,9 @@ changed: run **maven: install shared modules** first if the task does not, then 
 `mvn -o -f common/TuxGuitar-audio/pom.xml install -Dmaven.test.skip=true`). To read this page while you test, run the
 task **uat: build + view**.
 
-The note detector must be installed for steps 18 and 19 (see slice 5's page, **Performance scoring, slice 5
-(desktop)**, Setup). Then:
+The note detector must be installed for steps 18 and 19: its code comes with the build (since slice 7); tick
+**Score my takes** in **Tools > Recording...** once and accept the download (see slice 5's page, **Performance
+scoring, slice 5 (desktop)**). Then:
 
 - **Tools > Settings > Sound**: MIDI Port **TuxGuitar Synthesizer**. **Tools > Audio Device...**: your audio interface,
   your guitar's DI (or line-in) on an input channel.
