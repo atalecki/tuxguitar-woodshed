@@ -1,11 +1,11 @@
 package app.tuxguitar.app.view.dialog.transport;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.IntStream;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.action.impl.caret.TGMoveToAction;
@@ -25,8 +25,6 @@ import app.tuxguitar.editor.action.transport.TGTransportPractiseAction;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.player.base.MidiPlayerMode;
 import app.tuxguitar.song.models.TGBeat;
-import app.tuxguitar.song.models.TGMeasureHeader;
-import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.ui.UIFactory;
 import app.tuxguitar.ui.event.UIDisposeEvent;
@@ -45,7 +43,6 @@ import app.tuxguitar.ui.widget.UILayoutContainer;
 import app.tuxguitar.ui.widget.UILegendPanel;
 import app.tuxguitar.ui.widget.UIPanel;
 import app.tuxguitar.ui.widget.UIRadioButton;
-import app.tuxguitar.ui.widget.UISelectItem;
 import app.tuxguitar.ui.widget.UISpinner;
 import app.tuxguitar.ui.widget.UIWindow;
 import app.tuxguitar.util.TGBeatRange;
@@ -92,7 +89,7 @@ public class TGTransportModeDialog {
 	protected UIColor colorErr;
 	protected UIColor colorOK;
 
-	private UILegendPanel rangeGroup;
+	private final Map<TGTransportModeChoice, TGLoopRange> ranges = new EnumMap<TGTransportModeChoice, TGLoopRange>(TGTransportModeChoice.class);
 	protected UIDropDownSelect<Integer> loopSHeader;
 	protected UIDropDownSelect<Integer> loopEHeader;
 
@@ -125,17 +122,16 @@ public class TGTransportModeDialog {
 
 		this.createRadios(dialogLayout);
 
-		UIPanel settings = this.uiFactory.createPanel(this.dialog, false);
-		settings.setLayout(new UITableLayout(0f));
-		dialogLayout.set(settings, 2, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true);
+		UIPanel settings = this.cell(dialogLayout, 2);
+		UIPanel ranges = this.cell(dialogLayout, 3);
 		this.createSimpleGroup(settings, mode);
 		this.createTrainingGroup(settings, mode);
+		this.createPlayerRange(ranges, mode);
 		this.practice = new TGPracticePanel(this.context, this.dialog, this.group(settings, TGTransportModeChoice.INTERLEAVED_PRACTICE));
 		this.practice.build();
 		this.clickUp = new TGClickUpPanel(this.context, this.dialog, this.group(settings, TGTransportModeChoice.INTERLEAVED_CLICK_UP));
 		this.clickUp.build();
 
-		this.createRangeGroup(dialogLayout, mode);
 		this.createButtons(dialogLayout);
 		this.createConfirms();
 
@@ -177,7 +173,7 @@ public class TGTransportModeDialog {
 	// Start for a session
 	private void select(TGTransportModeChoice choice) {
 		this.groups.forEach((each, group) -> this.show(group, each == choice));
-		this.show(this.rangeGroup, !choice.isSession());
+		this.ranges.values().stream().distinct().forEach(range -> this.show(range.control(), range == this.ranges.get(choice)));
 		this.show(this.buttonOK, !choice.isSession());
 		this.show(this.buttonStart, choice.isSession());
 		(choice.isSession() ? this.buttonStart : this.buttonOK).setDefaultButton();
@@ -257,42 +253,43 @@ public class TGTransportModeDialog {
 		this.customIncrement.addSelectionListener(spinnerAdapter);
 	}
 
-	private void createRangeGroup(UITableLayout dialogLayout, MidiPlayerMode mode) {
+	// a panel across the dialog's row, for controls that share its one cell
+	private UIPanel cell(UITableLayout dialogLayout, int row) {
+		UIPanel cell = this.uiFactory.createPanel(this.dialog, false);
+		cell.setLayout(new UITableLayout(0f));
+		dialogLayout.set(cell, row, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true);
+		return cell;
+	}
+
+	// a Loop Range for the modes given, in the one cell all ranges share
+	private TGLoopRange range(UIPanel cell, TGTransportModeChoice... choices) {
+		TGLoopRange range = new TGLoopRange(this.context, this.uiFactory, cell);
+		((UITableLayout) cell.getLayout()).set(range.control(), 1, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true);
+		Arrays.stream(choices).forEach(choice -> this.ranges.put(choice, range));
+		return range;
+	}
+
+	// the player's loop, for Simple and Training: a highlight sets it to its measures; usable while Simple plays
+	// looped, or with Training
+	private void createPlayerRange(UIPanel cell, MidiPlayerMode mode) {
+		TGLoopRange range = this.range(cell, TGTransportModeChoice.SIMPLE, TGTransportModeChoice.TRAINING);
+		this.loopSHeader = range.fromDropDown();
+		this.loopEHeader = range.toDropDown();
 		MHeaderRangeStatus mHeaderRangeStatus = new MHeaderRangeStatus(this.simple, this.simpleLoop, this.custom);
-
-		this.rangeGroup = this.uiFactory.createLegendPanel(this.dialog);
-		UITableLayout rangeLayout = this.layoutOf(this.rangeGroup);
-		this.rangeGroup.setText(TuxGuitar.getProperty("transport.mode.loop-range"));
-		dialogLayout.set(this.rangeGroup, 3, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true);
-		mHeaderRangeStatus.addControl(this.rangeGroup);
-
-		this.label(this.rangeGroup, TuxGuitar.getProperty("transport.mode.loop-range.from") + ":", 1, 1, UITableLayout.ALIGN_FILL);
-		this.loopSHeader = this.uiFactory.createDropDownSelect(this.rangeGroup);
-		rangeLayout.set(this.loopSHeader, 1, 2, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true);
-		mHeaderRangeStatus.addControl(this.loopSHeader);
-
-		this.label(this.rangeGroup, TuxGuitar.getProperty("transport.mode.loop-range.to") + ":", 2, 1, UITableLayout.ALIGN_FILL);
-		this.loopEHeader = this.uiFactory.createDropDownSelect(this.rangeGroup);
-		rangeLayout.set(this.loopEHeader, 2, 2, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true);
-		mHeaderRangeStatus.addControl(this.loopEHeader);
-
-		this.loopOnSelection(mode);
-
-		MHeaderComboController mHeaderController = new MHeaderComboController(this.loopSHeader, this.loopEHeader);
-		mHeaderController.updateLoopSHeader( mode.getLoopSHeader() );
-		mHeaderController.updateLoopEHeader( mode.getLoopSHeader() , mode.getLoopEHeader() );
-		mHeaderController.appendListener();
+		range.controls().forEach(mHeaderRangeStatus::addControl);
+		this.selection().ifPresent(beats -> {
+			mode.setLoopSHeader(beats.firstMeasure().getNumber());
+			mode.setLoopEHeader(beats.lastMeasure().getNumber());
+		});
+		range.select(mode.getLoopSHeader(), mode.getLoopEHeader());
 		mHeaderRangeStatus.update();
 	}
 
-	// a selection made sets the loop to its measures
-	private void loopOnSelection(MidiPlayerMode mode) {
+	// the highlight in the editor, if any
+	private Optional<TGBeatRange> selection() {
 		TGBeatRange beats = this.context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_BEAT_RANGE);
 		boolean isSelectionActive = Boolean.TRUE.equals(this.context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SELECTION_IS_ACTIVE));
-		Optional.ofNullable(beats).filter(range -> isSelectionActive && !range.isEmpty()).ifPresent(range -> {
-			mode.setLoopSHeader(range.firstMeasure().getNumber());
-			mode.setLoopEHeader(range.lastMeasure().getNumber());
-		});
+		return Optional.ofNullable(beats).filter(range -> isSelectionActive && !range.isEmpty());
 	}
 
 	// OK and Start share the first cell (one shows at a time), Cancel after them
@@ -471,61 +468,6 @@ public class TGTransportModeDialog {
 
 		public void onSelect(UISelectionEvent event) {
 			this.update();
-		}
-	}
-
-	private class MHeaderComboController {
-
-		protected UIDropDownSelect<Integer> loopSHeader;
-		protected UIDropDownSelect<Integer> loopEHeader;
-
-		public MHeaderComboController(UIDropDownSelect<Integer> loopSHeader, UIDropDownSelect<Integer> loopEHeader){
-			this.loopSHeader = loopSHeader;
-			this.loopEHeader = loopEHeader;
-		}
-
-		public void updateLoopSHeader( int sHeader ){
-			this.fill(this.loopSHeader, "transport.mode.loop-range.from-default", Integer.MIN_VALUE, sHeader);
-		}
-
-		// the end's measures from the start's on (all with none)
-		public void updateLoopEHeader(Integer sHeader, Integer eHeader){
-			this.fill(this.loopEHeader, "transport.mode.loop-range.to-default", (sHeader == null ? Integer.MIN_VALUE : sHeader), eHeader);
-		}
-
-		// the default (-1), then the song's measures numbered from the least given, the one given chosen
-		private void fill(UIDropDownSelect<Integer> select, String defaultKey, int least, Integer chosen) {
-			TGSong song = TGTransportModeDialog.this.context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
-			select.removeItems();
-			select.addItem(new UISelectItem<Integer>(TuxGuitar.getProperty(defaultKey), -1));
-			IntStream.range(0, song.countMeasureHeaders()).mapToObj(song::getMeasureHeader).filter(header -> header.getNumber() >= least)
-				.forEach(header -> select.addItem(new UISelectItem<Integer>(this.getItemText(header), header.getNumber())));
-			select.setSelectedValue(chosen);
-		}
-
-		public void updateLoopEHeader(){
-			Integer sHeader = this.loopSHeader.getSelectedValue();
-			Integer eHeader = this.loopEHeader.getSelectedValue();
-			if( eHeader != null && sHeader != null && sHeader > eHeader && eHeader != -1 ){
-				eHeader = sHeader;
-			}
-			this.updateLoopEHeader(sHeader , eHeader);
-		}
-
-		public String getItemText(TGMeasureHeader header){
-			String text = ("#" + header.getNumber());
-			if( header.hasMarker() ){
-				text += (" (" + header.getMarker().getTitle() + ")");
-			}
-			return text;
-		}
-
-		public void appendListener(){
-			this.loopSHeader.addSelectionListener(new UISelectionListener() {
-				public void onSelect(UISelectionEvent event) {
-					updateLoopEHeader();
-				}
-			});
 		}
 	}
 }
