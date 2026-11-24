@@ -90,7 +90,7 @@ public class TestTakeScoring {
 		long start = song.getMeasureHeader(from - 1).getStart();
 		long stop = (to > song.countMeasureHeaders() ? Long.MAX_VALUE : song.getMeasureHeader(to - 1).getStart());
 		TGTimeline timeline = new TGTimeline(song, TGSongTime.play(song, new MidiPlayerMode(), start, stop, 1), RATE);
-		return TGTakes.record(audio, samples, timeline, 0, timeline.count() - 1);
+		return TGTakes.record(audio, samples, timeline, 0, timeline.count() - 1, 0L);
 	}
 
 	private TGTake record(int from, int to) {

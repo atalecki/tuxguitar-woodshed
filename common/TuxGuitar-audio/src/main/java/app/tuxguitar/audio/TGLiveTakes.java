@@ -184,11 +184,13 @@ public final class TGLiveTakes implements TGMidiProcessor {
 		}
 	}
 
-	// the track's tap on the timeline just started: what it sounds in each measure, as offline
+	// the track's tap on the timeline just started: what it sounds in each measure, as offline (the take listened to,
+	// if any, playing over the others; alone, the other tracks silent)
 	private void start(TGAudioSession session, TGSong song, TGTrack track) {
 		TGTimeline timeline = this.followed.getTimeline();
-		TGTrackSource[] sources = TGTrackSource.of(session, song, track, timeline, session.isRecording(), session.isArmed(track));
-		this.tap = TGTakeTap.of(track, timeline, this.stretchers.apply(Math.round(this.sampleRate)), sources, this.input, this.kept);
+		TGAudition audition = session.getAudition();
+		TGTrackSource[] sources = audition.sources(track, TGTrackSource.of(session, song, track, timeline, session.isRecording(), session.isArmed(track)));
+		this.tap = TGTakeTap.of(track, timeline, this.stretchers.apply(Math.round(this.sampleRate)), audition.preferred(track), sources, this.input, this.kept);
 	}
 
 	// the audio track of the channel (an audio channel is its track's own)

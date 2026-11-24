@@ -155,6 +155,7 @@ public class TakeSteps {
 	}
 
 	@Given("I have deleted take {int} of track {int}")
+	@Given("I have deleted take {int} of track {int} from the list")
 	public void haveDeleted(int take, int number) {
 		delete(take, number);
 		assertTrue(world.succeeded());

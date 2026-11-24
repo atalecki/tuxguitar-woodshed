@@ -1,6 +1,7 @@
 package app.tuxguitar.audio.features;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -154,6 +155,28 @@ public class ListeningSteps {
 				double level = Meters.level(samples, from, to, Double.parseDouble(other), TestInterface.SAMPLE_RATE);
 				assertTrue(level < SILENT, where + ": " + other + " Hz at " + level);
 			}
+		}
+	}
+
+	// heard: the output mix took the track in
+	@Then("track {int} is heard sounding {tones} Hz in measures {int} to {int}")
+	public void isHeardSounding(int number, List<String> tones, int first, int last) {
+		assertTrue(heard().heard(world.track(number)), "track " + number + " heard");
+		soundsInMeasures(number, tones, first, last);
+	}
+
+	@Then("track {int} is not heard")
+	public void isNotHeard(int number) {
+		assertFalse(heard().heard(world.track(number)), "track " + number + " heard");
+	}
+
+	// heard, sounding above -60 dBFS in each of the measures
+	@Then("track {int} is heard in measures {int} to {int}")
+	public void isHeardIn(int number, int first, int last) {
+		assertTrue(heard().heard(world.track(number)), "track " + number + " heard");
+		for (int m = first; m <= last; m++) {
+			int[] measure = heard().measure(m);
+			assertTrue(Meters.peak(tap(number), measure[0], measure[1]) >= SILENT, "measure " + m + ": peak " + Meters.peak(tap(number), measure[0], measure[1]));
 		}
 	}
 

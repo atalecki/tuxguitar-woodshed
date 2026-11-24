@@ -83,7 +83,7 @@ public class TestScoringDetector {
 
 	private TGTake record() {
 		TGTimeline timeline = new TGTimeline(song, TGSongTime.play(song, new MidiPlayerMode(), song.getMeasureHeader(0).getStart(), Long.MAX_VALUE, 1), 44100);
-		return TGTakes.record(audio, new float[][] {new float[44100 * 4]}, timeline, 0, timeline.count() - 1);
+		return TGTakes.record(audio, new float[][] {new float[44100 * 4]}, timeline, 0, timeline.count() - 1, 0L);
 	}
 
 	@Test

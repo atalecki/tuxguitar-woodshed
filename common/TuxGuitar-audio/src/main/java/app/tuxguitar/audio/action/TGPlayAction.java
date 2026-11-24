@@ -68,11 +68,13 @@ public class TGPlayAction extends TGActionBase {
 
 	// from the start position until the stop position is reached in the last pass, after the Count In when it is on
 	private static TGTimeline songTime(TGContext context, TGActionContext actionContext) {
-		TGSong song = actionContext.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
+		return songTime(context, actionContext.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG), actionContext.getAttribute(ATTRIBUTE_START),
+			actionContext.getAttribute(ATTRIBUTE_STOP), actionContext.getAttribute(ATTRIBUTE_PASSES));
+	}
+
+	// the song from the start tick until the stop tick is reached in the last of the passes, after the Count In when it is on
+	static TGTimeline songTime(TGContext context, TGSong song, long start, long stop, int passes) {
 		MidiPlayer player = MidiPlayer.getInstance(context);
-		Long start = actionContext.getAttribute(ATTRIBUTE_START);
-		Long stop = actionContext.getAttribute(ATTRIBUTE_STOP);
-		Integer passes = actionContext.getAttribute(ATTRIBUTE_PASSES);
 		int sampleRate = TGAudioSession.getInstance(context).getDevice().getSampleRate();
 		List<TGPlayedMeasure> played = TGSongTime.play(song, player.getMode(), start, stop, passes);
 		return new TGTimeline(song, played, sampleRate, TGCountIn.before(player.getCountDown(), played, sampleRate));

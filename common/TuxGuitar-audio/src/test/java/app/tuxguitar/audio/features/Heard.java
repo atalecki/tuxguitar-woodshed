@@ -35,6 +35,11 @@ final class Heard {
 		return this.render.getTap(track, side);
 	}
 
+	// whether the output mix took in the track
+	boolean heard(TGTrack track) {
+		return this.render.isHeard(track);
+	}
+
 	// a side of the output (0 left, 1 right)
 	float[] output(int side) {
 		return (side == 0 ? this.left() : this.right());

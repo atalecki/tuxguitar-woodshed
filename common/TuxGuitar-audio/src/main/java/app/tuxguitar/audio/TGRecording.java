@@ -14,7 +14,8 @@ import app.tuxguitar.song.models.TGTrack;
  * it (the output sounds it the plugin delay compensation of what is heard and the output latency later): each take is
  * read that much later, so it is placed earlier by its round trip and lands on the beat (and the
  * recording goes on taking input for one round trip past where it stops). What the inputs delivered over the timeline
- * (its Count In and its measures, kept or not) feeds the armed tracks' input meters.
+ * (its Count In and its measures, kept or not) feeds the armed tracks' input meters. Each take is recorded at the
+ * moment the session's clock reads once the recording has ended.
  */
 public final class TGRecording {
 
@@ -87,7 +88,7 @@ public final class TGRecording {
 		long clock = timeline.getClock() + timeline.start(first) + this.roundTrip;
 		int count = (int) (timeline.end(last) - timeline.start(first));
 		for (TGTrack track : tracks) {
-			TGTakes.record(track, this.capture(track, clock, count), timeline, first, last);
+			TGTakes.record(track, this.capture(track, clock, count), timeline, first, last, this.session.getClock().millis());
 		}
 		return tracks.size();
 	}

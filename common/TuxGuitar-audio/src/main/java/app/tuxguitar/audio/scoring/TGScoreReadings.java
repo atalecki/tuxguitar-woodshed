@@ -191,7 +191,7 @@ public final class TGScoreReadings {
 	}
 
 	// rounded to a whole number, halves up
-	static long whole(double value) {
+	public static long whole(double value) {
 		return (long) Math.floor(value + 0.5);
 	}
 

@@ -1,6 +1,7 @@
 package app.tuxguitar.audio;
 
 import java.util.Map;
+import java.util.Set;
 
 import app.tuxguitar.song.models.TGTrack;
 
@@ -22,14 +23,13 @@ public final class TGRender {
 	private final int latency;
 	private final int tail;
 	private final TGClicks metronome;
+	// the channels the output mix took in
+	private final Set<Integer> heard;
 
-	// tail: the longest tail of the chains heard
-	public TGRender(TGTimeline timeline, Map<Integer, float[][]> taps, float[][] drums, float[][] output, int latency, int tail) {
-		this(timeline, taps, drums, output, latency, tail, TGClicks.NONE);
-	}
-
-	// metronome: the Metronome's clicks on the drum tap
-	public TGRender(TGTimeline timeline, Map<Integer, float[][]> taps, float[][] drums, float[][] output, int latency, int tail, TGClicks metronome) {
+	// tail: the longest tail of the chains heard; metronome: the Metronome's clicks on the drum tap; heard: the channels
+	// the output mix took in
+	public TGRender(TGTimeline timeline, Map<Integer, float[][]> taps, float[][] drums, float[][] output, int latency, int tail, TGClicks metronome, Set<Integer> heard) {
+		this.heard = heard;
 		this.metronome = metronome;
 		this.timeline = timeline;
 		this.taps = taps;
@@ -52,6 +52,11 @@ public final class TGRender {
 	public float[] getTap(TGTrack track, int side) {
 		float[][] tap = this.taps.get(track.getChannelId());
 		return (tap != null ? tap[side] : new float[(int) this.timeline.length()]);
+	}
+
+	// whether the output mix took in the track's channel (not muted, soloed if any is, as listening hears it)
+	public boolean isHeard(TGTrack track) {
+		return this.heard.contains(track.getChannelId());
 	}
 
 	// a side of the drum tap (0 left, 1 right)

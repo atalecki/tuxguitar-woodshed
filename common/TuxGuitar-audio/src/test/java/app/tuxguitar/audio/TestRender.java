@@ -28,7 +28,7 @@ public class TestRender {
 	private TGRender render() {
 		Map<Integer, float[][]> taps = new HashMap<Integer, float[][]>();
 		taps.put(track.getChannelId(), new float[][] {{0.25f}, {0.5f}});
-		return new TGRender(timeline, taps, new float[2][1], new float[2][1], 600, 0);
+		return new TGRender(timeline, taps, new float[2][1], new float[2][1], 600, 0, TGClicks.NONE, java.util.Set.of());
 	}
 
 	@Test

@@ -255,9 +255,22 @@ public class ScoringSteps {
 	// the clock, in this computer's time zone, reads "2026-11-23 10:15" while the recording is made and scored
 	@Given("the clock read {} when I recorded from {position} {stop} while the player plays {}")
 	public void recordedAt(String time, SongPosition from, RecordingStop stop, String text) {
-		ZoneId zone = ZoneId.systemDefault();
-		scoring().setClock(Clock.fixed(LocalDateTime.parse(time, MINUTES).atZone(zone).toInstant(), zone));
+		this.clockReads(time);
 		haveRecordedWhilePlaying(from, stop, text);
+	}
+
+	@Given("the clock read {} when I recorded from {position} {stop}")
+	public void recordedAt(String time, SongPosition from, RecordingStop stop) {
+		this.clockReads(time);
+		recording.haveRecorded(from, stop);
+	}
+
+	// what tells when a take is recorded, and when it is scored
+	private void clockReads(String time) {
+		ZoneId zone = ZoneId.systemDefault();
+		Clock clock = Clock.fixed(LocalDateTime.parse(time, MINUTES).atZone(zone).toInstant(), zone);
+		world.session().setClock(clock);
+		scoring().setClock(clock);
 	}
 
 	@Then("take {int} of track {int} was scored at {}")

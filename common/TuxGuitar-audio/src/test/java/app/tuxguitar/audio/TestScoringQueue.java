@@ -144,6 +144,6 @@ public class TestScoringQueue {
 		TGTrack audio = fixture.song.getTrack(1);
 		long stop = (fixture.song.countMeasureHeaders() > 1 ? fixture.song.getMeasureHeader(1).getStart() : Long.MAX_VALUE);
 		TGTimeline timeline = new TGTimeline(fixture.song, TGSongTime.play(fixture.song, new MidiPlayerMode(), fixture.song.getMeasureHeader(0).getStart(), stop, 1), 44100);
-		return TGTakes.record(audio, new float[][] {new float[44100 * 2]}, timeline, 0, timeline.count() - 1);
+		return TGTakes.record(audio, new float[][] {new float[44100 * 2]}, timeline, 0, timeline.count() - 1, 0L);
 	}
 }
