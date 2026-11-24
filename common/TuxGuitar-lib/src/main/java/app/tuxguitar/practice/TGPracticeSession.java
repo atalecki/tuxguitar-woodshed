@@ -12,7 +12,8 @@ import app.tuxguitar.song.models.TGSong;
 /**
  * Interleaved practice of a song as it was started: its settings checked once, its pool (the blocks it chooses from, in
  * order, TGPracticeBlock), its number of turns (or its interval clock, which times it), its rules and whether each turn has a Count In
- * (its own, whether or not the player's Count In is on); under way until it ends. The blocks' weights are read from the song's
+ * (its own, whether or not the player's Count In is on), its tempo (its own, whatever the player's Percentage of Tempo);
+ * under way until it ends. The blocks' weights are read from the song's
  * difficulty flags when asked, so a flag set during the session counts. Before it starts, the form's field of units per
  * block is bounded by blockLimit, which start accepts and one more it refuses (the flags aside).
  */
@@ -25,6 +26,8 @@ public final class TGPracticeSession {
 	private final boolean noConsecutiveRepeats;
 	private final boolean completeCycle;
 	private final boolean countInEachTurn;
+	private final TGTempoMode tempoMode;
+	private final int tempo;
 	// whether it has ended: set once, on the thread that ends it (the player's or the app's), read on any
 	private volatile boolean ended;
 
@@ -37,11 +40,14 @@ public final class TGPracticeSession {
 		this.noConsecutiveRepeats = settings.isNoConsecutiveRepeats() && !(clock != null && pool.size() == 1);
 		this.completeCycle = settings.isCompleteCycle();
 		this.countInEachTurn = settings.isCountInEachTurn();
+		this.tempoMode = settings.getTempoMode();
+		this.tempo = settings.getTempo();
 	}
 
 	// the session as set, or the reason it cannot be played
 	public static TGPracticeSession start(TGPracticeSettings settings, TGSong song) throws TGPracticeRefusal {
 		TGPracticeGrouping grouping = TGPracticeGrouping.of(settings.getMeasuresPerLine(), settings.getLinesPerPage());
+		checkTempo(settings);
 		List<TGPracticeBlock> pool = pool(grouping, settings, song);
 		TGPracticeClock clock = clock(settings);
 		TGPracticeSession session = new TGPracticeSession(song, pool, settings, clock);
@@ -60,6 +66,13 @@ public final class TGPracticeSession {
 	// and the clock off (a timed pool of one block drops the rule)
 	private static boolean refusesOneBlock(TGPracticeSettings form) {
 		return (form.isNoConsecutiveRepeats() && !form.isIntervalClock() && form.getTurns() > 1);
+	}
+
+	// refuses a tempo below 1 (a tempo is above 0)
+	private static void checkTempo(TGPracticeSettings settings) throws TGPracticeRefusal {
+		if (settings.getTempo() < 1) {
+			throw new TGPracticeRefusal("transport.practice.refusal.tempo", TGPracticeWording.tempo(settings.getTempoMode(), 1, TGPracticeWording.APP));
+		}
 	}
 
 	// the interval clock as set (null: off, the number of turns set, at least 1)
@@ -144,16 +157,22 @@ public final class TGPracticeSession {
 		return new TGPracticeChooser(this, seed);
 	}
 
+	// the tempo scale of a turn whose first measure is the header: the session's tempo, a bpm read against that measure's
+	// written bpm
+	TGTempoScale scaleOf(TGMeasureHeader first) {
+		return this.tempoMode.scale(this.tempo, first.getTempo().getQuarterValue());
+	}
+
 	// the session's course: its turns chosen from the seed (chooser), each planned as it is chosen (schedule), each
 	// turn's Count In as many clicks as the function says (the player's Count In's, whether it is on or not) with Count In
-	// before each turn on, at the tempo scale
-	public TGPracticeCourse course(long seed, ToIntFunction<TGMeasureHeader> clicks, TGTempoScale scale) {
-		return new TGPracticeRandomCourse(this.chooser(seed), this.schedule(clicks, scale));
+	// before each turn on, each turn at the session's tempo
+	public TGPracticeCourse course(long seed, ToIntFunction<TGMeasureHeader> clicks) {
+		return new TGPracticeRandomCourse(this.chooser(seed), this.schedule(clicks));
 	}
 
 	// plans the session's turns as they are chosen, its Count In clicks before a turn whose first measure is the header
-	// as the function says with Count In before each turn on (0: none), each turn at the tempo scale
-	public TGPracticeSchedule schedule(ToIntFunction<TGMeasureHeader> clicks, TGTempoScale scale) {
-		return new TGPracticeSchedule(this, this.song, clicks, scale);
+	// as the function says with Count In before each turn on (0: none), each turn at the session's tempo
+	public TGPracticeSchedule schedule(ToIntFunction<TGMeasureHeader> clicks) {
+		return new TGPracticeSchedule(this, this.song, clicks);
 	}
 }

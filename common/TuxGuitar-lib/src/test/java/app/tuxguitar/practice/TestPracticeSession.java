@@ -42,6 +42,22 @@ public class TestPracticeSession {
 	}
 
 	@Test
+	public void theTempoIsTheWrittenOneUntilChanged() {
+		assertEquals("PERCENT 100", settings.getTempoMode() + " " + settings.getTempo());
+	}
+
+	@Test
+	public void aTempoMustBeAboveNothing() {
+		set(TGPracticeUnitKind.MEASURE, 1, 4, 1);
+		settings.setTempo(TGTempoMode.PERCENT, 0);
+		String percent = start();
+		settings.setTempo(TGTempoMode.BPM, 0);
+		String bpm = start();
+		settings.setTempo(TGTempoMode.BPM, 1);
+		assertEquals("The tempo is below 1%. | The tempo is below 1 bpm. | accepted", percent + " | " + bpm + " | " + start());
+	}
+
+	@Test
 	public void aPoolMustLieInTheSong() {
 		assertEquals("The pool reaches past the song's 64 measures.", set(TGPracticeUnitKind.MEASURE, 60, 70, 6).start());
 		assertEquals("The pool reaches past the song's 4 pages.", set(TGPracticeUnitKind.PAGE, 1, 5, 6).start());

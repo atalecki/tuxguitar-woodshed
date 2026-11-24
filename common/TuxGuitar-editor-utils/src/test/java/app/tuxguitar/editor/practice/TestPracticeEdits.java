@@ -41,7 +41,6 @@ import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeUnderWay;
-import app.tuxguitar.practice.TGTempoScale;
 import app.tuxguitar.song.models.TGMarker;
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGTrack;
@@ -82,7 +81,7 @@ public class TestPracticeEdits {
 			settings.setPool(1, last);
 			settings.setTurns(6);
 			session = TGPracticeSession.start(settings, fixture.song);
-			TGPracticeCourse course = session.course(1, header -> 0, TGTempoScale.percent(100));
+			TGPracticeCourse course = session.course(1, header -> 0);
 			course.next();
 			TGPracticeUnderWay.getInstance(fixture.context).begin(course);
 		}

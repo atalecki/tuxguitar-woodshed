@@ -17,7 +17,7 @@ public class TestPracticeUnderWay {
 	private TGPracticeCourse course() throws TGPracticeRefusal {
 		TGPracticeSettings settings = new TGPracticeSettings();
 		settings.setPool(1, 4);
-		return TGPracticeSession.start(settings, PracticeSongs.song(4)).course(1, header -> 0, TGTempoScale.percent(100));
+		return TGPracticeSession.start(settings, PracticeSongs.song(4)).course(1, header -> 0);
 	}
 
 	@Test

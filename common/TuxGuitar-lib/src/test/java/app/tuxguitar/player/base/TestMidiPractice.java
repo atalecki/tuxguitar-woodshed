@@ -18,7 +18,7 @@ import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeTurn;
 import app.tuxguitar.practice.TGPracticeUnit;
 import app.tuxguitar.practice.TGPracticeUnitKind;
-import app.tuxguitar.practice.TGTempoScale;
+import app.tuxguitar.practice.TGTempoMode;
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGSong;
@@ -71,9 +71,10 @@ public class TestMidiPractice {
 
 	// the session as set, at the percent, started from tick 960; each turn added is kept, and written as practice() says
 	private MidiPractice practice(TGPracticeSettings settings, int percent) throws TGPracticeRefusal {
+		settings.setTempo(TGTempoMode.PERCENT, percent);
 		session = TGPracticeSession.start(settings, song);
 		ToIntFunction<TGMeasureHeader> clicks = header -> header.getTimeSignature().getNumerator();
-		MidiPractice practice = new MidiPractice(session.course(SEED, clicks, TGTempoScale.percent(percent)), song);
+		MidiPractice practice = new MidiPractice(session.course(SEED, clicks), song);
 		practice.start(960, (turn, setup) -> {
 			passes.add(turn);
 			added.add(turn.getFirst().getNumber() + "-" + turn.getLast().getNumber() + "@" + turn.getStart() + (setup ? " setup" : ""));

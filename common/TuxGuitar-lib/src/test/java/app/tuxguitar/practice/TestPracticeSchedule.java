@@ -15,7 +15,7 @@ import app.tuxguitar.song.models.TGSong;
  * A session's schedule plans its turns one by one as they are chosen: how many passes each plays, and whether another
  * follows it, after a break of so many seconds. Without the interval clock a turn plays its unit once, for the number
  * of turns set; with it, a turn loops its unit for the turn's time, as long as its measures take at their tempos and
- * the Percentage of Tempo, and the session's time decides the last turn. The song has 64 measures of 4/4 at 120 bpm (2
+ * the session's tempo, and the session's time decides the last turn. The song has 64 measures of 4/4 at 120 bpm (2
  * seconds a measure), and a Count In is 4 clicks (2 seconds).
  */
 public class TestPracticeSchedule {
@@ -29,9 +29,14 @@ public class TestPracticeSchedule {
 	}
 
 	private TGPracticeSchedule schedule(TGPracticeUnitKind kind, int from, int to, int clicks, int percent) throws TGPracticeRefusal {
+		return schedule(kind, from, to, clicks, TGTempoMode.PERCENT, percent);
+	}
+
+	private TGPracticeSchedule schedule(TGPracticeUnitKind kind, int from, int to, int clicks, TGTempoMode mode, int tempo) throws TGPracticeRefusal {
 		settings.setUnit(kind);
 		settings.setPool(from, to);
-		return TGPracticeSession.start(settings, song).schedule(header -> clicks, TGTempoScale.percent(percent));
+		settings.setTempo(mode, tempo);
+		return TGPracticeSession.start(settings, song).schedule(header -> clicks);
 	}
 
 	// "29 passes, break 10" or, for the session's last turn, "29 passes, last" (no break after it)
@@ -115,6 +120,28 @@ public class TestPracticeSchedule {
 	public void aTurnIsPlannedToPlayItsUnitAtTheSessionsTempoScale() throws TGPracticeRefusal {
 		TGPracticePlan plan = schedule(TGPracticeUnitKind.LINE, 1, 4, 4, 50).plan(unit(TGPracticeUnitKind.LINE, 2));
 		assertEquals("Line 2 Line 2 5-8 1/2", plan.getFrom() + " " + plan.getTo() + " " + plan.getFirstMeasure() + "-" + plan.getLastMeasure() + " " + plan.getScale());
+	}
+
+	// line 3 (measures 9 to 12) written at 90 bpm, line 1 at 120: at 60 bpm each turn's first measure plays at 60, line
+	// 1 at 1/2 and line 3 at 2/3; at 50% both at 1/2
+	@Test
+	public void aTempoInBpmIsReadAgainstEachTurnsFirstMeasure() throws TGPracticeRefusal {
+		song.getMeasureHeader(8).getTempo().setQuarterValue(90);
+		TGPracticeSchedule bpm = schedule(TGPracticeUnitKind.LINE, 1, 4, 4, TGTempoMode.BPM, 60);
+		TGPracticeSchedule percent = schedule(TGPracticeUnitKind.LINE, 1, 4, 4, TGTempoMode.PERCENT, 50);
+		assertEquals("1/2 2/3 1/2 1/2", bpm.plan(unit(TGPracticeUnitKind.LINE, 1)).getScale() + " " + bpm.plan(unit(TGPracticeUnitKind.LINE, 3)).getScale() + " "
+			+ percent.plan(unit(TGPracticeUnitKind.LINE, 1)).getScale() + " " + percent.plan(unit(TGPracticeUnitKind.LINE, 3)).getScale());
+	}
+
+	// line 3 written at 90 bpm, at 60 bpm: its Count In 4 seconds, a pass 16; the 4th pass starts at 52 seconds. Read
+	// against line 1's 120 instead it would last 5.33 and 21.33 seconds, 3 passes
+	@Test
+	public void aTimedTurnLastsAtItsOwnTurnsTempo() throws TGPracticeRefusal {
+		for (int measure = 9; measure <= 12; measure++) {
+			song.getMeasureHeader(measure - 1).getTempo().setQuarterValue(90);
+		}
+		clockOn();
+		assertEquals("4 passes, last", plan(schedule(TGPracticeUnitKind.LINE, 1, 4, 4, TGTempoMode.BPM, 60).plan(unit(TGPracticeUnitKind.LINE, 3))));
 	}
 
 	@Test

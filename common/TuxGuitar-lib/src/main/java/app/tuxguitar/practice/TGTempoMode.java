@@ -27,6 +27,12 @@ public enum TGTempoMode {
 		return (this == PERCENT ? TGTempoScale.percent(value) : TGTempoScale.bpm(value, writtenBpm));
 	}
 
+	// the value a tempo scale is given as in this mode, against the written bpm given: the nearest whole value, at least 1
+	// (a percent is the bpm the scale hears a written 100 at)
+	public int value(TGTempoScale scale, int writtenBpm) {
+		return Math.max(1, scale.bpm(this == PERCENT ? 100 : writtenBpm));
+	}
+
 	// "60%", "60 bpm"
 	public String reading(int value) {
 		return value + this.unit;

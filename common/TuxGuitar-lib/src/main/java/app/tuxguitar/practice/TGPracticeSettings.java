@@ -3,7 +3,9 @@ package app.tuxguitar.practice;
 /**
  * Interleaved practice as the musician sets it, checked only when a session starts (TGPracticeSession.start): what a
  * turn plays (a block of so many units in a row, TGPracticeBlock: 1 until changed), the pool (from and to, unit
- * numbers from 1), the number of turns, the groups, the two rules and whether
+ * numbers from 1), its tempo (its own, whatever the player's Percentage of Tempo: in percent of the written tempo, 100%
+ * until changed, or in bpm, each turn's first measure played at that bpm), the number of turns, the groups, the two
+ * rules and whether
  * each turn has a Count In (its own, whether or not the player's Count In is on), all three on until turned off; and the
  * interval clock (off until turned on), which times the session instead of counting its turns (TGPracticeClock): a
  * turn's minutes, a break's seconds, a session's minutes, and whether a Count In comes before every pass of a turn or
@@ -12,6 +14,7 @@ package app.tuxguitar.practice;
 public class TGPracticeSettings {
 
 	public static final int DEFAULT_GROUP = 4;
+	public static final int DEFAULT_TEMPO = 100;
 	public static final int DEFAULT_TURN_MINUTES = 3;
 	public static final int DEFAULT_BREAK_SECONDS = 30;
 	public static final int DEFAULT_SESSION_MINUTES = 30;
@@ -20,6 +23,8 @@ public class TGPracticeSettings {
 	private int unitsPerBlock = 1;
 	private int poolFrom = 1;
 	private int poolTo = 1;
+	private TGTempoMode tempoMode = TGTempoMode.PERCENT;
+	private int tempo = DEFAULT_TEMPO;
 	private int turns = 1;
 	private int measuresPerLine = DEFAULT_GROUP;
 	private int linesPerPage = DEFAULT_GROUP;
@@ -60,6 +65,22 @@ public class TGPracticeSettings {
 	public void setPool(int from, int to) {
 		this.poolFrom = from;
 		this.poolTo = to;
+	}
+
+	public TGTempoMode getTempoMode() {
+		return this.tempoMode;
+	}
+
+	// the tempo, in the mode it is given in
+	public int getTempo() {
+		return this.tempo;
+	}
+
+	// the tempo the session plays at: so many percent of the written tempo, or so many bpm (each turn's first measure at
+	// that bpm)
+	public void setTempo(TGTempoMode tempoMode, int tempo) {
+		this.tempoMode = tempoMode;
+		this.tempo = tempo;
 	}
 
 	public int getTurns() {
