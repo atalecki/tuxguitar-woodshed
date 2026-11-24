@@ -3,7 +3,9 @@ Feature: The note detector
   not part of TuxGuitar's download: the first time I turn on scoring my takes, or score a take without it, TuxGuitar
   offers to download it, saying how large it is, and downloads nothing until I agree. It checks what it downloaded
   against the checksums TuxGuitar pins, keeps it in TuxGuitar's folder on this computer, and checks it again each time
-  it loads it. Until it is installed, scoring stays off. The download sends nothing about me or my songs.
+  it loads it. Until it is installed, scoring stays off. The offer names the licences of Basic Pitch and ONNX Runtime.
+  Neither the download nor the detector sends anything about me or my songs: TuxGuitar turns ONNX Runtime's telemetry
+  off.
 
   Background:
     Given a new song with one guitar track and 4 measures of 4/4 at 120 bpm
@@ -14,7 +16,7 @@ Feature: The note detector
   Scenario: turning on scoring without the detector offers to download it, saying how large it is
     Given the note detector is not installed
     When I turn on scoring my takes
-    Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?"
+    Then TuxGuitar offers to download the note detector, saying "The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime, MIT License) is not installed. Download it now (48.8 MB)?"
     And scoring my takes is off until I answer
     And the test site was asked for nothing until I answered
 
@@ -171,7 +173,7 @@ Feature: The note detector
     And the note detector is not installed
     And I will decline the download of the note detector
     When I score take 1 of track 2 against track 1
-    Then TuxGuitar offers to download the note detector, saying "The note detector (Basic Pitch) is not installed. Download it now (48.8 MB)?"
+    Then TuxGuitar offers to download the note detector, saying "The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime, MIT License) is not installed. Download it now (48.8 MB)?"
     And the scoring progress reads "Not scored: There is no note detector to hear the take with."
     And the test site was asked for nothing
 

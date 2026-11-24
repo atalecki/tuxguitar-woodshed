@@ -1026,11 +1026,12 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   (`TuxGuitar-audio-detector-basicpitch`) in a class loader of their own, so ONNX Runtime's classes come only from the
   downloaded jar; a damaged file found then is offered again as at turning on. A download asks for each pinned address
   and nothing else, by GET, with a generic user agent (`TuxGuitar`), no cookie, no query and nothing about the user or
-  the song. **The offer** (`The note detector (Basic Pitch) is not installed. Download it now (<n> MB)?`, or `The note
-  detector is damaged. Download it again (<n> MB)?`) is asked of the app (its download dialog), headless declined;
-  scoring my takes stays off while it is asked. **I am told** the reason a download failed: `The note detector could
-  not be installed: the download is damaged.` (a size or SHA-256 that differs) or `... the download site cannot be
-  reached.` (no connection, or an answer other than the file).
+  the song. **The offer** (`The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime,
+  MIT License) is not installed. Download it now (<n> MB)?`, or `The note detector is damaged. Download it again (<n>
+  MB)?`) names the licences (their notices: `NOTE-DETECTOR-NOTICE.txt` in TuxGuitar's folder) and is asked of the app
+  (its download dialog), headless declined; scoring my takes stays off while it is asked. **I am told** the reason a
+  download failed: `The note detector could not be installed: the download is damaged.` (a size or SHA-256 that
+  differs) or `... the download site cannot be reached.` (no connection, or an answer other than the file).
 - **The test site**: a web server of the scenarios on this computer (`127.0.0.1`, a free port), the download site of
   every scenario but `@detector` ones. It serves stand-ins of the pinned files at the pinned paths, each of its pinned
   file's size but of made-up bytes (so the offer reads as in TuxGuitar), in a test manifest that pins their own SHA-256;
