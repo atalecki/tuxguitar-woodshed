@@ -145,6 +145,10 @@ public abstract class JFXNode<T extends Node> extends JFXEventReceiver<T> implem
 		this.getControl().setVisible(visible);
 	}
 
+	public void raise() {
+		this.getControl().toFront();
+	}
+
 	public String getToolTipText() {
 		return this.toolTipText;
 	}

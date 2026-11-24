@@ -228,6 +228,10 @@ public abstract class SWTControl<T extends Control> extends SWTEventReceiver<T> 
 		this.getControl().redraw();
 	}
 
+	public void raise() {
+		this.getControl().moveAbove(null);
+	}
+
 	public void addDisposeListener(UIDisposeListener listener) {
 		if( this.disposeListener.isEmpty() ) {
 			this.getControl().addDisposeListener(this.disposeListener);
