@@ -20,6 +20,7 @@ import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
 import app.tuxguitar.audio.undo.TGUndoableScoreController;
 import app.tuxguitar.audio.undo.TGUndoableSessionTakesController;
 import app.tuxguitar.audio.action.TGRecordingVeto;
+import app.tuxguitar.audio.action.TGSessionStart;
 import app.tuxguitar.audio.action.TGSetPluginStateAction;
 import app.tuxguitar.audio.undo.TGSoundChainUndo;
 import app.tuxguitar.editor.TuxGuitarMessages;
@@ -148,6 +149,8 @@ public class AudioWorld {
 		// a practice session that records keeps its best takes, once scored, by an action the module runs: undoable
 		this.fixture.map(new TGKeepSessionTakesAction(this.fixture.context));
 		UndoableActions.install(this.fixture.context, TGKeepSessionTakesAction.NAME, new TGUndoableSessionTakesController());
+		// as the app checks a practice session's start, which records with a track armed
+		TGSessionStart.install(this.fixture.context);
 		TGUndoableManager.getInstance(this.fixture.context).setBuffer(this.undoHistory);
 		TGPropertiesManager.getInstance(this.fixture.context).setPropertiesFactory(MapProperties::new);
 		// as the app refuses, during a recording, the editing actions it disables while playing (desktop's

@@ -46,6 +46,8 @@ public final class TGAudioSession {
 	private long listened;
 	// a recording is under way (the recording runs on the audio thread, actions on another)
 	private volatile boolean recording;
+	// a practice session records live (its armed tracks monitored as a recording's)
+	private volatile boolean practiceRecording;
 	// told each time a recording starts or ends, on the thread that started or ended it
 	private final List<Runnable> recordingWatchers = new CopyOnWriteArrayList<Runnable>();
 	// what tells when a take was recorded
@@ -175,6 +177,16 @@ public final class TGAudioSession {
 	public void setRecording(boolean recording) {
 		this.recording = recording;
 		this.recordingWatchers.forEach(Runnable::run);
+	}
+
+	// whether a practice session records live: it is no recording (nothing is refused for it), but its armed tracks are
+	// monitored as a recording's
+	public boolean isPracticeRecording() {
+		return this.practiceRecording;
+	}
+
+	public void setPracticeRecording(boolean practiceRecording) {
+		this.practiceRecording = practiceRecording;
 	}
 
 	// told each time a recording starts or ends (see setRecording)

@@ -60,18 +60,26 @@ final class Performance {
 
 	private final AudioWorld world;
 	private final TGTimeline timeline;
+	// the device's clock where the timeline starts
+	private final long clock;
 	private final int sampleRate;
 	private final PlayerTones tones = new PlayerTones();
 
-	private Performance(AudioWorld world, TGTimeline timeline) {
+	private Performance(AudioWorld world, TGTimeline timeline, long clock) {
 		this.world = world;
 		this.timeline = timeline;
+		this.clock = clock;
 		this.sampleRate = timeline.getSampleRate();
 	}
 
 	// the tones of what the player plays along the timeline
 	static PlayerTones play(AudioWorld world, TGTimeline timeline, String text) {
-		Performance performance = new Performance(world, timeline);
+		return play(world, timeline, timeline.getClock(), text);
+	}
+
+	// the same, the timeline starting at the device's clock given (live: where it starts playing)
+	static PlayerTones play(AudioWorld world, TGTimeline timeline, long clock, String text) {
+		Performance performance = new Performance(world, timeline, clock);
 		List<String> passes = passes(text);
 		List<Integer> firsts = performance.stretches();
 		for (int stretch = 0; stretch < firsts.size() - 1; stretch++) {
@@ -105,7 +113,7 @@ final class Performance {
 	private void stretch(int first, int last, String text) {
 		String playing = this.afterTheCountIn(text);
 		TGTakePlacement placement = this.placement(first, last);
-		long base = this.timeline.getClock() + this.timeline.start(first);
+		long base = this.clock + this.timeline.start(first);
 		Matcher playback = PLAYBACK.matcher(playing);
 		if (playback.matches()) {
 			this.playback(this.world.track(Integer.parseInt(playback.group(1))), placement, base);
@@ -216,7 +224,7 @@ final class Performance {
 		List<TGPlayedMeasure> measures = new ArrayList<TGPlayedMeasure>();
 		measures.add(this.timeline.get(0));
 		TGCountIn countIn = TGCountIn.before(MidiPlayer.getInstance(this.world.fixture().context).getCountDown(), measures, this.sampleRate);
-		long[] clicks = countIn.clicks(this.timeline.getClock() + this.timeline.start(0) - countIn.length()).positions();
+		long[] clicks = countIn.clicks(this.clock + this.timeline.start(0) - countIn.length()).positions();
 		double eighth = 30.0 / this.timeline.get(0).getTempo();
 		this.tones.add(new PlayerTones.Tone(clicks[2], this.samples(eighth - APART), seconds -> cents, this.sampleRate));
 		return played.group(2);

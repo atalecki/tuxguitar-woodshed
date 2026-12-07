@@ -189,7 +189,7 @@ public final class TGLiveTakes implements TGMidiProcessor {
 	private void start(TGAudioSession session, TGSong song, TGTrack track) {
 		TGTimeline timeline = this.followed.getTimeline();
 		TGAudition audition = session.getAudition();
-		TGTrackSource[] sources = audition.sources(track, TGTrackSource.of(session, song, track, timeline, session.isRecording(), session.isArmed(track)));
+		TGTrackSource[] sources = audition.sources(track, TGTrackSource.of(session, song, track, timeline, session.isRecording() || session.isPracticeRecording(), session.isArmed(track)));
 		this.tap = TGTakeTap.of(track, timeline, this.stretchers.apply(Math.round(this.sampleRate)), audition.preferred(track), sources, this.input, this.kept);
 	}
 

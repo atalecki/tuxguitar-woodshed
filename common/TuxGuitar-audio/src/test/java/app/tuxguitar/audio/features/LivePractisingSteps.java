@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -160,6 +161,34 @@ public class LivePractisingSteps {
 		world.setLive(LivePlay.run(world.fixture().context, world.synthesizer(), world.backend(), () -> { }, block -> playBlock(player, block, at, changing) && block < at + after));
 		player.stop();
 		player.closeChannels();
+	}
+
+	// as practiseLive, but started inside the live run as the app starts it (the live device already the session's, so a
+	// session that records follows it from its first block), something done after each block too (each), and, once the
+	// player has stopped, the device running on while runsOn says (a recording takes input for a round trip more)
+	void practiseRecording(TGTimeline planned, Runnable starting, ToLongFunction<TGTimeline> when, Runnable changing, int after, Runnable each, BooleanSupplier runsOn)
+		throws TGAudioDeviceException, MidiPlayerException {
+		this.planned = planned;
+		int at = (int) (when.applyAsLong(planned) / BLOCK);
+		change = (at + 1L) * BLOCK;
+		MidiPlayer player = player();
+		player.loadSequencer(new MidiSequencerImpl(world.fixture().context));
+		boolean[] playing = {true};
+		world.setLive(LivePlay.run(world.fixture().context, world.synthesizer(), world.backend(), () -> this.start(starting), block -> {
+			playing[0] = playing[0] && playBlock(player, block, at, changing) && block < at + after;
+			each.run();
+			return playing[0] || runsOn.getAsBoolean();
+		}));
+		player.stop();
+		player.closeChannels();
+	}
+
+	// started as the starting does: the player, once it plays, starts here (a start refused or declined plays nothing)
+	private void start(Runnable starting) {
+		starting.run();
+		if (player().isRunning()) {
+			world.threads().runStartHere();
+		}
 	}
 
 	// after the device played the block (the change made first in the change's block), the play loop takes its turn:

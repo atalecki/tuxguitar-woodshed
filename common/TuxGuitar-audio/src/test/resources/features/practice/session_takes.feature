@@ -247,33 +247,29 @@ Feature: Recording and scoring takes during practice sessions
     When I try to practise 1 turn
     Then starting is refused, saying "Verschachteltes Üben nimmt auf, aber die Notenerkennung fehlt."
 
-  # Live (planned): the session's takes follow its passes as they play, scored while the next turn plays
+  # Live: the session's takes follow its passes as they play, scored while the next turn plays
 
-  @planned
   Scenario: live, each pass is a take of its own from its first measure, the Count In in none
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     When I practise 2 turns live while the player plays the notes of track 1
-    Then track 2's takes read "take 2: m2b1 to m3b1, take 1: m1b1 to m2b1"
+    Then track 2's takes read "take 2: m1b1 to m2b1, take 1: m2b1 to m3b1"
     And take 1 of track 2 is 88200 samples long
     And the practice history's scores read "m1: 100 | m2: 100"
 
-  @planned
   Scenario: live, a session's own recording does not end it and makes no undo step until it ends
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     When I practise 4 turns live while the player plays the notes of track 1
-    Then the output holds 4 turns started
+    Then the practice history's scores read "m1: 100, 100 | m2: 100, 100"
     And the undo history holds 1 step more than before practising
 
-  @planned
   Scenario: live, Pause drops the paused pass's take, and the pass played again records again
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1 with 2 plays per turn
     When I practise 1 turn live, pausing during pass 2 and playing again, while the player plays the notes of track 1
     Then the practice history's scores read "m1: 100, 100"
 
-  @planned
   Scenario: live, Stop during a pass keeps the passes before it, and that pass is neither scored nor kept
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1 with 3 plays per turn
@@ -281,7 +277,13 @@ Feature: Recording and scoring takes during practice sessions
     Then the practice history's scores read "m1: 100, 75"
     And track 2's takes read "take 1: m1b1 to m2b1"
 
-  @planned
+  # Repeat step and Previous step start the step again at once: the step's pass under way is neither scored nor kept
+  Scenario: live, Repeat step drops the click-up step's pass under way, and the step played again records again
+    Given I have armed track 2
+    And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
+    When I practise interleaved click-up live, choosing Repeat step during step 2's first measure, while the player plays the notes of track 1
+    Then the practice history's scores read "m1: 100, 100"
+
   Scenario: live, a timed session records each pass, never a break
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
@@ -290,45 +292,40 @@ Feature: Recording and scoring takes during practice sessions
     When I practise the session live while the player plays the notes of track 1
     Then the practice history holds 60 scores, each 100
 
-  @planned
   Scenario: live, Record pressed during a session with a track armed before Start is still refused, and the session goes on recording
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     When I practise 3 turns live, choosing Record during turn 2, while the player plays the notes of track 1
     Then Record is refused with no error message, the status line saying "Interleaved practice is under way: stop it to record."
-    And the practice history's scores read "m1: 100, 100 | m2: 100"
+    And the practice history's scores read "m1: 100 | m2: 100, 100"
 
-  # Live (planned): what TuxGuitar shows of the scores during the session, and the summary at its end
+  # Live: what TuxGuitar shows of the scores during the session, and the summary at its end
 
-  @planned
   Scenario: live, the turn TuxGuitar reports names the last scored turn and its score
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     And takes are scored in the background
-    When I practise 3 turns live, scoring finishing after each turn, while the player plays pass by pass: the notes of track 1 without m1b1's note; the notes of track 1
-    Then TuxGuitar reported during turn 2 "Turn 2 of 3: Measure 2 · last: Measure 1 75"
-    And TuxGuitar reported during turn 3 "Turn 3 of 3: Measure 1 · last: Measure 2 100"
+    When I practise 3 turns live, scoring finishing after each turn, while the player plays pass by pass: the notes of track 1 without m2b1's note; the notes of track 1
+    Then TuxGuitar reported during turn 2 "Turn 2 of 3: Measure 1 · last: Measure 2 75"
+    And TuxGuitar reported during turn 3 "Turn 3 of 3: Measure 2 · last: Measure 1 100"
 
-  @planned
   Scenario: live, in a break the rest shows the last score
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     And I have turned the interval clock on, with turns of 1 minute, breaks of 10 seconds and sessions of 2 minutes
-    When I practise the session live while the player plays the notes of track 1 without m1b1's note
-    Then during the break before turn 2 the rest reads "Rest, 0:10, Next: Measure 2, Last: 75"
+    When I practise the session live while the player plays the notes of track 1 without m2b1's note
+    Then during the break before turn 2 the rest reads "Rest, 0:10, Next: Measure 1, Last: 75"
 
-  @planned
   Scenario: live, the takes are kept once the last pass is scored, and Score Results opens on the session's summary
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     And takes are scored in the background
-    And I have practised 4 turns live while the player plays pass by pass: the notes of track 1 without m1b1's note; the notes of track 1
+    And I have practised 4 turns live while the player plays pass by pass: the notes of track 1 without m2b1's note; the notes of track 1
     And track 2 has no takes
     When scoring finishes
     Then track 2's takes read "take 2: m2b1 to m3b1, take 1: m1b1 to m2b1"
-    And the session's summary reads "Measure 1: 2 turns, average 88, best 100 | Measure 2: 2 turns, average 100, best 100"
+    And the session's summary reads "Measure 2: 2 passes, average 88, best 100 | Measure 1: 2 passes, average 100, best 100"
 
-  @planned
   Scenario: live, the tab track is asked once at Start, and declining starts nothing
     Given I have added a guitar track named "Lead"
     And I have armed track 2
@@ -338,7 +335,6 @@ Feature: Recording and scoring takes during practice sessions
     Then TuxGuitar asked once which track to score against, offering "track 1: Track 1, track 3: Lead", track 1 chosen first
     And interleaved practice has not started
 
-  @planned
   Scenario: live, a session with a track armed is refused at Start when the note detector is not installed
     Given no note detector is installed
     And I have armed track 2

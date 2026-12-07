@@ -88,6 +88,14 @@ final class PlayerTones {
 		return sum;
 	}
 
+	// the tones that start before the clock (the player stopped there), then the other's
+	PlayerTones until(long clock, PlayerTones then) {
+		PlayerTones played = new PlayerTones();
+		this.tones.stream().filter(tone -> tone.start() < clock).forEach(played::add);
+		then.tones.forEach(played::add);
+		return played;
+	}
+
 	LongToDoubleFunction signal() {
 		return this::at;
 	}

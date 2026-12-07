@@ -200,6 +200,17 @@ public class ScoringSteps {
 		this.intoTheInputs(this.tones(timeline, text));
 	}
 
+	// the player plays the tones (live, along what is about to play), on the input channel of each audio track
+	void playAlong(PlayerTones tones) {
+		played = tones;
+		this.intoTheInputs(tones.signal());
+	}
+
+	// what the player played last
+	PlayerTones played() {
+		return played;
+	}
+
 	private void intoTheInputs(LongToDoubleFunction signal) {
 		Iterable<TGTrack> tracks = world.song()::getTracks;
 		StreamSupport.stream(tracks.spliterator(), false).filter(TGTrack::isAudio)
