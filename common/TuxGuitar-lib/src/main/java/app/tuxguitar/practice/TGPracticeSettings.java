@@ -8,8 +8,8 @@ package app.tuxguitar.practice;
  * rules and whether
  * each turn has a Count In (its own, whether or not the player's Count In is on), all three on until turned off; and the
  * interval clock (off until turned on), which times the session instead of counting its turns (TGPracticeClock): a
- * turn's minutes, a break's seconds, a session's minutes, and whether a Count In comes before every pass of a turn or
- * only its first.
+ * turn's minutes, a break's seconds, a session's minutes; whether a Count In comes before every pass of a turn or
+ * only its first; and, without the clock, the plays per turn (1 until changed): the passes a turn plays its block.
  */
 public class TGPracticeSettings {
 
@@ -36,6 +36,7 @@ public class TGPracticeSettings {
 	private int breakSeconds = DEFAULT_BREAK_SECONDS;
 	private int sessionMinutes = DEFAULT_SESSION_MINUTES;
 	private boolean countInEveryPass;
+	private int playsPerTurn = 1;
 
 	public TGPracticeUnitKind getUnit() {
 		return this.unit;
@@ -171,5 +172,19 @@ public class TGPracticeSettings {
 
 	public void setCountInEveryPass(boolean countInEveryPass) {
 		this.countInEveryPass = countInEveryPass;
+	}
+
+	// whether a Count In comes before every pass of a turn: before every loop on, and a Count In before each turn to put
+	public boolean isCountInBeforeEveryPass() {
+		return this.countInEachTurn && this.countInEveryPass;
+	}
+
+	// without the interval clock, how many times a turn plays its block, back to back
+	public int getPlaysPerTurn() {
+		return this.playsPerTurn;
+	}
+
+	public void setPlaysPerTurn(int playsPerTurn) {
+		this.playsPerTurn = playsPerTurn;
 	}
 }

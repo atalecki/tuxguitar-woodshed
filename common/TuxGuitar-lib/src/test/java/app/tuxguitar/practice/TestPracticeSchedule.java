@@ -13,8 +13,8 @@ import app.tuxguitar.song.models.TGSong;
 
 /**
  * A session's schedule plans its turns one by one as they are chosen: how many passes each plays, and whether another
- * follows it, after a break of so many seconds. Without the interval clock a turn plays its unit once, for the number
- * of turns set; with it, a turn loops its unit for the turn's time, as long as its measures take at their tempos and
+ * follows it, after a break of so many seconds. Without the interval clock a turn plays its unit its plays per turn
+ * (once until set), for the number of turns set; with it, a turn loops its unit for the turn's time, as long as its measures take at their tempos and
  * the session's tempo, and the session's time decides the last turn. The song has 64 measures of 4/4 at 120 bpm (2
  * seconds a measure), and a Count In is 4 clicks (2 seconds).
  */
@@ -212,6 +212,7 @@ public class TestPracticeSchedule {
 		assertEquals("8 passes, last false", plan(plan) + " " + plan.isCountInEveryPass());
 	}
 
+	// timed or counted, a plan says whether a Count In comes before every pass
 	@Test
 	public void aPlanSaysWhetherACountInComesBeforeEveryPass() throws TGPracticeRefusal {
 		settings.setCountInEveryPass(true);
@@ -219,7 +220,29 @@ public class TestPracticeSchedule {
 		TGPracticeSchedule timed = schedule(TGPracticeUnitKind.LINE, 1, 4, 4, 100);
 		TGPracticePlan plan = timed.plan(unit(TGPracticeUnitKind.LINE, 1));
 		settings.setIntervalClock(false);
-		boolean untimed = schedule(TGPracticeUnitKind.LINE, 1, 4, 4, 100).plan(unit(TGPracticeUnitKind.LINE, 1)).isCountInEveryPass();
-		assertEquals("6 passes, last true false", plan(plan) + " " + plan.isCountInEveryPass() + " " + untimed);
+		boolean counted = schedule(TGPracticeUnitKind.LINE, 1, 4, 4, 100).plan(unit(TGPracticeUnitKind.LINE, 1)).isCountInEveryPass();
+		// without a Count In before each turn there is none to put before every pass
+		settings.setCountInEachTurn(false);
+		boolean none = schedule(TGPracticeUnitKind.LINE, 1, 4, 4, 100).plan(unit(TGPracticeUnitKind.LINE, 1)).isCountInEveryPass();
+		settings.setCountInEachTurn(true);
+		settings.setCountInEveryPass(false);
+		boolean off = schedule(TGPracticeUnitKind.LINE, 1, 4, 4, 100).plan(unit(TGPracticeUnitKind.LINE, 1)).isCountInEveryPass();
+		assertEquals("6 passes, last true true false false", plan(plan) + " " + plan.isCountInEveryPass() + " " + counted + " " + none + " " + off);
+	}
+
+	// counted, a turn plays its unit its plays per turn; timed, the turn's minutes decide its passes
+	@Test
+	public void withPlaysPerTurnACountedTurnPlaysItsUnitSoManyTimesAndATimedOneAsItsTimeSays() throws TGPracticeRefusal {
+		settings.setTurns(2);
+		settings.setPlaysPerTurn(3);
+		String counted = planned(TGPracticeUnitKind.MEASURE, 4, 4, 100, 2);
+		clockOn();
+		assertEquals("3 passes, break 0; 3 passes, last; | 29 passes, last; ", counted + "| " + planned(TGPracticeUnitKind.MEASURE, 4, 4, 100, 1));
+	}
+
+	@Test
+	public void fewerThanOnePlayPerTurnIsRefused() {
+		settings.setPlaysPerTurn(0);
+		assertEquals("A turn plays its block at least once.", PracticeRefusals.outcome(() -> schedule(TGPracticeUnitKind.MEASURE, 1, 4, 4, 100)));
 	}
 }

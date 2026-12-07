@@ -21,7 +21,7 @@ public final class TGPracticeClock {
 		this.turn = settings.getTurnMinutes() * MINUTE;
 		this.breakSeconds = settings.getBreakSeconds();
 		this.session = settings.getSessionMinutes() * MINUTE;
-		this.countInEveryPass = settings.isCountInEachTurn() && settings.isCountInEveryPass();
+		this.countInEveryPass = settings.isCountInBeforeEveryPass();
 	}
 
 	// the clock as set, or the reason it cannot time a session

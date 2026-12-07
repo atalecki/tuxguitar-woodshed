@@ -11,8 +11,8 @@ import app.tuxguitar.song.models.TGSong;
 
 /**
  * Interleaved practice of a song as it was started: its settings checked once, its pool (the blocks it chooses from, in
- * order, TGPracticeBlock), its number of turns (or its interval clock, which times it), its rules and whether each turn has a Count In
- * (its own, whether or not the player's Count In is on), its tempo (its own, whatever the player's Percentage of Tempo);
+ * order, TGPracticeBlock), its number of turns and plays per turn (or its interval clock, which times it), its rules and whether each turn has a Count In
+ * (its own, whether or not the player's Count In is on) and every pass of it one, its tempo (its own, whatever the player's Percentage of Tempo);
  * under way until it ends. The blocks' weights are read from the song's
  * difficulty flags when asked, so a flag set during the session counts. Before it starts, the form's field of units per
  * block is bounded by blockLimit, which start accepts and one more it refuses (the flags aside).
@@ -26,6 +26,8 @@ public final class TGPracticeSession {
 	private final boolean noConsecutiveRepeats;
 	private final boolean completeCycle;
 	private final boolean countInEachTurn;
+	private final boolean countInEveryPass;
+	private final int plays;
 	private final TGTempoMode tempoMode;
 	private final int tempo;
 	// whether it has ended: set once, on the thread that ends it (the player's or the app's), read on any
@@ -40,6 +42,8 @@ public final class TGPracticeSession {
 		this.noConsecutiveRepeats = settings.isNoConsecutiveRepeats() && !(clock != null && pool.size() == 1);
 		this.completeCycle = settings.isCompleteCycle();
 		this.countInEachTurn = settings.isCountInEachTurn();
+		this.countInEveryPass = settings.isCountInBeforeEveryPass();
+		this.plays = settings.getPlaysPerTurn();
 		this.tempoMode = settings.getTempoMode();
 		this.tempo = settings.getTempo();
 	}
@@ -75,13 +79,16 @@ public final class TGPracticeSession {
 		}
 	}
 
-	// the interval clock as set (null: off, the number of turns set, at least 1)
+	// the interval clock as set (null: off, the number of turns set, at least 1, and the plays per turn, at least 1)
 	private static TGPracticeClock clock(TGPracticeSettings settings) throws TGPracticeRefusal {
 		if (settings.isIntervalClock()) {
 			return TGPracticeClock.of(settings);
 		}
 		if (settings.getTurns() < 1) {
 			throw new TGPracticeRefusal("transport.practice.refusal.turns");
+		}
+		if (settings.getPlaysPerTurn() < 1) {
+			throw new TGPracticeRefusal("transport.practice.refusal.plays");
 		}
 		return null;
 	}
@@ -125,6 +132,16 @@ public final class TGPracticeSession {
 	// whether each turn has a Count In, whether or not the player's Count In is on
 	public boolean isCountInEachTurn() {
 		return this.countInEachTurn;
+	}
+
+	// whether a Count In comes before every pass of a turn, not its first only
+	boolean isCountInEveryPass() {
+		return this.countInEveryPass;
+	}
+
+	// without the interval clock, how many times a turn plays its block
+	int getPlays() {
+		return this.plays;
 	}
 
 	// each block's weight, by block of the pool, as the song's flags are now

@@ -7,7 +7,7 @@ import app.tuxguitar.song.models.TGSong;
 
 /**
  * Plans a session's turns, one by one as they are chosen: the one place that decides how many passes a turn plays and
- * which turn is the last. Without the interval clock a turn plays its block once, for the number of turns set. With it
+ * which turn is the last. Without the interval clock a turn plays its block its plays per turn, for the number of turns set. With it
  * (TGPracticeClock), a turn's Count In and pass (TGPracticeSpan: a beat's with its joint) last as long as their
  * measures take at their own tempos, at the turn's tempo scale (the session's tempo read against the turn's first
  * measure: a bpm plays that measure at that bpm), and the session's time counts every turn
@@ -37,7 +37,7 @@ public final class TGPracticeSchedule {
 	}
 
 	private TGPracticePlan counted(TGPracticeBlock block, TGTempoScale scale) {
-		return new TGPracticePlan(block.getFrom(), block.getTo(), scale, 1, false, 0, this.planned >= this.session.getTurns());
+		return new TGPracticePlan(block.getFrom(), block.getTo(), scale, this.session.getPlays(), this.session.isCountInEveryPass(), 0, this.planned >= this.session.getTurns());
 	}
 
 	private TGPracticePlan timed(TGPracticeClock clock, TGPracticeBlock block, TGPracticeSpan span, TGTempoScale scale) {
