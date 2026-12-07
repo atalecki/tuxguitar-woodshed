@@ -142,7 +142,7 @@ public class History {
 
 	// removes TuxGuitar's own folder of the scenario
 	void remove() throws IOException {
-		if (this.folder != null && Files.exists(this.folder)) {
+		if (Files.exists(this.folder)) {
 			try (Stream<Path> paths = Files.walk(this.folder)) {
 				paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
 			}

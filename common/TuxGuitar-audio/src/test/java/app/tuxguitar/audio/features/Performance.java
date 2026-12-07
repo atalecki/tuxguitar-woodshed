@@ -13,6 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import app.tuxguitar.audio.TGCountIn;
 import app.tuxguitar.audio.TGPlayedMeasure;
@@ -276,12 +277,12 @@ final class Performance {
 		}
 
 		private boolean isWithout(TGExpectedNote note, Matcher without) {
-			return (this.is(note, without.group(1), false) || this.isAlso(note, without.group(2))) && this.onString(note, without.group(3));
+			return this.isEither(note, without.group(1), without.group(2)) && this.onString(note, without.group(3));
 		}
 
-		// whether the note is the second one named ("without m1b2's and m1b3's notes"), if one is
-		private boolean isAlso(TGExpectedNote note, String position) {
-			return (position != null && this.is(note, position, false));
+		// whether the note is at one of the positions named ("without m1b2's and m1b3's notes"; the second: null for none)
+		private boolean isEither(TGExpectedNote note, String position, String other) {
+			return Stream.of(position, other).anyMatch(named -> named != null && this.is(note, named, false));
 		}
 
 		void note(TGExpectedNote note) {
