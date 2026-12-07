@@ -54,7 +54,7 @@ public final class TGPracticeWording {
 	// the section the plan's turn plays, named as the turn names it: "Line 5", "Measure 2 beat 3", "Lines 4–5", "Lick 14"
 	// (transport.practice.section, beat-section, block-section)
 	public static String section(TGPracticePlan plan, Messages messages) {
-		return worded(new TGPracticeTurn(0, 0, plan), "section", NONE, NONE, messages);
+		return worded(plan.getFrom(), plan.getTo(), "section", NONE, NONE, messages);
 	}
 
 	// the lines of the rest over the window in the break before the turn: "Rest", the time left ("0:12"), what comes next
@@ -106,7 +106,7 @@ public final class TGPracticeWording {
 
 	// one section by its place ("line 3", "measure 2 beat 3"), a run by the places of its first and last ("lines 2–3")
 	private static String sections(TGPracticeTurn turn, Messages messages) {
-		if (isRun(turn)) {
+		if (isRun(turn.getFrom(), turn.getTo())) {
 			return run("transport.click-up.sections.", turn.getFrom(), turn.getTo(), messages);
 		}
 		return messages.get("transport.click-up.section." + turn.getFrom().getKind().getName(), place(turn.getFrom()));
@@ -153,19 +153,24 @@ public final class TGPracticeWording {
 	// the turn in the key of the name in its form (transport.practice.block-break), its block named between the arguments
 	// before and after
 	private static String worded(TGPracticeTurn turn, String name, String[] before, String[] after, Messages messages) {
-		return messages.get("transport.practice." + form(turn) + name, arguments(before, named(turn, messages), after));
+		return worded(turn.getFrom(), turn.getTo(), name, before, after, messages);
 	}
 
-	// whether the turn plays a run of more than one unit (a block, a step's sections): its first and last are not one unit
-	private static boolean isRun(TGPracticeTurn turn) {
-		return !turn.getFrom().equals(turn.getTo());
+	// the units from one to the other in the key of the name in their form, named between the arguments before and after
+	private static String worded(TGPracticeUnit from, TGPracticeUnit to, String name, String[] before, String[] after, Messages messages) {
+		return messages.get("transport.practice." + form(from, to) + name, arguments(before, named(from, to, messages), after));
+	}
+
+	// whether the units from one to the other are a run of more than one (a block, a step's sections)
+	private static boolean isRun(TGPracticeUnit from, TGPracticeUnit to) {
+		return !from.equals(to);
 	}
 
 	// the keys' form: block- for what one name names (a block of more than one unit, a marked section), beat- for a
 	// beat, none for any other unit
-	private static String form(TGPracticeTurn turn) {
-		TGPracticeUnitKind kind = turn.getFrom().getKind();
-		if (isRun(turn) || kind == TGPracticeUnitKind.SECTION) {
+	private static String form(TGPracticeUnit from, TGPracticeUnit to) {
+		TGPracticeUnitKind kind = from.getKind();
+		if (isRun(from, to) || kind == TGPracticeUnitKind.SECTION) {
 			return "block-";
 		}
 		return (kind == TGPracticeUnitKind.BEAT ? "beat-" : "");
@@ -173,10 +178,9 @@ public final class TGPracticeWording {
 
 	// a block of more than one unit by its run ("Lines 4–5"); a beat by its measure and beat and a marked section by its
 	// title (their place); any other unit by its kind's word and its number
-	private static String[] named(TGPracticeTurn turn, Messages messages) {
-		TGPracticeUnit unit = turn.getFrom();
-		if (isRun(turn)) {
-			return new String[] {run("transport.practice.block.", turn.getFrom(), turn.getTo(), messages)};
+	private static String[] named(TGPracticeUnit unit, TGPracticeUnit to, Messages messages) {
+		if (isRun(unit, to)) {
+			return new String[] {run("transport.practice.block.", unit, to, messages)};
 		}
 		if (unit.getKind() == TGPracticeUnitKind.BEAT || unit.getKind() == TGPracticeUnitKind.SECTION) {
 			return place(unit);
