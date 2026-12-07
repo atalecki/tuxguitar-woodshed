@@ -46,4 +46,16 @@ public class TestTake {
 				+ " samples at " + renumbered.getSampleRate() + " | " + recordedAt(new TGTake(2, new float[] {0.5f}, 44100))
 				+ " | " + recordedAt(new TGTake(2, new float[] {0.5f}, 44100).recordedAt(1795421700000L)));
 	}
+
+	// a take kept aside (a session's kept take: it plays only where chosen) stays aside under any number and with when
+	// it was recorded; a take is not aside until it is kept so
+	@Test
+	public void aTakeKeptAsideStaysAsideUnderAnyNumber() {
+		TGTake recorded = new TGTake(1, new float[][] {{0.5f, 0.25f}}, 44100, 1795421700000L);
+		TGTake aside = recorded.aside();
+
+		assertEquals("false | true 1 2 | true 4 1795421700000 | true", recorded.isAside() + " | " + aside.isAside() + " " + aside.getNumber() + " "
+			+ aside.countSamples() + " | " + aside.renumbered(4).isAside() + " " + aside.renumbered(4).getNumber() + " " + recordedAt(aside.renumbered(4)) + " | "
+			+ aside.recordedAt(1L).isAside());
+	}
 }

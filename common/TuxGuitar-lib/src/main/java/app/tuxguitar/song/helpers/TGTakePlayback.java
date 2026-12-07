@@ -13,8 +13,8 @@ import app.tuxguitar.song.models.TGTakeClip;
 import app.tuxguitar.song.models.TGTakeSegment;
 
 /**
- * What an audio track plays in a measure: at each point the newest take there, unless a take was chosen for the
- * measure (comping) and covers that point. Read as segments, one per change. Playing, recording and pasting audio
+ * What an audio track plays in a measure: at each point the newest take there that is not kept aside, unless a take was
+ * chosen for the measure (comping) and covers that point: a take kept aside plays only where chosen. Read as segments, one per change. Playing, recording and pasting audio
  * all follow it. A take preferred (one I listen to) plays where it covers, over the chosen take and the newest.
  */
 public final class TGTakePlayback {
@@ -76,10 +76,11 @@ public final class TGTakePlayback {
 		return ticks.headSet(measure.getLength());
 	}
 
-	// the preferred take where it covers the tick, else the chosen take where it does, else the newest take there
+	// the preferred take where it covers the tick, else the chosen take where it does, else the newest take there that
+	// is not kept aside
 	private static TGTake playing(TGMeasure measure, TGTake preferred, long tick) {
 		return Stream.of(preferred, measure.getChosenTake()).filter(take -> covers(measure, take, tick)).findFirst()
-			.orElseGet(() -> clipsAt(measure, tick).map(TGTakeClip::getTake).max(Comparator.comparingInt(TGTake::getNumber)).orElse(null));
+			.orElseGet(() -> clipsAt(measure, tick).map(TGTakeClip::getTake).filter(take -> !take.isAside()).max(Comparator.comparingInt(TGTake::getNumber)).orElse(null));
 	}
 
 	private static boolean covers(TGMeasure measure, TGTake take, long tick) {

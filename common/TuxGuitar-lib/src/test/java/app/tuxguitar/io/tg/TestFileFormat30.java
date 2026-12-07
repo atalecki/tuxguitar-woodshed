@@ -261,6 +261,21 @@ public class TestFileFormat30 {
 			+ recordedAt(measure(reopened, 3, 2).getTakeClips().get(0).getTake()) + " | " + content.contains("<TGTake id=\"1\" number=\"1\" recordedAt=\"1795421700000\"/>"));
 	}
 
+	// a take kept aside (by a practice session) is an attribute of its TGTake node, so it still plays only where chosen
+	// once read; any other take has none and comes back as it was
+	@Test
+	public void aTakeKeptAsideComesBackAside() throws Exception {
+		measure(this.song, 2, 1).addTakeClip(new TGTakeClip(this.first.aside(), 0, 3840, 0, 120.0));
+		measure(this.song, 3, 2).addTakeClip(new TGTakeClip(this.second, 960, 1920, 0, 96.5));
+		byte[] file = write(this.song, new TextCodec());
+		TGSong reopened = read(file, new TextCodec());
+		String content = new String(unzip(file).get("content.xml"), StandardCharsets.UTF_8);
+
+		assertEquals("true false | true 1", measure(reopened, 2, 1).getTakeClips().get(0).getTake().isAside() + " "
+			+ measure(reopened, 3, 2).getTakeClips().get(0).getTake().isAside() + " | " + content.contains("<TGTake aside=\"true\" id=\"1\" number=\"1\"/>") + " "
+			+ (content.split("aside=", -1).length - 1));
+	}
+
 	// checked where it comes in: a time that is not a whole number (another program's, a later TuxGuitar's) is none, and
 	// the take opens without it
 	@Test

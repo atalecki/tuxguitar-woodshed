@@ -87,4 +87,18 @@ public class TestTakePlayback {
 		assertEquals("0:2 960:1 1920:2 | 1:960-1920@0 | 0:2 | 0:2", playback(TGTakePlayback.of(measure, first)) + " | "
 			+ clips(TGTakePlayback.clips(measure, first)).split(" ")[1] + " | " + playback(TGTakePlayback.of(measure, null)) + " | " + playback());
 	}
+
+	// a take kept aside plays only where the measure chose it: elsewhere the newest take that is not aside plays there,
+	// else none
+	@Test
+	public void aTakeKeptAsidePlaysOnlyWhereChosen() {
+		TGTake first = new TGTake(1, new float[0], 44100);
+		TGTake aside = new TGTake(2, new float[0], 44100).aside();
+		measure.addTakeClip(new TGTakeClip(first, 0, 1920, 0, 120));
+		measure.addTakeClip(new TGTakeClip(aside, 0, 3840, 0, 120));
+		String unchosen = playback();
+		measure.setChosenTake(aside);
+
+		assertEquals("0:1 1920:none | 0:2", unchosen + " | " + playback());
+	}
 }
