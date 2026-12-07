@@ -1,9 +1,6 @@
 package app.tuxguitar.practice.history;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,15 +57,6 @@ public final class TGProgressIds {
 
 	// the id of the place: the same for the same place, however it is written
 	private static String at(URI location) {
-		try {
-			byte[] hash = MessageDigest.getInstance("SHA-256").digest(place(location).getBytes(StandardCharsets.UTF_8));
-			StringBuilder id = new StringBuilder(AT);
-			for (int index = 0; index < BYTES; index++) {
-				id.append(String.format("%02x", hash[index]));
-			}
-			return id.toString();
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("every Java has SHA-256", e);
-		}
+		return AT + TGHistoryDigest.hex(place(location), BYTES);
 	}
 }
