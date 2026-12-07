@@ -65,9 +65,14 @@ public class TGTabEventListener implements TGEventListener {
 			this.redrawProcess.process();
 		}
 		else if( (type == TGRedrawEvent.PLAYING_NEW_BEAT)
-				|| (this.continuousScroll && type == TGRedrawEvent.PLAYING_THREAD)){
+				|| (type == TGRedrawEvent.PLAYING_THREAD && this.movesBetweenBeats())){
 			this.redrawPlayModeProcess.process();
 		}
+	}
+
+	// the view moves between beats: it scrolls continuously, or shows the play cursor (which can be turned on while playing)
+	private boolean movesBetweenBeats() {
+		return (this.continuousScroll || (TablatureEditor.getInstance(this.context).getTablature().getViewLayout().getStyle() & TGLayout.PLAY_CURSOR) != 0);
 	}
 
 	private void processMidiPlayerEvent(final TGEvent event) {

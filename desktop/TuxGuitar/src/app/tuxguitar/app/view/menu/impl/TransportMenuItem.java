@@ -17,6 +17,7 @@ import app.tuxguitar.editor.action.transport.TGTransportStepAction;
 import app.tuxguitar.graphics.control.TGLayout;
 import app.tuxguitar.app.action.impl.layout.TGToggleContinuousScrollingAction;
 import app.tuxguitar.app.action.impl.layout.TGToggleHighlightPlayedBeatAction;
+import app.tuxguitar.app.action.impl.layout.TGTogglePlayCursorAction;
 import app.tuxguitar.app.view.menu.TGMenuItem;
 import app.tuxguitar.player.base.MidiPlayerMode;
 import app.tuxguitar.song.models.TGMeasure;
@@ -42,6 +43,7 @@ public class TransportMenuItem extends TGMenuItem {
 	private UIMenuCheckableItem loopEHeader;
 	private UIMenuCheckableItem highlightPlayedBeat;
 	private UIMenuCheckableItem continuousScrolling;
+	private UIMenuCheckableItem playCursor;
 
 	private boolean isRunning;
 
@@ -107,6 +109,10 @@ public class TransportMenuItem extends TGMenuItem {
 		this.continuousScrolling = this.named(this.transportMenuItem.getMenu().createCheckItem(), "transport.continuous-scrolling", TGToggleContinuousScrollingAction.NAME, null);
 		this.continuousScrolling.addSelectionListener(this.createActionProcessor(TGToggleContinuousScrollingAction.NAME));
 
+		//--PLAY CURSOR--
+		this.playCursor = this.named(this.transportMenuItem.getMenu().createCheckItem(), "transport.play-cursor", TGTogglePlayCursorAction.NAME, null);
+		this.playCursor.addSelectionListener(this.createActionProcessor(TGTogglePlayCursorAction.NAME));
+
 		this.isRunning = false;
 		this.loadIcons();
 		this.loadProperties();
@@ -131,6 +137,7 @@ public class TransportMenuItem extends TGMenuItem {
 		this.highlightPlayedBeat.setChecked( (style & TGLayout.HIGHLIGHT_PLAYED_BEAT) != 0 );
 		this.continuousScrolling.setEnabled(!running);
 		this.continuousScrolling.setChecked( (style & TGLayout.CONTINUOUS_SCROLL) != 0 );
+		this.playCursor.setChecked( (style & TGLayout.PLAY_CURSOR) != 0 );
 		this.loadIcons(false);
 		this.play.setText(TuxGuitar.getProperty(this.playKey()));
 	}

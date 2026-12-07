@@ -78,6 +78,7 @@ import app.tuxguitar.app.action.impl.layout.TGSetScoreEnabledAction;
 import app.tuxguitar.app.action.impl.layout.TGSetTablatureEnabledAction;
 import app.tuxguitar.app.action.impl.layout.TGToggleContinuousScrollingAction;
 import app.tuxguitar.app.action.impl.layout.TGToggleHighlightPlayedBeatAction;
+import app.tuxguitar.app.action.impl.layout.TGTogglePlayCursorAction;
 import app.tuxguitar.app.action.impl.marker.TGGoFirstMarkerAction;
 import app.tuxguitar.app.action.impl.marker.TGGoLastMarkerAction;
 import app.tuxguitar.app.action.impl.marker.TGGoNextMarkerAction;
@@ -533,6 +534,7 @@ public class TGActionInstaller {
 		installAction(new TGSetLayoutScaleResetAction(context));
 		installAction(new TGToggleHighlightPlayedBeatAction(context));
 		installAction(new TGToggleContinuousScrollingAction(context));
+		installAction(new TGTogglePlayCursorAction(context));
 
 		//tools
 		installAction(new TGSelectScaleAction(context));

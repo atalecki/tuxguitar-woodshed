@@ -5,6 +5,7 @@ import app.tuxguitar.app.system.config.TGConfigKeys;
 import app.tuxguitar.app.system.config.TGConfigManager;
 import app.tuxguitar.app.system.keybindings.KeyBindingActionManager;
 import app.tuxguitar.app.transport.TGTransport;
+import app.tuxguitar.app.transport.TGTransportCache;
 import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.view.util.TGBufferedPainterListenerLocked;
 import app.tuxguitar.graphics.control.TGBeatImpl;
@@ -199,14 +200,9 @@ public class TGControl {
 				}
 			}
 
-			// highlight played beat
 			if ( (playedMeasure != null) && playedMeasure.hasTrack(this.tablature.getCaret().getTrack().getNumber())
 					&& !playedMeasure.isOutOfBounds() ){
-				TGBeatImpl playedBeat = TGTransport.getInstance(this.context).getCache().getPlayBeat();
-				if (playedBeat != lastPaintedPLayedBeat) {
-					this.tablature.getViewLayout().paintPlayMode(painter, playedMeasure, playedBeat);
-					this.lastPaintedPLayedBeat = playedBeat;
-				}
+				this.paintPlayed(painter, playedMeasure);
 			}
 
 			// update scrollbars
@@ -234,6 +230,18 @@ public class TGControl {
 			throwable.printStackTrace();
 		}
 		this.painting = false;
+	}
+
+	// the played measure with its played beat highlighted, when the beat changes; every frame while the play cursor shows
+	private void paintPlayed(UIPainter painter, TGMeasureImpl playedMeasure) {
+		TGLayout layout = this.tablature.getViewLayout();
+		TGTransportCache cache = TGTransport.getInstance(this.context).getCache();
+		TGBeatImpl playedBeat = cache.getPlayBeat();
+		if (playedBeat != this.lastPaintedPLayedBeat || (layout.getStyle() & TGLayout.PLAY_CURSOR) != 0) {
+			layout.paintPlayMode(painter, playedMeasure, playedBeat);
+			layout.paintPlayCursor(painter, playedMeasure, cache.getPlayStart());
+			this.lastPaintedPLayedBeat = playedBeat;
+		}
 	}
 
 	private boolean anticipateScrolling(TGMeasureImpl playedMeasure, TGLayout layout) {
