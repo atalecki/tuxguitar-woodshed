@@ -269,6 +269,7 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `practice/interleaved_click_up` | interleaved click-up: sections (measures, lines, pages or beats) added one at a time up a tempo ladder, a Count In at each step's tempo, passes, Repeat step and Previous step, live and offline, takes |
 | `practice/automatic_weights` | automatic weights: a measure weighed in interleaved practice by the average of its last scores, the bands, the scores averaged, a flag set by hand, the weight rule (implemented: lib's `TGPracticeSession.start(settings, song, scores)` and `app.tuxguitar.practice.history`, a session started by the app takes the averages from `TGPracticeJournal.averages(song)`, which reads the song's history and the digests of its tab as it is, `TGTabDigest`; the steps put scores in the history through the journal, or a scored take does) |
 | `practice/practice_history` | the practice history: what a scored take and a practice session leave, what counts as practised, the song's id and where the history is found, Progress: the song map and the trend by day (implemented: lib's `TGPracticeJournal`, which a kept score (`TGKeepTakeScoresAction`), a session (`MidiPlayer.practise` live, `TGPractiseAction` offline) and a recording (`TGRecording`) add to and which keeps the song's history (`TGSongHistory`) in the log store `TGPracticeHistoryLog`, here in a temporary folder per scenario; `TGProgressIds`, `<progressId>` in the file, `TGPracticeHistory.days`; Progress is lib's `TGProgress`: its map `TGProgressMap`, a selection's trend `TGProgressTrend`) |
+| `practice/session_takes` | recording and scoring takes during interleaved practice and click-up: only with a track armed before Start, a take per pass scored into the practice history against the tab track asked once at Start, the best take of each section kept aside when the session ends as one undo step, refusals at Start; live, the turn's and the rest's last score and the session's summary (planned) |
 | `scoring/scoring_takes` | scoring a take against a tab track (planned): turning it on, which tab track, verdicts, the score, presets, tuning, tab effects, scoring again, undo, saving |
 | `scoring/listening_to_takes` | the list of an audio track's takes and listening to one, alone or with the song; using, deleting and scoring a take from the list (planned) |
 | `scoring/note_detector` | the note detector: the offer, downloading, checking and installing it, loading it, what a download sends, and how well it hears a plucked string (`@detector`) |
@@ -719,7 +720,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   and Last, from the menu, the toolbar or the Transport window), moves only the caret, not the position, so the
   session goes on (and the Difficulty flag goes to the caret's measure); moving the position (the transport) still
   ends it. Selecting stays refused. Record is greyed out and refused during a session (a key bound to
-  it runs it), quietly: the status line says why for a few seconds ("Interleaved practice is under way: stop it to
+  it runs it; a track armed before Start makes the session record its passes itself, see Session takes), quietly: the status line says why for a few seconds ("Interleaved practice is under way: stop it to
   record."), no error message. During a session, playing or paused,
   every menu item and toolbar button of an edit the session refuses is greyed out. Pause keeps the session: Play then plays the paused turn again from the start of its Count In,
   and the session goes on from there with the turns it had chosen; the turns before it count as played. A session
@@ -952,6 +953,45 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   it, rows that wrap, the two lines on one percent axis over the minutes' bars) is lib's `TGProgressMapLook`,
   `TGProgressLegend` and `TGProgressChartLook`, checked by lib's unit tests, not by scenarios; the window is on the
   UAT page `practice-progress`.
+- **Session takes**: with an audio track armed before Start (armed as Start finds it: arming or disarming during the
+  session changes nothing), an interleaved practice or click-up session records. Each **pass** it plays (each play of
+  a turn, each pass of the interval clock, each pass of a click-up's step) is a take of its own on each armed track,
+  from the pass's first measure to its end (a beat's joint included): the Count In and a break are in none. Each is
+  scored against the tab track TuxGuitar asks for once at Start, as for a recording (the tab tracks offered, the one I
+  chose last first, no question with one; declining starts nothing), with the scoring preset, whether or not scoring
+  my takes is on: a session that records always scores. Its scored measures go into the practice history as the pass
+  is scored. The session holds its takes, not the song, so practising makes no undo step and ends nothing; a pass cut
+  short (Stop; live, Pause or the session ending) is neither scored nor kept, and Play after Pause records the pass
+  played again. The punch range takes no part. Monitoring, input channels and the round trip are as for any
+  recording. The measures played count as practised once, as the session's (not again as a recording's). A pass with
+  no expected notes against the tab track is not scored, and so never kept.
+- **Section** (of a session's takes): what one turn plays, its span (`TGPracticeSpan`): a unit or a block, a measure,
+  a line, a marked section, measures 3-4, a beat and its joint. The same block chosen in another turn is the same
+  section, and so are a click-up's sections at another step or rung.
+- **The session's keep**: when the session ends (after its last turn, or Stop), once its last pass is scored, the song
+  keeps, for each section and each armed track, the best-scoring take (the highest score; of equal scores, the earlier
+  one; a take not scored is never kept), with its result, **kept aside**, and the other takes are dropped. The takes
+  kept are numbered from the track's next take number in the order they were recorded. It is one undo step, which marks
+  the song modified; a session that keeps no take makes none. Undoing it takes the takes and their results out of the
+  song; the practice history keeps the passes' scores (as for any score undone).
+- **Kept aside**: a take a session kept plays only where I choose it (Use this take, or choosing a take for measures):
+  at each point a track plays the take chosen there, else the newest take there that is not kept aside, else nothing.
+  So a measure plays after a session what it played before it: the take chosen there, the take that was newest, or
+  none. Saved with the take (the take's `aside` attribute in `content.xml`; an older TuxGuitar plays it as any take).
+- **Session refusals**: with a track armed, Start is refused, saying why, when the note detector is not installed
+  ("Interleaved practice records the armed tracks and scores every pass, but the note detector is not installed: turn
+  on Score my takes in the Recording window to download it, or disarm the tracks.",
+  `audio.session.refusal.detector-missing`, `{0}` the mode) or is not available on this computer ("... but the note
+  detector is not available on this computer: disarm the tracks to practise.", `audio.session.refusal.detector-unsupported`),
+  and when the song has no tab track ("There is no tab track to score against."). Nothing is offered or downloaded at
+  Start. Without a track armed a session needs no note detector.
+- **Pass by pass** (`the player plays pass by pass: <a>; <b>; <c>`): what the player plays on the session's first
+  pass, its second, and so on (see Played notes), the last named on every pass after it.
+- **The last score** (planned): live, while a session records, TuxGuitar's turn reads the last scored pass's section
+  and its score after the turn ("Turn 5 of 20: Lick #3 · last: Lick #7 82"), and the rest of an interval clock's break
+  a line of it ("Last: 82"); nothing pops up. **The session's summary** (planned), which Score Results opens on when the
+  session's takes are kept: a row per section, in the order first played, `<section>: <n> turns, average <a>, best
+  <b>` (the passes of the section scored, their average and the best, rounded), joined by ` | `.
 
 ### Scoring
 
@@ -1259,7 +1299,6 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
 - Interleaved click-up: how the desktop shows it (the dialog, the step shown in the Transport window, the Repeat step
   and Previous step buttons, smooth scroll keeping pace with the step's tempo: checked by hand; the pace is
   `MidiPlayer.getHeardScale`, the scale lib tests, applied by `TGTempoScale.millis`); a ladder that climbs down; tempos other than whole percents or bpm.
-- Scoring: scoring takes recorded during interleaved practice or click-up (Record is refused there), a history of scores
-  over time, feeding scores into the difficulty flags, scoring a microphone recording fairly (backing tracks heard
+- Scoring: a history of scores over time beyond the practice history, feeding scores into the difficulty flags, scoring a microphone recording fairly (backing tracks heard
   through the room count as extra notes; a direct input is what scoring is made for), scoring live while playing, and
   how well the real note detector hears distorted tone, a capo'd acoustic or a bass (checked by hand).

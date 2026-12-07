@@ -330,9 +330,10 @@ Feature: Interleaved click-up
       | removing the marker of measure 2             | -     |                    |
       | undoing                                      | -     |                    |
 
+  # a track armed before Start makes the click-up record its passes itself (see practice/session_takes); Record stays
+  # refused all the same
   Scenario: Record during a session is refused, the status line saying why, and the session goes on
     Given I have added an audio track recording input channel 1
-    And I have armed track 2
     And I have set interleaved click-up to measures over measures 9 to 10, from 50% to 100% by 50%
     When I practise interleaved click-up live, choosing Record during step 2
     Then Record is refused with no error message, the status line saying "Interleaved click-up is under way: stop it to record."
@@ -343,7 +344,6 @@ Feature: Interleaved click-up
     Given TuxGuitar's language says "{0} läuft: zum Aufnehmen anhalten." for the message "transport.practice.refusal.record"
     And TuxGuitar's language says "Verschachteltes Click-up" for the message "transport.click-up.mode"
     And I have added an audio track recording input channel 1
-    And I have armed track 2
     And I have set interleaved click-up to measures over measures 9 to 10, from 50% to 100% by 50%
     When I practise interleaved click-up live, choosing Record during step 2
     Then Record is refused with no error message, the status line saying "Verschachteltes Click-up läuft: zum Aufnehmen anhalten."
