@@ -5,12 +5,14 @@ import app.tuxguitar.player.base.MidiPlayerException;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
+import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.util.TGContext;
 
 /**
  * Starts an interleaved practice session of the song, as set, live (MidiPlayer.practise), its turns chosen from a new
- * random seed each time. A session that cannot be played as set, or a sequencer that cannot play one, is refused with
+ * random seed each time, its measures weighed by the scores the song's practice history holds now
+ * (TGPracticeJournal.averages: none, with a warning in the log, when the history cannot be read). A session that cannot be played as set, or a sequencer that cannot play one, is refused with
  * the reason (a TGActionException). The settings of the last start, refused or not, are kept for the app's run, for
  * the dialog to show again; at first measures 1 to 4, 12 turns.
  */
@@ -40,6 +42,6 @@ public class TGTransportPractiseAction extends TGTransportStartAction<TGPractice
 	}
 
 	protected void start(TGPracticeSettings settings, TGSong song, MidiPlayer player) throws TGPracticeRefusal, MidiPlayerException {
-		player.practise(TGPracticeSession.start(settings, song), System.nanoTime());
+		player.practise(TGPracticeSession.start(settings, song, TGPracticeJournal.getInstance(getContext()).averages(song)), System.nanoTime());
 	}
 }

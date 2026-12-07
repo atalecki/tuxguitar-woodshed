@@ -1,5 +1,18 @@
 package app.tuxguitar.editor.action.transport;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.io.TempDir;
+
+import app.tuxguitar.practice.history.TGPracticeHistory;
+import app.tuxguitar.practice.history.TGPracticeHistoryLog;
+import app.tuxguitar.practice.history.TGPracticeHistoryStore;
+import app.tuxguitar.practice.history.TGPracticeJournal;
+import app.tuxguitar.practice.history.TGScoredMeasure;
+import app.tuxguitar.practice.history.TGTabDigest;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Map;
@@ -81,5 +94,42 @@ public class TestTransportPractiseAction extends PracticeActionTest {
 			"transport.practice.mode", "Verschachteltes Üben");
 		assertEquals("Verschachteltes Üben braucht einen anderen Sequencer als \"" + player.getSequencer().getName() + "\". | false | measure 1-4 6",
 			start(german, settings(1, 4, 6)));
+	}
+
+	// measure 1 of the song scored 70 three times, against its tab as it is: an automatic weight of 3x
+	private TGPracticeHistory weakMeasure1() {
+		String tab = TGTabDigest.of(fixture.song).of(1, 1);
+		return TGPracticeHistory.of(List.of(TGScoredMeasure.of(1, 1000, 70, 100, 1, tab, "Normal"), TGScoredMeasure.of(1, 2000, 70, 100, 1, tab, "Normal"),
+			TGScoredMeasure.of(1, 3000, 70, 100, 1, tab, "Normal")), List.of());
+	}
+
+	// the session weighs the measures by the song's practice history: measure 1 at 3x cannot keep "No consecutive
+	// repeats" over 6 turns of measures 1 to 3 (without its scores the same session starts)
+	@Test
+	public void aSessionWeighsTheMeasuresByTheSongsPracticeHistory(@TempDir Path folder) {
+		player.loadSequencer(new MidiSequencerImpl(fixture.context));
+		assertEquals("started | true | measure 1-3 6", start(settings(1, 3, 6)));
+		player.stop();
+		TGPracticeJournal.getInstance(fixture.context).setStore(TGPracticeHistoryLog.inConfigDir(folder.toString()));
+		TGPracticeJournal.getInstance(fixture.context).add(fixture.song, weakMeasure1());
+
+		assertEquals("Measure 1 comes up 3 times in a cycle of 5 turns and would come twice in a row. | false | measure 1-3 6", start(settings(1, 3, 6)));
+	}
+
+	// a practice history that cannot be read does not stop a session: it starts with no measure weighed by its scores
+	@Test
+	public void aSessionStartsWithoutAutomaticWeightsWhenThePracticeHistoryCannotBeRead() {
+		player.loadSequencer(new MidiSequencerImpl(fixture.context));
+		fixture.song.setProgressId("song-1");
+		TGPracticeJournal.getInstance(fixture.context).setStore(new TGPracticeHistoryStore() {
+			public TGPracticeHistory read(String id) throws IOException {
+				throw new IOException("the folder is gone");
+			}
+
+			public void add(String id, TGPracticeHistory entries) {
+			}
+		});
+
+		assertEquals("started | true | measure 1-3 6", start(settings(1, 3, 6)));
 	}
 }
