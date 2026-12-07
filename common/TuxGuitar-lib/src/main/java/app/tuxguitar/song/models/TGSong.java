@@ -33,7 +33,8 @@ public abstract class TGSong {
 	private List<TGMeasureHeader> measureHeaders;
 	private List<TGChannel> channels;
 	// the id its practice history is kept under (app.tuxguitar.practice.history.TGProgressIds); null: none yet
-	private String progressId;
+	// volatile: the practice journal's thread gives the song its id, the thread that saves the song reads it
+	private volatile String progressId;
 
 	public TGSong() {
 		this.name = new String();

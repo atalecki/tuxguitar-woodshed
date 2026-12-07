@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.IOException;
 import java.net.URI;
-import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -25,17 +24,9 @@ public class TestSongHistory {
 	private static final URI LICKS = URI.create("file:///C:/songs/licks.gp5");
 	private static final URI ELSEWHERE = URI.create("file:///D:/elsewhere/licks.tg");
 
-	// a store in memory: each id's history, what was added joined to what was there
-	private final Map<String, TGPracticeHistory> kept = new HashMap<String, TGPracticeHistory>();
-	private final TGSongHistory histories = new TGSongHistory(new TGPracticeHistoryStore() {
-		public TGPracticeHistory read(String id) {
-			return kept.getOrDefault(id, TGPracticeHistory.EMPTY);
-		}
-
-		public void add(String id, TGPracticeHistory entries) {
-			kept.merge(id, entries, TGPracticeHistory::with);
-		}
-	});
+	private final MemoryHistoryStore store = new MemoryHistoryStore();
+	private final Map<String, TGPracticeHistory> kept = store.kept;
+	private final TGSongHistory histories = new TGSongHistory(store);
 	private final TGSong song = new TGFactory().newSong();
 
 	private String scoresOf(TGSong song, URI location) throws IOException {

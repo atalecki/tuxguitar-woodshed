@@ -5,6 +5,7 @@ import static app.tuxguitar.practice.history.HistoryEntries.scored;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -152,5 +153,14 @@ public class TestPracticeHistoryLog {
 
 		assertEquals(READ, read(store().read(longest)));
 		assertEquals(Collections.emptyList(), store().read("a").getScored());
+	}
+
+	// what the app keeps the histories in: the folder "progress" of the configuration folder it gives
+	@Test
+	public void theStoreOfAConfigurationFolderIsItsProgressFolder() throws IOException {
+		TGPracticeHistoryLog.inConfigDir(this.folder.toString()).add("song-1", HistoryEntries.scores(HistoryEntries.scored(2, 1000, 58)));
+
+		assertTrue(Files.exists(this.log("song-1")));
+		assertEquals("[" + HistoryEntries.scored(2, 1000, 58) + "]", this.store().read("song-1").getScored().toString());
 	}
 }

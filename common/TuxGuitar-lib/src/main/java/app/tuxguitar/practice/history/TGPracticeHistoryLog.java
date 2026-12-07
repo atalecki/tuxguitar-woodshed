@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.List;
  */
 public final class TGPracticeHistoryLog implements TGPracticeHistoryStore {
 
+	private static final String FOLDER = "progress";
 	private static final String EXTENSION = ".log";
 	private static final String LINE_END = "\n";
 	private static final String ANY_LINE_END = "\\R";
@@ -25,6 +27,12 @@ public final class TGPracticeHistoryLog implements TGPracticeHistoryStore {
 	// the store on that folder, made when the first entries are added
 	public TGPracticeHistoryLog(Path folder) {
 		this.folder = folder;
+	}
+
+	// the store TuxGuitar keeps the histories in: the folder "progress" of the user's configuration folder given
+	// (TGUserFileUtils.PATH_USER_CONFIG)
+	public static TGPracticeHistoryLog inConfigDir(String configDir) {
+		return new TGPracticeHistoryLog(Paths.get(configDir, FOLDER));
 	}
 
 	public TGPracticeHistory read(String id) throws IOException {
