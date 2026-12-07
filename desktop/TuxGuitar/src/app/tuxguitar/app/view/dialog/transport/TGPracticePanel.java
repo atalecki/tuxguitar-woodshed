@@ -24,7 +24,9 @@ import app.tuxguitar.ui.widget.UIWindow;
  * plays at a bpm given), the number of turns, the plays per turn (how many times back to back a turn plays its block,
  * from 1; greyed out with the interval clock, whose minutes decide that), the fixed groups
  * (measures per line, lines per page; each greyed out unless the unit chosen is made of it: measures per line for a
- * line or a page, lines per page for a page), the two rules, whether each turn has a Count In (interleaved practice's own,
+ * line or a page, lines per page for a page), the two rules, whether a measure's scores weigh ("Weak measures come up
+ * more often": automatic weights) and how many of its last scores are averaged for it (from 1 to 10 as the settings
+ * bound it, greyed out while they do not weigh), whether each turn has a Count In (interleaved practice's own,
  * whether or not Transport > Count In is on) and, right under it, whether every loop of a timed turn has one ("Count In
  * before every loop": a pass, as the session calls it); under them, the pool as a Loop Range of measures of its own
  * (every line or page they reach into; a highlight in the editor fills it as Play Mode opens). Play Mode's Start runs
@@ -60,6 +62,8 @@ class TGPracticePanel {
 	private UISpinner linesPerPage;
 	private UICheckBox noConsecutiveRepeats;
 	private UICheckBox completeCycle;
+	private UICheckBox scoresWeigh;
+	private UISpinner scoresAveraged;
 	private UICheckBox countInEachTurn;
 	private UICheckBox intervalClock;
 	private UISpinner turnMinutes;
@@ -91,12 +95,17 @@ class TGPracticePanel {
 		this.linesPerPage = this.spinner(8, "transport.practice.lines-per-page", last.getLinesPerPage());
 		this.noConsecutiveRepeats = this.form.checkBox(9, "transport.practice.no-consecutive-repeats", last.isNoConsecutiveRepeats());
 		this.completeCycle = this.form.checkBox(10, "transport.practice.complete-cycle", last.isCompleteCycle());
-		this.countInEachTurn = this.form.checkBox(11, "transport.practice.count-in-each-turn", last.isCountInEachTurn());
-		this.countInEveryPass = this.form.checkBox(12, "transport.practice.count-in-every-loop", last.isCountInEveryPass());
-		this.intervalClock = this.form.checkBox(13, "transport.practice.interval-clock", last.isIntervalClock());
-		this.turnMinutes = this.form.spinner(14, "transport.practice.turn-minutes", last.getTurnMinutes(), 1, MOST_TURN_MINUTES);
-		this.breakSeconds = this.form.spinner(15, "transport.practice.break-seconds", last.getBreakSeconds(), 0, MOST_BREAK_SECONDS);
-		this.sessionMinutes = this.form.spinner(16, "transport.practice.session-minutes", last.getSessionMinutes(), 1, MOST_SESSION_MINUTES);
+		this.scoresWeigh = this.form.checkBox(11, "transport.practice.scores-weigh", last.isScoresWeigh());
+		this.scoresAveraged = this.form.spinner(12, "transport.practice.scores-averaged", last.getScoresAveraged(), TGPracticeSettings.MIN_SCORES_AVERAGED,
+			TGPracticeSettings.MAX_SCORES_AVERAGED);
+		this.countInEachTurn = this.form.checkBox(13, "transport.practice.count-in-each-turn", last.isCountInEachTurn());
+		this.countInEveryPass = this.form.checkBox(14, "transport.practice.count-in-every-loop", last.isCountInEveryPass());
+		this.intervalClock = this.form.checkBox(15, "transport.practice.interval-clock", last.isIntervalClock());
+		this.turnMinutes = this.form.spinner(16, "transport.practice.turn-minutes", last.getTurnMinutes(), 1, MOST_TURN_MINUTES);
+		this.breakSeconds = this.form.spinner(17, "transport.practice.break-seconds", last.getBreakSeconds(), 0, MOST_BREAK_SECONDS);
+		this.sessionMinutes = this.form.spinner(18, "transport.practice.session-minutes", last.getSessionMinutes(), 1, MOST_SESSION_MINUTES);
+		this.weighByScores();
+		this.scoresWeigh.addSelectionListener(event -> this.weighByScores());
 		this.shownMode = last.getTempoMode();
 		this.tempoMode.addSelectionListener(event -> this.giveTempoAnew());
 		this.pool.selectUnits(last.getUnit(), last.getMeasuresPerLine(), last.getLinesPerPage(), last.getPoolFrom(), last.getPoolTo());
@@ -127,6 +136,11 @@ class TGPracticePanel {
 		int writtenBpm = this.song().getMeasureHeader(this.pool.firstMeasure() - 1).getTempo().getQuarterValue();
 		this.tempo.setValue(chosen.value(this.shownMode.scale(this.tempo.getValue(), writtenBpm), writtenBpm));
 		this.shownMode = chosen;
+	}
+
+	// the scores averaged in use while the scores weigh, greyed out otherwise
+	private void weighByScores() {
+		this.scoresAveraged.setEnabled(this.scoresWeigh.isSelected());
 	}
 
 	// the group sizes in use, the others greyed out: only those the unit chosen is made of
@@ -199,6 +213,8 @@ class TGPracticePanel {
 		settings.setLinesPerPage(this.linesPerPage.getValue());
 		settings.setNoConsecutiveRepeats(this.noConsecutiveRepeats.isSelected());
 		settings.setCompleteCycle(this.completeCycle.isSelected());
+		settings.setScoresWeigh(this.scoresWeigh.isSelected());
+		settings.setScoresAveraged(this.scoresAveraged.getValue());
 		settings.setCountInEachTurn(this.countInEachTurn.isSelected());
 		settings.setIntervalClock(this.intervalClock.isSelected());
 		settings.setTurnMinutes(this.turnMinutes.getValue());
