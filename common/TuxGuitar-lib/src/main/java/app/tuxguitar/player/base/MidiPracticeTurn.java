@@ -1,5 +1,8 @@
 package app.tuxguitar.player.base;
 
+import java.util.Optional;
+
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeSink;
 import app.tuxguitar.practice.TGPracticeSpan;
 import app.tuxguitar.practice.TGTempoScale;
@@ -12,8 +15,8 @@ import app.tuxguitar.song.models.TGMeasureHeader;
  * first turn), its Count In (so many clicks, a beat of its first measure's time signature apart; none with Count In off
  * or, but before every pass, in the turn's passes after the first), then its span (TGPracticeSpan: its unit's measures,
  * first to last, each once in score order, one after the other, or its beats and their joint), all at its tempo scale.
- * Its break and Count In are at its first measure's tempo. It knows the turn of the session it plays (from 1).
- * Immutable.
+ * Its break and Count In are at its first measure's tempo. It knows the turn of the session it plays (from 1) and, laid by
+ * a session, that turn's plan (what names it). Immutable.
  */
 public final class MidiPracticeTurn {
 
@@ -25,6 +28,8 @@ public final class MidiPracticeTurn {
 	private final int clicks;
 	private final int turn;
 	private final TGTempoScale scale;
+	// null: not laid by a session (made on its own)
+	private final TGPracticePlan plan;
 
 	// a turn of its own of whole measures: the session's first, with no break, at the written tempo
 	public MidiPracticeTurn(TGMeasureHeader first, TGMeasureHeader last, long start, int clicks) {
@@ -43,6 +48,11 @@ public final class MidiPracticeTurn {
 
 	// a pass of the session's turn, after a break of so many ticks, at the tempo scale
 	public MidiPracticeTurn(TGPracticeSpan span, long start, long rest, int clicks, int turn, TGTempoScale scale) {
+		this(span, start, rest, clicks, turn, scale, null);
+	}
+
+	private MidiPracticeTurn(TGPracticeSpan span, long start, long rest, int clicks, int turn, TGTempoScale scale, TGPracticePlan plan) {
+		this.plan = plan;
 		this.span = span;
 		this.start = start;
 		this.rest = rest;
@@ -56,6 +66,16 @@ public final class MidiPracticeTurn {
 	static MidiPracticeTurn afterBreak(TGPracticeSpan span, long start, int seconds, TGTempoScale scale, int clicks, int turn) {
 		long rest = Math.round(seconds * (double) SECOND * TGDuration.QUARTER_TIME / scale.usq(span.getFirst().getTempo()));
 		return new MidiPracticeTurn(span, start, rest, clicks, turn, scale);
+	}
+
+	// the same pass, of the turn the plan plans
+	MidiPracticeTurn of(TGPracticePlan plan) {
+		return new MidiPracticeTurn(this.span, this.start, this.rest, this.clicks, this.turn, this.scale, plan);
+	}
+
+	// the plan of the turn it is a pass of; none when no session laid it
+	public Optional<TGPracticePlan> getPlan() {
+		return Optional.ofNullable(this.plan);
 	}
 
 	// what it plays of the song
@@ -117,12 +137,12 @@ public final class MidiPracticeTurn {
 
 	// the same pass from another tick
 	public MidiPracticeTurn from(long tick) {
-		return new MidiPracticeTurn(this.span, tick, this.rest, this.clicks, this.turn, this.scale);
+		return new MidiPracticeTurn(this.span, tick, this.rest, this.clicks, this.turn, this.scale, this.plan);
 	}
 
 	// the same pass played again from the tick after a pause: no break, a Count In of so many clicks
 	MidiPracticeTurn again(long tick, int clicks) {
-		return new MidiPracticeTurn(this.span, tick, 0, clicks, this.turn, this.scale);
+		return new MidiPracticeTurn(this.span, tick, 0, clicks, this.turn, this.scale, this.plan);
 	}
 
 	// whether the tick is in its break

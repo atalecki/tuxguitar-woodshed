@@ -325,6 +325,25 @@ public class TestMidiPractice {
 		assertEquals("1:960+0/4, 1:12480+0/0, 2:104640+19200/4 28 1", passes(0, 1, 13) + " " + passes.size() + " " + practice.turnAt(104000));
 	}
 
+	// each pass laid knows the plan of its turn (what names the turn): turn 1's passes turn 1's, turn 2's its own; a pass
+	// played again after a pause keeps it
+	@Test
+	public void eachPassKnowsItsTurnsPlan() throws TGPracticeRefusal {
+		MidiPractice practice = timed(false, 100);
+		practice.follow(960);
+		String laid = planned(0, 14, 15);
+		playAfterPause(practice, 20160 + 100);
+		int first = (chosen(2).get(0) + 1) / 2;
+		int second = (chosen(2).get(1) + 1) / 2;
+		assertEquals("line " + first + "-1 x2, line " + first + "-1 x2, line " + second + "-2 x2 | line " + first + "-1 x2", laid + " | " + planned(0));
+	}
+
+	// the plans of the passes laid, by index: "line <from>-<turn> x<units per block>", comma separated
+	private String planned(int... indexes) {
+		return IntStream.of(indexes).mapToObj(passes::get).map(pass -> pass.getPlan().map(plan -> plan.getFrom().getKind().getName() + " " + plan.getFrom().getNumber() + "-"
+			+ pass.getTurn() + " x" + (plan.getLastMeasure() - plan.getFirstMeasure() + 1)).orElse("none")).collect(Collectors.joining(", "));
+	}
+
 	// paused in the break before turn 2: Play plays turn 2's Count In at once, and the session ends after it
 	@Test
 	public void pausedInABreakPlayPlaysTheNextTurnsCountInAtOnce() throws TGPracticeRefusal {

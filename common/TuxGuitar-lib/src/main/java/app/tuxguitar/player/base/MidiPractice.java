@@ -211,9 +211,9 @@ final class MidiPractice {
 		TGPracticeSpan span = plan.span(this.song);
 		int clicks = this.course.clicks(span.getFirst());
 		List<MidiPracticeTurn> passes = new ArrayList<MidiPracticeTurn>();
-		passes.add(MidiPracticeTurn.afterBreak(span, start, rest, plan.getScale(), clicks, turn));
+		passes.add(MidiPracticeTurn.afterBreak(span, start, rest, plan.getScale(), clicks, turn).of(plan));
 		for (int pass = 1; pass < plan.getPasses(); pass++) {
-			passes.add(new MidiPracticeTurn(span, passes.get(pass - 1).getEnd(), 0, (plan.isCountInEveryPass() ? clicks : 0), turn, plan.getScale()));
+			passes.add(new MidiPracticeTurn(span, passes.get(pass - 1).getEnd(), 0, (plan.isCountInEveryPass() ? clicks : 0), turn, plan.getScale()).of(plan));
 		}
 		return passes;
 	}
