@@ -71,6 +71,16 @@ public class TestPlayCursor {
 	}
 
 	@Test
+	public void theLineFollowsTheBeatsAcrossAWiderMeasure() {
+		harness.quarterNotes(0, 1, 2);
+		TGLayout layout = harness.screen(TAB | TGLayout.PLAY_CURSOR);
+		harness.measure().setSpacing(40f);
+
+		assertEquals("105.0" + OVER_TAB, cursorAt(layout, QUARTER));
+		assertEquals("210.0" + OVER_TAB, cursorAt(layout, 4 * QUARTER));
+	}
+
+	@Test
 	public void theLineSpansTheScoreAndTheTablature() {
 		harness.quarterNotes(0, 1, 2);
 
@@ -79,7 +89,10 @@ public class TestPlayCursor {
 
 	// the cursor painted with the play position at the given offset (in TGDuration ticks) from the measure's start
 	private String cursorAt(int style, long offset) {
-		TGLayout layout = harness.screen(style);
+		return cursorAt(harness.screen(style), offset);
+	}
+
+	private String cursorAt(TGLayout layout, long offset) {
 		harness.painter.clear();
 		TGMeasureImpl measure = harness.measure();
 		layout.paintPlayCursor(harness.painter, measure, measure.getStart() + toTicks(offset));
