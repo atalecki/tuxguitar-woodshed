@@ -241,14 +241,12 @@ Feature: Practice history
   # Progress: the song map
 
   # each measure by the average of its last scores, as automatic weights count them (the scores averaged: 3)
-  @planned
   Scenario: the song map shows each measure's average and band, and the measures never scored
     Given my scored takes have scored measure 1 at "95, 96, 97"
     And my scored takes have scored measure 2 at "20, 50, 55, 58"
     When I read the progress of the song
     Then the song map reads "96 1x, 54 4x, -, -, -, -, -, -"
 
-  @planned
   Scenario: the song map groups the measures under their markers
     Given I have added the marker "Intro" at measure 3
     And I have added the marker "Lick" at measure 5
@@ -256,14 +254,12 @@ Feature: Practice history
     When I read the progress of the song
     Then the song map reads "-, - | Intro: -, 80 2x | Lick: -, -, -, -"
 
-  @planned
   Scenario: the song map leaves out a score whose tab has changed since
     Given my scored takes have scored measure 2 at "50, 55, 58"
     And I have changed track 1's note on m2b2 string 2 to fret 3
     When I read the progress of the song
     Then the song map reads "-, -, -, -, -, -, -, -"
 
-  @planned
   Scenario: the song map follows the scores averaged
     Given my scored takes have scored measure 2 at "20, 50, 55, 90"
     And I have set interleaved practice's scores averaged to 1
@@ -303,7 +299,6 @@ Feature: Practice history
       | measures 2 to 2 | 2026-03-01: score 40, tempo 60%, 1.0 min                                                      |
       | measures 3 to 4 |                                                                                               |
 
-  @planned
   Scenario: the progress of the song is the whole song's trend, and a marker's section has its own
     Given I have added the marker "Intro" at measure 1
     And I have added the marker "Lick" at measure 5

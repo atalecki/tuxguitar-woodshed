@@ -5,13 +5,13 @@ import app.tuxguitar.song.models.TGColor;
 import app.tuxguitar.song.models.TGSong;
 
 /** Songs for the practice tests. */
-final class PracticeSongs {
+public final class PracticeSongs {
 
 	private PracticeSongs() {
 	}
 
 	// a new song of that many measures, the given ones flagged: measure, difficulty, measure, difficulty...
-	static TGSong song(int measures, int... flags) {
+	public static TGSong song(int measures, int... flags) {
 		TGSongManager manager = new TGSongManager();
 		TGSong song = manager.newSong();
 		while (song.countMeasureHeaders() < measures) {
@@ -24,7 +24,7 @@ final class PracticeSongs {
 	}
 
 	// puts a marker of that title on the measure (from 1)
-	static void marker(TGSong song, int measure, String title) {
+	public static void marker(TGSong song, int measure, String title) {
 		new TGSongManager().updateMarker(song, measure, title, TGColor.RED);
 	}
 

@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import app.tuxguitar.practice.history.TGPracticeDay;
 import app.tuxguitar.practice.history.TGPracticeHistory;
 import app.tuxguitar.practice.history.TGScoredMeasure;
+import app.tuxguitar.practice.progress.TGProgress;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
 import io.cucumber.java.ParameterType;
@@ -41,13 +42,16 @@ public class HistorySteps {
 	private final AudioWorld world;
 	private final History history;
 	private final SavingSteps saving;
-	// the trend read last
+	private final Practice practice;
+	// the progress of the song and the trend read last
+	private TGProgress progress;
 	private List<TGPracticeDay> trend;
 
-	public HistorySteps(AudioWorld world, History history, SavingSteps saving) {
+	public HistorySteps(AudioWorld world, History history, SavingSteps saving, Practice practice) {
 		this.world = world;
 		this.history = history;
 		this.saving = saving;
+		this.practice = practice;
 	}
 
 	// before any step: what a take, a session or a recording leaves is kept in the scenario's own folder
@@ -183,6 +187,19 @@ public class HistorySteps {
 		this.trend = history.read().days(from, to, History.ZONE);
 	}
 
+	// Progress as the app reads it: the song's history now, its map by the scores averaged as interleaved practice is
+	// set; the trend is the whole song's
+	@When("I read the progress of the song")
+	public void readTheProgressOfTheSong() {
+		this.progress = TGProgress.of(world.song(), history.read(), practice.settings().getScoresAveraged(), History.ZONE);
+		this.trend = this.progress.trend(this.progress.song()).getDays();
+	}
+
+	@Then("the song map reads {string}")
+	public void theSongMapReads(String map) {
+		assertEquals(map, this.progress.getMap().toString());
+	}
+
 	// a whole number, halves up; "-" for none
 	private static String rounded(OptionalDouble value) {
 		return (value.isPresent() ? String.valueOf(Math.round(value.getAsDouble())) : "-");
@@ -194,8 +211,17 @@ public class HistorySteps {
 			+ String.format(Locale.ROOT, "%.1f", day.getMillis() / 60000.0) + " min";
 	}
 
+	private static String reading(List<TGPracticeDay> trend) {
+		return trend.stream().map(HistorySteps::reading).collect(Collectors.joining(" | "));
+	}
+
 	@Then("the trend reads {string}")
 	public void theTrendReads(String trend) {
-		assertEquals(trend, this.trend.stream().map(HistorySteps::reading).collect(Collectors.joining(" | ")));
+		assertEquals(trend, reading(this.trend));
+	}
+
+	@Then("the trend of the section {string} reads {string}")
+	public void theTrendOfTheSectionReads(String title, String trend) {
+		assertEquals(trend, reading(this.progress.trend(this.progress.section(title).get()).getDays()));
 	}
 }
