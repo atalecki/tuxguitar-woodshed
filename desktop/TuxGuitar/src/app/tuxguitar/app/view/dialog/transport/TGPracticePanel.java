@@ -21,7 +21,8 @@ import app.tuxguitar.ui.widget.UIWindow;
  * (a turn plays a block of so many units in a row, labelled by the unit, "Measures per block"; only this mode has it,
  * not Interleaved Click-Up), the session's tempo (given in percent of the written tempo or in bpm, as Click-Up's ladder
  * is; choosing the other way gives the value anew, read against the pool's first measure; each turn's first measure
- * plays at a bpm given), the number of turns, the fixed groups
+ * plays at a bpm given), the number of turns, the plays per turn (how many times back to back a turn plays its block,
+ * from 1; greyed out with the interval clock, whose minutes decide that), the fixed groups
  * (measures per line, lines per page; each greyed out unless the unit chosen is made of it: measures per line for a
  * line or a page, lines per page for a page), the two rules, whether each turn has a Count In (interleaved practice's own,
  * whether or not Transport > Count In is on) and, right under it, whether every loop of a timed turn has one ("Count In
@@ -30,8 +31,8 @@ import app.tuxguitar.ui.widget.UIWindow;
  * TGTransportPractiseAction with them (a refusal shows as the app's error message). It opens with the settings of the
  * last start. With the interval clock on, the session is timed (a turn's minutes, a break's seconds, the session's
  * minutes, at least a turn's; a turn loops its block) instead of counting its turns: the fields of the one not in use
- * are greyed out, "Count In before every loop" too (a counted turn plays its block once), and without a Count In before
- * each turn. The units per block go
+ * are greyed out; "Count In before every loop" too while a counted turn plays its block once (1 play per turn), and
+ * without a Count In before each turn. The units per block go
  * from 1 to as many as the pool holds, one fewer while "No consecutive repeats" would refuse a pool of one block (on,
  * the clock off, more than 1 turn: TGPracticeSession.blockLimit, which Start agrees with); the field shows the value
  * last chosen, or the limit while that is lower, and the value chosen comes back when the limit rises again.
@@ -39,6 +40,7 @@ import app.tuxguitar.ui.widget.UIWindow;
 class TGPracticePanel {
 
 	private static final int MOST = 9999;
+	private static final int MOST_PLAYS = 99;
 	private static final int MOST_TURN_MINUTES = 60;
 	private static final int MOST_BREAK_SECONDS = 600;
 	private static final int MOST_SESSION_MINUTES = 600;
@@ -53,6 +55,7 @@ class TGPracticePanel {
 	// the mode the tempo field's value is given in, until another is chosen
 	private TGTempoMode shownMode;
 	private UISpinner turns;
+	private UISpinner playsPerTurn;
 	private UISpinner measuresPerLine;
 	private UISpinner linesPerPage;
 	private UICheckBox noConsecutiveRepeats;
@@ -83,16 +86,17 @@ class TGPracticePanel {
 		this.tempoMode = this.form.tempoModes(3, last.getTempoMode());
 		this.tempo = this.form.spinner(4, "transport.practice.tempo", last.getTempo(), 1, MOST);
 		this.turns = this.spinner(5, "transport.practice.turns", last.getTurns());
-		this.measuresPerLine = this.spinner(6, "transport.practice.measures-per-line", last.getMeasuresPerLine());
-		this.linesPerPage = this.spinner(7, "transport.practice.lines-per-page", last.getLinesPerPage());
-		this.noConsecutiveRepeats = this.form.checkBox(8, "transport.practice.no-consecutive-repeats", last.isNoConsecutiveRepeats());
-		this.completeCycle = this.form.checkBox(9, "transport.practice.complete-cycle", last.isCompleteCycle());
-		this.countInEachTurn = this.form.checkBox(10, "transport.practice.count-in-each-turn", last.isCountInEachTurn());
-		this.countInEveryPass = this.form.checkBox(11, "transport.practice.count-in-every-loop", last.isCountInEveryPass());
-		this.intervalClock = this.form.checkBox(12, "transport.practice.interval-clock", last.isIntervalClock());
-		this.turnMinutes = this.form.spinner(13, "transport.practice.turn-minutes", last.getTurnMinutes(), 1, MOST_TURN_MINUTES);
-		this.breakSeconds = this.form.spinner(14, "transport.practice.break-seconds", last.getBreakSeconds(), 0, MOST_BREAK_SECONDS);
-		this.sessionMinutes = this.form.spinner(15, "transport.practice.session-minutes", last.getSessionMinutes(), 1, MOST_SESSION_MINUTES);
+		this.playsPerTurn = this.form.spinner(6, "transport.practice.plays-per-turn", last.getPlaysPerTurn(), 1, MOST_PLAYS);
+		this.measuresPerLine = this.spinner(7, "transport.practice.measures-per-line", last.getMeasuresPerLine());
+		this.linesPerPage = this.spinner(8, "transport.practice.lines-per-page", last.getLinesPerPage());
+		this.noConsecutiveRepeats = this.form.checkBox(9, "transport.practice.no-consecutive-repeats", last.isNoConsecutiveRepeats());
+		this.completeCycle = this.form.checkBox(10, "transport.practice.complete-cycle", last.isCompleteCycle());
+		this.countInEachTurn = this.form.checkBox(11, "transport.practice.count-in-each-turn", last.isCountInEachTurn());
+		this.countInEveryPass = this.form.checkBox(12, "transport.practice.count-in-every-loop", last.isCountInEveryPass());
+		this.intervalClock = this.form.checkBox(13, "transport.practice.interval-clock", last.isIntervalClock());
+		this.turnMinutes = this.form.spinner(14, "transport.practice.turn-minutes", last.getTurnMinutes(), 1, MOST_TURN_MINUTES);
+		this.breakSeconds = this.form.spinner(15, "transport.practice.break-seconds", last.getBreakSeconds(), 0, MOST_BREAK_SECONDS);
+		this.sessionMinutes = this.form.spinner(16, "transport.practice.session-minutes", last.getSessionMinutes(), 1, MOST_SESSION_MINUTES);
 		this.shownMode = last.getTempoMode();
 		this.tempoMode.addSelectionListener(event -> this.giveTempoAnew());
 		this.pool.selectUnits(last.getUnit(), last.getMeasuresPerLine(), last.getLinesPerPage(), last.getPoolFrom(), last.getPoolTo());
@@ -111,6 +115,7 @@ class TGPracticePanel {
 		this.timeTheSession();
 		this.intervalClock.addSelectionListener(event -> this.timeTheSession());
 		this.countInEachTurn.addSelectionListener(event -> this.timeTheSession());
+		this.playsPerTurn.addSelectionListener(event -> this.timeTheSession());
 		this.useGroupSizes();
 		this.unit.addSelectionListener(event -> this.useGroupSizes());
 	}
@@ -162,15 +167,21 @@ class TGPracticePanel {
 		TGPracticeForm.limit(this.sessionMinutes, this.turnMinutes.getValue(), MOST_SESSION_MINUTES);
 	}
 
-	// the interval clock's fields in use while it is on, the number of turns while it is off; a Count In before every
-	// loop only with the clock (a counted turn does not loop) and one before each turn
+	// the interval clock's fields in use while it is on, the number of turns and the plays per turn while it is off; a
+	// Count In before every loop only when a turn plays its block more than once and with one before each turn
 	private void timeTheSession() {
 		boolean timed = this.intervalClock.isSelected();
 		this.turns.setEnabled(!timed);
+		this.playsPerTurn.setEnabled(!timed);
 		this.turnMinutes.setEnabled(timed);
 		this.breakSeconds.setEnabled(timed);
 		this.sessionMinutes.setEnabled(timed);
-		this.countInEveryPass.setEnabled(timed && this.countInEachTurn.isSelected());
+		this.countInEveryPass.setEnabled(this.loops(timed) && this.countInEachTurn.isSelected());
+	}
+
+	// whether a turn plays its block more than once: timed (it loops for its minutes), or more than 1 play per turn
+	private boolean loops(boolean timed) {
+		return (timed || this.playsPerTurn.getValue() > 1);
 	}
 
 	// the session as set, for Start
@@ -183,6 +194,7 @@ class TGPracticePanel {
 		settings.setPool(this.pool.firstUnit(settings.getUnit(), this.measuresPerLine.getValue(), this.linesPerPage.getValue()),
 			this.pool.lastUnit(settings.getUnit(), this.measuresPerLine.getValue(), this.linesPerPage.getValue()));
 		settings.setTurns(this.turns.getValue());
+		settings.setPlaysPerTurn(this.playsPerTurn.getValue());
 		settings.setMeasuresPerLine(this.measuresPerLine.getValue());
 		settings.setLinesPerPage(this.linesPerPage.getValue());
 		settings.setNoConsecutiveRepeats(this.noConsecutiveRepeats.isSelected());
