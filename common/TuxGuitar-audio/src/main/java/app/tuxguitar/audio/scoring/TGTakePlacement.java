@@ -7,6 +7,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.function.IntFunction;
 
+import app.tuxguitar.audio.TGPlayedMeasure;
+import app.tuxguitar.audio.TGTimeline;
 import app.tuxguitar.player.base.MidiNoteSound;
 import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasure;
@@ -50,6 +52,20 @@ public final class TGTakePlacement implements MidiNoteSound.PlayedMeasures {
 		}
 		order.sort(Comparator.comparingInt(i -> clips.get(i).getFirstSample()));
 		return new TGTakePlacement(map(order, i -> measures.get(i).getHeader()), map(order, clips::get));
+	}
+
+	// where a take of the played measures from first to last of the timeline (a stretch without a jump) holds them: each
+	// measure's clip from its first tick played to its last, its audio from the sample of the take where the measure
+	// started playing, at the tempo it played at
+	public static TGTakePlacement of(TGTake take, TGTimeline timeline, int first, int last) {
+		List<TGMeasureHeader> headers = new ArrayList<TGMeasureHeader>();
+		List<TGTakeClip> clips = new ArrayList<TGTakeClip>();
+		for (int index = first; index <= last; index++) {
+			TGPlayedMeasure measure = timeline.get(index);
+			headers.add(measure.getHeader());
+			clips.add(new TGTakeClip(take, measure.getFrom(), measure.getTo(), (int) (timeline.start(index) - timeline.start(first)), measure.getTempo()));
+		}
+		return new TGTakePlacement(headers, clips);
 	}
 
 	// the same placement on copies of its measures' headers, apart from the song's, which may change meanwhile

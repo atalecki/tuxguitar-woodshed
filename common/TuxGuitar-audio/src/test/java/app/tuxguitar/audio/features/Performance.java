@@ -40,11 +40,12 @@ import app.tuxguitar.song.models.TGTrack;
  * the other. Changed by "with <name>'s note <change>" (or "grace note"), "without <name>'s note" (", on string <s>";
  * two notes: "without <name>'s and <name>'s notes"),
  * "and a <note> at <position> +<n> ms for an eighth", ", <c> cents flat"; "<played> on the first pass and <played> on
- * the second"; "an A4 on the third Count In click for an eighth, then <played>".
+ * the second"; "pass by pass: <played>; <played>; ..." (the last on every pass after it); "an A4 on the third Count In click for an eighth, then <played>".
  */
 final class Performance {
 
 	private static final Pattern PASSES = Pattern.compile("(.+) on the first pass and (.+) on the second");
+	private static final Pattern PASS_BY_PASS = Pattern.compile("pass by pass: (.+)");
 	private static final Pattern COUNT_IN = Pattern.compile("an? ([A-G]#?\\d) on the third Count In click for an eighth, then (.+)");
 	private static final Pattern NOTES = Pattern.compile("the notes of track (\\d+)(.*)");
 	private static final Pattern PLAYBACK = Pattern.compile("the notes TuxGuitar plays for track (\\d+)");
@@ -79,9 +80,14 @@ final class Performance {
 		return performance.tones;
 	}
 
-	// what is played on each pass: the same on all, or on the first and on the others
+	// what is played on each pass: the same on all, on the first and on the others, or pass by pass (joined by "; "),
+	// the last on the passes after it
 	private static List<String> passes(String text) {
 		Matcher passes = PASSES.matcher(text);
+		Matcher passByPass = PASS_BY_PASS.matcher(text);
+		if (passByPass.matches()) {
+			return Arrays.asList(passByPass.group(1).split("; "));
+		}
 		return (passes.matches() ? Arrays.asList(passes.group(1), passes.group(2)) : Arrays.asList(text));
 	}
 
@@ -200,15 +206,7 @@ final class Performance {
 
 	// the measures of the stretch as a take of them would hold them
 	private TGTakePlacement placement(int first, int last) {
-		TGTake take = new TGTake(0, new float[0], this.sampleRate);
-		List<TGMeasureHeader> headers = new ArrayList<TGMeasureHeader>();
-		List<TGTakeClip> clips = new ArrayList<TGTakeClip>();
-		for (int index = first; index <= last; index++) {
-			TGPlayedMeasure measure = this.timeline.get(index);
-			headers.add(measure.getHeader());
-			clips.add(new TGTakeClip(take, measure.getFrom(), measure.getTo(), (int) (this.timeline.start(index) - this.timeline.start(first)), measure.getTempo()));
-		}
-		return new TGTakePlacement(headers, clips);
+		return TGTakePlacement.of(new TGTake(0, new float[0], this.sampleRate), this.timeline, first, last);
 	}
 
 	// a tone on the third Count In click before the first measure, for an eighth at its tempo

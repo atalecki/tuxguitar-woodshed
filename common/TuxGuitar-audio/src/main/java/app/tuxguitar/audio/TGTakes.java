@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import app.tuxguitar.audio.scoring.TGTakePlacement;
 import app.tuxguitar.song.models.TGMeasure;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.helpers.TGTakePlayback;
@@ -65,12 +66,11 @@ public final class TGTakes {
 	public static TGTake record(TGTrack track, float[][] samples, TGTimeline timeline, int first, int last, long recordedAt) {
 		TGTake take = new TGTake(track.getNextTakeNumber(), samples, timeline.getSampleRate(), recordedAt);
 		track.setNextTakeNumber(take.getNumber() + 1);
-		for (int i = first; i <= last; i++) {
-			TGPlayedMeasure measure = timeline.get(i);
-			TGMeasure trackMeasure = track.getMeasure(measure.getHeader().getNumber() - 1);
-			trackMeasure.setChosenTake(null);
-			int firstSample = (int) (timeline.start(i) - timeline.start(first));
-			trackMeasure.addTakeClip(new TGTakeClip(take, measure.getFrom(), measure.getTo(), firstSample, measure.getTempo()));
+		TGTakePlacement placement = TGTakePlacement.of(take, timeline, first, last);
+		for (int placed = 0; placed < placement.count(); placed++) {
+			TGMeasure measure = track.getMeasure(placement.indexOf(placed));
+			measure.setChosenTake(null);
+			measure.addTakeClip(placement.getClip(placed));
 		}
 		return take;
 	}
