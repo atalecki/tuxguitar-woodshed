@@ -51,12 +51,12 @@ public class PracticeSteps {
 		this.clickUp = clickUp;
 	}
 
-	@ParameterType("measure|line|page|beat")
+	@ParameterType("measure|line|page|beat|section")
 	public TGPracticeUnitKind unit(String name) {
 		return TGPracticeUnitKind.valueOf(name.toUpperCase(Locale.ROOT));
 	}
 
-	// "lines 1 to 4": the unit numbers from and to; the kind is the unit's
+	// "lines 1 to 4": the unit numbers from and to; the kind is the unit's (beats and sections: measures)
 	@ParameterType("(?:measures|lines|pages) (\\d+) to (\\d+)")
 	public int[] pool(String from, String to) {
 		return new int[] {Integer.parseInt(from), Integer.parseInt(to)};
@@ -166,6 +166,17 @@ public class PracticeSteps {
 	public void thePoolIsTheBlocks(int count, String blocks) {
 		List<TGPracticeBlock> pool = practice.session().getPool();
 		assertEquals(count + " " + blocks, pool.size() + " " + Practice.blocks(pool));
+	}
+
+	// its sections as they read (README, Section): each by its name and its measures, "Lick 2 (5-17)"
+	@Then("interleaved practice's pool is the {int} sections {string}")
+	public void thePoolIsTheSections(int count, String sections) {
+		List<TGPracticeBlock> pool = practice.session().getPool();
+		assertEquals(count + " " + sections, pool.size() + " " + pool.stream().map(block -> section(block.getFrom())).collect(Collectors.joining(", ")));
+	}
+
+	private static String section(TGPracticeUnit section) {
+		return section.getTitle() + " (" + section.getFirst() + "-" + section.getLast() + ")";
 	}
 
 	@Given("I have set interleaved practice's units per block to {int}")
