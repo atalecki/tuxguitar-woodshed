@@ -1,5 +1,6 @@
 package app.tuxguitar.practice;
 
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import app.tuxguitar.util.TGMessagesManager;
@@ -40,6 +41,28 @@ public final class TGPracticeWording {
 
 	public static String turn(TGPracticeTurn turn, Messages messages) {
 		return turn.getStep().map(step -> step(turn, step, messages)).orElseGet(() -> practice(turn, messages));
+	}
+
+	// the turn, and once a pass of the session is scored, that pass's section (named as a turn of interleaved practice
+	// names it) and its score: "Turn 5 of 20: Lick 3 · last: Lick 7 82" (transport.practice.last)
+	public static String turn(TGPracticeTurn turn, Optional<TGPassScore> last, Messages messages) {
+		String worded = turn(turn, messages);
+		return last.map(score -> messages.get("transport.practice.last", new String[] {worded, section(score.getPlan(), messages), String.valueOf(score.getScore())}))
+			.orElse(worded);
+	}
+
+	// the section the plan's turn plays, named as the turn names it: "Line 5", "Measure 2 beat 3", "Lines 4–5", "Lick 14"
+	// (transport.practice.section, beat-section, block-section)
+	public static String section(TGPracticePlan plan, Messages messages) {
+		return worded(new TGPracticeTurn(0, 0, plan), "section", NONE, NONE, messages);
+	}
+
+	// the lines of the rest over the window in the break before the turn: "Rest", the time left ("0:12"), what comes next
+	// ("Next: Line 7"), then, once a pass of the session is scored, its score ("Last: 82", transport.practice.rest-last)
+	public static String[] rest(TGPracticeTurn rest, Optional<TGPassScore> last, Messages messages) {
+		Stream<String> lines = Stream.of(messages.get("transport.practice.rest", NONE), clock(rest.getSecondsLeft()), restNext(rest, messages));
+		Stream<String> scored = last.map(score -> messages.get("transport.practice.rest-last", new String[] {String.valueOf(score.getScore())})).stream();
+		return Stream.concat(lines, scored).toArray(String[]::new);
 	}
 
 	// what the rest over the window says comes next, named as the break names it: "Next: Line 7"
