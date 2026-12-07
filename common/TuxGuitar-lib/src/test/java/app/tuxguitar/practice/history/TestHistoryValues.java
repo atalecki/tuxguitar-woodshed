@@ -53,7 +53,8 @@ public class TestHistoryValues {
 	// the log keeps an entry on one line, its parts apart by tabs
 	@Test
 	public void aScoredMeasureCannotHoldTextThatBreaksALine() {
-		String[][] breaking = {{"a\tb", "Normal"}, {"a\nb", "Normal"}, {"a\rb", "Normal"}, {"0a1b", "No\trmal"}, {"0a1b", "Nor\nmal"}, {"0a1b", "Nor\rmal"}};
+		String[][] breaking = {{"a\tb", "Normal"}, {"a\nb", "Normal"}, {"a\rb", "Normal"}, {"0a1b", "No\trmal"}, {"0a1b", "Nor\nmal"}, {"0a1b", "Nor\rmal"},
+			{"\tab", "Normal"}, {"\nab", "Normal"}, {"\rab", "Normal"}};
 		for (String[] texts : breaking) {
 			assertThrows(IllegalArgumentException.class, () -> TGScoredMeasure.of(1, 0L, 50, 80, 1, texts[0], texts[1]), Arrays.toString(texts));
 		}
@@ -85,6 +86,20 @@ public class TestHistoryValues {
 		assertEquals(scored(2, 1000L, 3).hashCode(), scored(2, 1000L, 3).hashCode());
 		assertNotEquals(scored(2, 1000L, 3), TGScoredMeasure.of(2, 1000L, 12, 55, 3, "ffff", "Strict"));
 		assertNotEquals(scored(2, 1000L, 3), "m2");
+	}
+
+	// one part apart is another scored measure, whichever part it is
+	@Test
+	public void scoredMeasuresOnePartApartAreNotEqual() {
+		TGScoredMeasure scored = TGScoredMeasure.of(2, 1000L, 58, 80, 3, "0a1b", "Normal");
+
+		assertNotEquals(scored, TGScoredMeasure.of(1, 1000L, 58, 80, 3, "0a1b", "Normal"));
+		assertNotEquals(scored, TGScoredMeasure.of(2, 1001L, 58, 80, 3, "0a1b", "Normal"));
+		assertNotEquals(scored, TGScoredMeasure.of(2, 1000L, 59, 80, 3, "0a1b", "Normal"));
+		assertNotEquals(scored, TGScoredMeasure.of(2, 1000L, 58, 81, 3, "0a1b", "Normal"));
+		assertNotEquals(scored, TGScoredMeasure.of(2, 1000L, 58, 80, 4, "0a1b", "Normal"));
+		assertNotEquals(scored, TGScoredMeasure.of(2, 1000L, 58, 80, 3, "0a1c", "Normal"));
+		assertNotEquals(scored, TGScoredMeasure.of(2, 1000L, 58, 80, 3, "0a1b", "Strict"));
 	}
 
 	@Test
@@ -120,5 +135,14 @@ public class TestHistoryValues {
 		assertEquals(TGPractisedMeasure.of(2, DAY, 80, 2500L).hashCode(), TGPractisedMeasure.of(2, DAY, 80, 2500L).hashCode());
 		assertNotEquals(TGPractisedMeasure.of(2, DAY, 80, 2500L), TGPractisedMeasure.of(2, DAY, 80, 2501L));
 		assertNotEquals(TGPractisedMeasure.of(2, DAY, 80, 2500L), "m2");
+	}
+
+	@Test
+	public void practisedMeasuresOnePartApartAreNotEqual() {
+		TGPractisedMeasure practised = TGPractisedMeasure.of(2, DAY, 80, 2500L);
+
+		assertNotEquals(practised, TGPractisedMeasure.of(3, DAY, 80, 2500L));
+		assertNotEquals(practised, TGPractisedMeasure.of(2, DAY.plusDays(1), 80, 2500L));
+		assertNotEquals(practised, TGPractisedMeasure.of(2, DAY, 81, 2500L));
 	}
 }
