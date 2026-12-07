@@ -58,6 +58,15 @@ public class TestPracticeWording {
 		assertEquals("transport.practice.turn(3, 12, transport.practice.turn.line(), 5)", turn(new TGPracticeTurn(3, 12, plan(line(5)))));
 	}
 
+	// "Turn 3 of 12: Line 5 (play 2 of 3)"; a turn of one play says no play
+	@Test
+	public void aCountedTurnOfMoreThanOnePlaySaysWhichPlaySounds() {
+		TGPracticePlan threePlays = new TGPracticePlan(line(5), line(5), TGTempoScale.percent(100), 3, false, 0, false);
+		assertEquals("transport.practice.play(transport.practice.turn(3, 12, transport.practice.turn.line(), 5), 2, 3) | "
+			+ "transport.practice.turn(3, 12, transport.practice.turn.line(), 5)", turn(new TGPracticeTurn(3, 12, threePlays, 2)) + " | "
+			+ turn(new TGPracticeTurn(3, 12, plan(line(5)), 1)));
+	}
+
 	@Test
 	public void aCountedTurnOfABeatNamesItsMeasureAndBeat() {
 		assertEquals("transport.practice.beat-turn(3, 12, 2, 3)", turn(new TGPracticeTurn(3, 12, plan(beat(2, 3)))));

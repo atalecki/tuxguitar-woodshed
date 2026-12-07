@@ -7,7 +7,7 @@ import app.tuxguitar.util.TGMessagesManager;
 /**
  * The words the app shows for practice, looked up in its messages (keys and their arguments) so that it words them in
  * its own language. A turn under the Transport window's position: of interleaved practice, "Turn 3 of 12: Line 5"
- * (transport.practice.turn), with the interval clock "Turn 3: Line 5, 1:42 left" (transport.practice.timed-turn) or in
+ * (transport.practice.turn; of more than one play, "Turn 3 of 12: Line 5 (play 2 of 3)", transport.practice.play), with the interval clock "Turn 3: Line 5, 1:42 left" (transport.practice.timed-turn) or in
  * a break "Break, 0:12 left. Next: Line 7" (transport.practice.break), and the rest over the main window in that break
  * "Next: Line 7" (transport.practice.rest-next) under its clock "0:12", a beat named by its measure and beat
  * (transport.practice.beat-turn, beat-timed-turn, beat-break), a block of more than one unit by its first and last unit,
@@ -108,9 +108,18 @@ public final class TGPracticeWording {
 	// a turn of interleaved practice, counted or timed: its block named as named says, in the keys of its form
 	private static String practice(TGPracticeTurn turn, Messages messages) {
 		if (!turn.isTimed()) {
-			return worded(turn, "turn", new String[] {String.valueOf(turn.getTurn()), String.valueOf(turn.getTurns())}, NONE, messages);
+			return played(turn, worded(turn, "turn", new String[] {String.valueOf(turn.getTurn()), String.valueOf(turn.getTurns())}, NONE, messages), messages);
 		}
 		return timed(turn, (turn.isBreak() ? "break" : "timed-turn"), messages);
+	}
+
+	// a counted turn of more than one play with the play that sounds, "Turn 3 of 12: Line 5 (play 2 of 3)"
+	// (transport.practice.play); of one play, as worded
+	private static String played(TGPracticeTurn turn, String worded, Messages messages) {
+		if (turn.getPlays() > 1) {
+			return messages.get("transport.practice.play", new String[] {worded, String.valueOf(turn.getPlay()), String.valueOf(turn.getPlays())});
+		}
+		return worded;
 	}
 
 	// a timed turn in the key of the name: its number, its block named, the time left

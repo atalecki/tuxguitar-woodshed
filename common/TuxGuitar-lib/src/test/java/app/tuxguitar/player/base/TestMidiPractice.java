@@ -277,6 +277,19 @@ public class TestMidiPractice {
 		assertEquals("turn 1 " + chosen(1).get(0) + " 0 of 3", shown(practice.turn(1000)));
 	}
 
+	// 3 plays per turn: turn 1's Count In from 960, its plays from 4800, 12480 and 20160; turn 2's Count In from 27840
+	@Test
+	public void aCountedTurnOfSeveralPlaysIsReportedWithThePlayItIsIn() throws TGPracticeRefusal {
+		TGPracticeSettings settings = lines();
+		settings.setTurns(2);
+		settings.setPlaysPerTurn(3);
+		MidiPractice practice = practice(settings, 100);
+		practice.follow(960);
+		assertEquals("1 play 1 of 3, 1 play 1 of 3, 1 play 2 of 3, 1 play 3 of 3, 2 play 1 of 3",
+			IntStream.of(1000, 12479, 12480, 27839, 27840).mapToObj(tick -> practice.turn(tick)).map(turn -> turn.getTurn() + " play " + turn.getPlay() + " of " + turn.getPlays())
+				.collect(Collectors.joining(", ")));
+	}
+
 	// all through the break the song plays the next turn's first measure's first tick
 	@Test
 	public void throughTheBreakTheSongTickIsTheNextTurnsFirst() throws TGPracticeRefusal {

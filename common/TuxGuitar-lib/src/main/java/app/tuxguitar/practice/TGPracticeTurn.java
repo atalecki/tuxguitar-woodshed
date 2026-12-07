@@ -5,7 +5,7 @@ import java.util.Optional;
 /**
  * A turn of an interleaved practice session as the app shows it: its number in the session (from 1) and the units its
  * plan plays, from one to another (their kind and numbers; the same unit, when it plays one), and the interleaved
- * click-up step it plays, if any; without the interval clock, the session's number of turns; with it (timed), whether it is
+ * click-up step it plays, if any, and which of its plays (passes) sounds, of how many; without the interval clock, the session's number of turns; with it (timed), whether it is
  * the break before the turn, and the seconds left to the turn's end or in the break, rounded up. The app words it in its
  * own language. Immutable.
  */
@@ -21,13 +21,20 @@ public final class TGPracticeTurn {
 	private final boolean inBreak;
 	private final int secondsLeft;
 	private final Optional<TGClickUpStep> step;
+	private final int play;
+	private final int plays;
 
-	// a turn of a session of so many turns, as planned
+	// a turn of a session of so many turns, as planned, its first play
 	public TGPracticeTurn(int turn, int turns, TGPracticePlan plan) {
-		this(turn, turns, plan, false, 0);
+		this(turn, turns, plan, 1);
 	}
 
-	private TGPracticeTurn(int turn, int turns, TGPracticePlan plan, boolean inBreak, int secondsLeft) {
+	// a turn of a session of so many turns, as planned, during its play given (from 1)
+	public TGPracticeTurn(int turn, int turns, TGPracticePlan plan, int play) {
+		this(turn, turns, plan, false, 0, play);
+	}
+
+	private TGPracticeTurn(int turn, int turns, TGPracticePlan plan, boolean inBreak, int secondsLeft, int play) {
 		this.turn = turn;
 		this.turns = turns;
 		this.from = plan.getFrom();
@@ -35,16 +42,28 @@ public final class TGPracticeTurn {
 		this.inBreak = inBreak;
 		this.secondsLeft = secondsLeft;
 		this.step = plan.getStep();
+		this.play = play;
+		this.plays = plan.getPasses();
 	}
 
 	// a turn of a timed session, as planned, so many seconds before its end
 	public static TGPracticeTurn timed(int turn, TGPracticePlan plan, int secondsLeft) {
-		return new TGPracticeTurn(turn, TIMED, plan, false, secondsLeft);
+		return new TGPracticeTurn(turn, TIMED, plan, false, secondsLeft, 1);
 	}
 
 	// the break before a turn of a timed session, as planned, so many seconds before its end
 	public static TGPracticeTurn inBreak(int turn, TGPracticePlan plan, int secondsLeft) {
-		return new TGPracticeTurn(turn, TIMED, plan, true, secondsLeft);
+		return new TGPracticeTurn(turn, TIMED, plan, true, secondsLeft, 1);
+	}
+
+	// which of its plays sounds, from 1
+	public int getPlay() {
+		return this.play;
+	}
+
+	// how many times the turn plays its units (with the interval clock, as many as its time takes)
+	public int getPlays() {
+		return this.plays;
 	}
 
 	public int getTurn() {

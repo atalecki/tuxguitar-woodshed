@@ -125,19 +125,26 @@ final class MidiPractice {
 		return index;
 	}
 
-	// the session's turn the tick of the sequence is in, as planned; with the interval clock, the seconds left to its end,
-	// or in the break before it
+	// the session's turn the tick of the sequence is in, as planned; without the interval clock, which of its plays it is
+	// in; with it, the seconds left to its end, or in the break before it
 	TGPracticeTurn turn(long tick) {
-		MidiPracticeTurn pass = this.turns.get(this.indexAt(tick));
+		int index = this.indexAt(tick);
+		MidiPracticeTurn pass = this.turns.get(index);
 		TGPracticePlan plan = this.plans.get(pass.getTurn() - 1);
 		if (!this.course.isTimed()) {
-			return new TGPracticeTurn(pass.getTurn(), this.course.getTurns(), plan);
+			return new TGPracticeTurn(pass.getTurn(), this.course.getTurns(), plan, this.play(index));
 		}
 		if (pass.rests(tick)) {
 			return TGPracticeTurn.inBreak(pass.getTurn(), plan, seconds(pass.micros(tick, pass.getCountIn())));
 		}
 		long left = this.turns.stream().filter(laid -> laid.getTurn() == pass.getTurn()).mapToLong(laid -> laid.micros(tick, laid.getEnd())).sum();
 		return TGPracticeTurn.timed(pass.getTurn(), plan, seconds(left));
+	}
+
+	// which play of its turn (from 1) the pass laid at the index is: its turn's passes lie together, in order
+	private int play(int index) {
+		int turn = this.turns.get(index).getTurn();
+		return (int) this.turns.subList(0, index + 1).stream().filter(laid -> laid.getTurn() == turn).count();
 	}
 
 	// whole seconds, rounded up
