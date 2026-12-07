@@ -35,11 +35,12 @@ public class PracticeSteps {
 	private static final String NO_REPEATS = "No consecutive repeats";
 	private static final String CYCLE = "Complete cycle before reshuffle";
 	private static final String EACH_TURN = "Count In before each turn";
+	private static final String WEAK = "Weak measures come up more often";
 	// interleaved practice's rules and options, by name, as the settings set and read them
 	private static final Map<String, BiConsumer<TGPracticeSettings, Boolean>> SET = Map.of(NO_REPEATS, TGPracticeSettings::setNoConsecutiveRepeats, CYCLE,
-		TGPracticeSettings::setCompleteCycle, EACH_TURN, TGPracticeSettings::setCountInEachTurn);
+		TGPracticeSettings::setCompleteCycle, EACH_TURN, TGPracticeSettings::setCountInEachTurn, WEAK, TGPracticeSettings::setScoresWeigh);
 	private static final Map<String, Predicate<TGPracticeSettings>> IS = Map.of(NO_REPEATS, TGPracticeSettings::isNoConsecutiveRepeats, CYCLE,
-		TGPracticeSettings::isCompleteCycle, EACH_TURN, TGPracticeSettings::isCountInEachTurn);
+		TGPracticeSettings::isCompleteCycle, EACH_TURN, TGPracticeSettings::isCountInEachTurn, WEAK, TGPracticeSettings::isScoresWeigh);
 
 	private final AudioWorld world;
 	private final Practice practice;
@@ -187,6 +188,16 @@ public class PracticeSteps {
 	@Then("interleaved practice's units per block is {int}")
 	public void unitsPerBlockIs(int units) {
 		assertEquals(units, practice.settings().getUnitsPerBlock());
+	}
+
+	@Given("I have set interleaved practice's scores averaged to {int}")
+	public void setScoresAveraged(int scores) {
+		practice.settings().setScoresAveraged(scores);
+	}
+
+	@Then("interleaved practice's scores averaged is {int}")
+	public void scoresAveragedIs(int scores) {
+		assertEquals(scores, practice.settings().getScoresAveraged());
 	}
 
 	@Given("I have set interleaved practice's plays per turn to {int}")

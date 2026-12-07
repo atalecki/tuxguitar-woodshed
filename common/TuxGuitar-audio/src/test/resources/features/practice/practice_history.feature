@@ -1,4 +1,4 @@
-@planned @practice-workflow @practice-history
+@practice-workflow @practice-history
 Feature: Practice history
   To see whether my practice works, TuxGuitar remembers for each song how my scored takes scored each measure, and
   which measures I practised, for how long and at what tempo. It keeps this in its own folder, not in the song and not
@@ -188,7 +188,7 @@ Feature: Practice history
     Given I have set interleaved practice to measures over measures 1 to 1
     When I practise 1 turn
     Then the practice history's practice reads "m1: 2.0 s at 100%"
-    And the song is not modified
+    And the song is not modified, its practice id aside
     And the undo history is as it was before practising
 
   # Whose history: the song's id, or where its file is

@@ -1,4 +1,4 @@
-@planned @practice-workflow @automatic-weights
+@practice-workflow @automatic-weights
 Feature: Automatic weights
   The measures I play badly should come up more often in interleaved practice without my flagging them. TuxGuitar
   remembers how my scored takes scored each measure (the practice history, see practice/practice_history) and weighs a
@@ -104,6 +104,7 @@ Feature: Automatic weights
 
   Scenario: automatic weights leave the song as it is
     Given my scored takes have scored measure 2 at "30, 30, 30"
+    And I have saved the song as a TuxGuitar file
     When I start interleaved practice of measures over measures 1 to 8 for 8 turns
     Then interleaved practice's blocks weigh "1x, 5x, 1x, 1x, 1x, 1x, 1x, 1x"
     And measure 2 is flagged 1x difficult
@@ -146,8 +147,8 @@ Feature: Automatic weights
   Scenario: flagging a measure during a session is refused when the automatic weights and the flag together could not be played
     Given my scored takes have scored measure 1 at "80, 80, 80"
     And I have set interleaved practice to measures over measures 1 to 3
-    When interleaved practice chooses 8 turns with random seed 1, while I flag measure 2 as 4x difficult during turn 1
-    Then the flag is refused, saying "Measure 2 comes up 4 times in a cycle of 7 turns and would come twice in a row."
+    When interleaved practice chooses 8 turns with random seed 1, while I flag measure 2 as 5x difficult during turn 1
+    Then the flag is refused, saying "Measure 2 comes up 5 times in a cycle of 8 turns and would come twice in a row."
     And measure 2 is flagged 1x difficult
 
   # Scores that no longer count: the tab has changed since

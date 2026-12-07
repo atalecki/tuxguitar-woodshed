@@ -22,7 +22,7 @@ import app.tuxguitar.song.models.TGMeasureHeader;
 
 /**
  * Interleaved practice in a scenario: the settings as the steps set them, the session started last (or why starting
- * was refused), and the turns it chose, one list of unit numbers per random seed; practising it plays it offline.
+ * was refused; it weighs the measures by the song's practice history, History), and the turns it chose, one list of unit numbers per random seed; practising it plays it offline.
  * Cucumber makes one per scenario and gives it to every step class that takes it.
  */
 public class Practice {
@@ -31,22 +31,24 @@ public class Practice {
 	static final long SEED = 1;
 
 	private final AudioWorld world;
+	private final History history;
 	private final TGPracticeSettings settings = new TGPracticeSettings();
 	private TGPracticeSession session;
 	private final List<List<Integer>> runs = new ArrayList<List<Integer>>();
 
-	public Practice(AudioWorld world) {
+	public Practice(AudioWorld world, History history) {
 		this.world = world;
+		this.history = history;
 	}
 
 	TGPracticeSettings settings() {
 		return this.settings;
 	}
 
-	// starting interleaved practice as set: the session, or the reason it is refused, as the world's refusal (no
-	// playback yet)
+	// starting interleaved practice as set, its measures weighed by the scores the song's practice history holds: the
+	// session, or the reason it is refused, as the world's refusal (no playback yet)
 	void start() {
-		this.session = this.world.start(() -> TGPracticeSession.start(this.settings, this.world.song()));
+		this.session = this.world.start(() -> TGPracticeSession.start(this.settings, this.world.song(), this.history.averages()));
 	}
 
 	// starts the session of so many turns as set, then practises it offline
