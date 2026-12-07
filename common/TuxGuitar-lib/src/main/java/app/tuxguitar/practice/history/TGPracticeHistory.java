@@ -74,6 +74,11 @@ public final class TGPracticeHistory {
 		return of(allScored, allPractised);
 	}
 
+	// whether it holds no entry
+	public boolean isEmpty() {
+		return (this.scored.isEmpty() && this.practised.isEmpty());
+	}
+
 	// the scored measures, in the order kept
 	public List<TGScoredMeasure> getScored() {
 		return this.scored;

@@ -46,6 +46,12 @@ public class TestPracticeHistory {
 	}
 
 	@Test
+	public void aHistoryWithAnEntryOfEitherKindIsNotEmpty() {
+		assertEquals("true false false", TGPracticeHistory.EMPTY.isEmpty() + " " + scores(scored(2, 1000L, 58)).isEmpty() + " "
+			+ practice(practised(2, "2026-03-01", 80, 500L)).isEmpty());
+	}
+
+	@Test
 	public void aScoredMeasureKeptTwiceCountsOnce() {
 		TGScoredMeasure again = TGScoredMeasure.of(2, 1000L, 99, 50, 1, "other", "Strict");
 
