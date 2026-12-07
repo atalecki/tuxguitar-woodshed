@@ -131,4 +131,17 @@ public class TestPracticeSpan {
 		assertEquals("T F F F T", whole(TGPracticeSpan.of(song, measure(1), measure(2))) + " " + whole(beats(1, 1)) + " " + whole(TGPracticeSpan.of(song, beat(1, 1), beat(1, 4)))
 			+ " " + whole(beats(2, 4)) + " " + whole(TGPracticeSpan.of(song, beat(2, 1), beat(2, 4))));
 	}
+
+	// a span is a value: two spans of the same units are equal (one session's same block, chosen in two turns, is one
+	// section), and spans of other units are not: another measure, a beat and a run of beats from it, a measure and its
+	// four beats (the same start and joint, but a joint beat after them)
+	@Test
+	public void spansOfTheSameUnitsAreEqualAndOthersAreNot() throws TGPracticeRefusal {
+		TGPracticeSpan measure = TGPracticeSpan.of(song, measure(2), measure(2));
+
+		assertEquals("true true | false false false false", measure.equals(TGPracticeSpan.of(song, measure(2), measure(2))) + " "
+			+ (measure.hashCode() == TGPracticeSpan.of(song, measure(2), measure(2)).hashCode()) + " | " + measure.equals(TGPracticeSpan.of(song, measure(3), measure(3))) + " "
+			+ beats(2, 1).equals(TGPracticeSpan.of(song, beat(2, 1), beat(2, 2))) + " " + measure.equals(TGPracticeSpan.of(song, beat(2, 1), beat(2, 4))) + " "
+			+ measure.equals(null));
+	}
 }
