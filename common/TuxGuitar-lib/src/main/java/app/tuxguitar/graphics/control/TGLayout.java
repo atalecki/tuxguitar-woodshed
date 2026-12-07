@@ -32,6 +32,7 @@ public abstract class TGLayout {
 	public static final int DISPLAY_MODE_BLACK_WHITE = 0x40;
 	public static final int HIGHLIGHT_PLAYED_BEAT = 0x80;
 	public static final int CONTINUOUS_SCROLL = 0x0100;
+	public static final int PLAY_CURSOR = 0x0200;
 
 	private int style;
 	private float scale;
@@ -306,6 +307,20 @@ public abstract class TGLayout {
 		((TGLyricImpl)measure.getTrackImpl().getLyrics()).paintCurrentNoteBeats(painter,this,measure,measure.getPosX(), measure.getPosY());
 
 		this.playModeEnabled = false;
+	}
+
+	/** The play cursor: a line over the played measure at the play position (song ticks), with the PLAY_CURSOR style. */
+	public void paintPlayCursor(UIPainter painter, TGMeasureImpl measure, long start){
+		if( (this.style & PLAY_CURSOR) != 0 ){
+			UIRectangle staves = measure.getVerticalPosition(this);
+			float x = measure.getPlayCursorX(this, start);
+			painter.setForeground(getResources().getPlayNoteColor());
+			painter.setLineWidth(getLineWidth(2));
+			painter.initPath();
+			painter.moveTo(x, staves.getY());
+			painter.lineTo(x, staves.getY() + staves.getHeight());
+			painter.closePath();
+		}
 	}
 
 	public void fillBackground(UIPainter painter, UIRectangle area) {

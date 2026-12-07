@@ -1388,6 +1388,27 @@ public class TGMeasureImpl extends TGMeasure{
 		return (moveX - beatX);
 	}
 
+	/**
+	 * The x of a play position (song ticks): on a beat when it starts, then in proportion to the time passed towards the
+	 * next beat; from the last beat towards the barline, held there past the measure's end; before every beat, on the first.
+	 */
+	public float getPlayCursorX(TGLayout layout, long start){
+		long toStart = (getStart() + getLength());
+		long at = Math.min(start, toStart);
+		float toX = (getPosX() + getWidth(layout) + getSpacing());
+		float fromX = (getPosX() + getHeaderImpl().getLeftSpacing(layout));
+		for(int i = (countBeats() - 1); i >= 0; i --){
+			TGBeatImpl beat = (TGBeatImpl) getBeat(i);
+			float beatX = (fromX + beat.getPosX() + beat.getSpacing(layout));
+			if( beat.getStart() <= at ){
+				return (beatX + ((toX - beatX) * (at - beat.getStart()) / (toStart - beat.getStart())));
+			}
+			toStart = beat.getStart();
+			toX = beatX;
+		}
+		return toX;
+	}
+
 	public boolean hasTrack(int number){
 		return (getTrack().getNumber() == number);
 	}
