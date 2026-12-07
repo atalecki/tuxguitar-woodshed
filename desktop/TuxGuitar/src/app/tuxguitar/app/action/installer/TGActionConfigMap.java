@@ -127,6 +127,7 @@ import app.tuxguitar.app.action.impl.track.TGOpenTrackTuningDialogAction;
 import app.tuxguitar.app.action.impl.track.TGToggleLyricEditorAction;
 import app.tuxguitar.app.action.impl.transport.TGOpenClickUpDialogAction;
 import app.tuxguitar.app.action.impl.transport.TGOpenPracticeDialogAction;
+import app.tuxguitar.app.action.impl.transport.TGOpenProgressAction;
 import app.tuxguitar.app.action.impl.transport.TGOpenTransportModeDialogAction;
 import app.tuxguitar.app.action.impl.transport.TGSetMetronomeSoundAction;
 import app.tuxguitar.app.action.impl.transport.TGTransportPlayPauseAction;
@@ -661,6 +662,7 @@ public class TGActionConfigMap extends TGActionMap<TGActionConfig> {
 		this.map(TGCustomTemplateDeleteAction.NAME, LOCKABLE | SYNC_THREAD);
 		this.map(TGOpenTransportModeDialogAction.NAME, LOCKABLE | SYNC_THREAD |SHORTCUT);
 		this.map(TGOpenPracticeDialogAction.NAME, LOCKABLE | SYNC_THREAD | SHORTCUT);
+		this.map(TGOpenProgressAction.NAME, LOCKABLE | SYNC_THREAD | SHORTCUT);
 		this.map(TGOpenClickUpDialogAction.NAME, LOCKABLE | SYNC_THREAD | SHORTCUT);
 		this.map(TGOpenMarkerEditorAction.NAME, LOCKABLE | SYNC_THREAD |SHORTCUT);
 		this.map(TGOpenTransposeDialogAction.NAME, LOCKABLE | SYNC_THREAD |DISABLE_ON_PLAY | SHORTCUT);

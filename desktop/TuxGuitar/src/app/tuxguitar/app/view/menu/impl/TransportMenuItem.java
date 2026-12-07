@@ -1,6 +1,7 @@
 package app.tuxguitar.app.view.menu.impl;
 
 import app.tuxguitar.app.TuxGuitar;
+import app.tuxguitar.app.action.impl.transport.TGOpenProgressAction;
 import app.tuxguitar.app.action.impl.transport.TGOpenTransportModeDialogAction;
 import app.tuxguitar.app.action.impl.transport.TGTransportPlayPauseAction;
 import app.tuxguitar.app.action.impl.transport.TGTransportSetLoopEHeaderAction;
@@ -74,6 +75,9 @@ public class TransportMenuItem extends TGMenuItem {
 		//--MODE--
 		this.mode = this.named(this.transportMenuItem.getMenu().createActionItem(), "transport.mode", TGOpenTransportModeDialogAction.NAME, null);
 		this.mode.addSelectionListener(this.createActionProcessor(TGOpenTransportModeDialogAction.NAME));
+
+		//--PROGRESS (it only reads: there whatever plays)--
+		this.actionItem(this.transportMenuItem.getMenu().createActionItem(), "transport.progress", TGOpenProgressAction.NAME, null);
 
 		//--INTERLEAVED CLICK-UP'S STEPS (Play Mode starts it)--
 		this.repeatStep = this.actionItem(this.transportMenuItem.getMenu().createActionItem(), "transport.repeat-step", TGTransportStepAction.NAME_REPEAT, null);
