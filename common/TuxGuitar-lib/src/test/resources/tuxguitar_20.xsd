@@ -476,6 +476,17 @@
               <xs:element name="TGChannel" type="channelType" minOccurs ="1" maxOccurs="16"/>
               <xs:element name="TGMeasureHeader" type="measureHeaderType" minOccurs ="1" maxOccurs="unbounded"/>
               <xs:element name="TGTrack" type="trackType" minOccurs ="1" maxOccurs="unbounded"/>
+              <xs:element name="progressId" minOccurs="0" maxOccurs="1">
+                <xs:annotation><xs:documentation>
+                The id the song's practice history is kept under, in TuxGuitar's own folder: written only for a song
+                that has one. Readers that do not know it ignore it, so the format stays 2.0
+                </xs:documentation></xs:annotation>
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:pattern value="[A-Za-z0-9\-]{1,64}"/>
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
             </xs:sequence>
           </xs:complexType>
         </xs:element>

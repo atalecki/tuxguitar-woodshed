@@ -32,6 +32,8 @@ public abstract class TGSong {
 	private List<TGTrack> tracks;
 	private List<TGMeasureHeader> measureHeaders;
 	private List<TGChannel> channels;
+	// the id its practice history is kept under (app.tuxguitar.practice.history.TGProgressIds); null: none yet
+	private String progressId;
 
 	public TGSong() {
 		this.name = new String();
@@ -118,6 +120,16 @@ public abstract class TGSong {
 
 	public void setComments(String comments) {
 		this.comments = comments;
+	}
+
+	// the id the song's practice history is kept under, saved with it in a TuxGuitar file; null: it has none yet. Not
+	// part of what the song plays or shows: giving it one is no edit
+	public String getProgressId() {
+		return this.progressId;
+	}
+
+	public void setProgressId(String progressId) {
+		this.progressId = progressId;
 	}
 
 	public int countMeasureHeaders(){
@@ -241,6 +253,7 @@ public abstract class TGSong {
 		this.setWriter(song.getWriter());
 		this.setTranscriber(song.getTranscriber());
 		this.setComments(song.getComments());
+		this.setProgressId(song.getProgressId());
 		Iterator<TGMeasureHeader> headers = song.getMeasureHeaders();
 		while(headers.hasNext()){
 			TGMeasureHeader header = headers.next();

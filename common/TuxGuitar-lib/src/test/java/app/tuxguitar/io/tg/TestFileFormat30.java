@@ -222,6 +222,14 @@ public class TestFileFormat30 {
 			clips(measure(reopened, 2, 1)) + " | " + clips(measure(reopened, 2, 3)) + " | take " + measure(reopened, 2, 3).getChosenTake().getNumber());
 	}
 
+	// the id the song's practice history is kept under is saved in format 3.0 as in 2.0
+	@Test
+	public void aSongWithAudioKeepsItsProgressId() throws Exception {
+		this.song.setProgressId("at-722e9114798aef4933462a976b64601f");
+
+		assertEquals("at-722e9114798aef4933462a976b64601f", reopened().getProgressId());
+	}
+
 	// takes are shared, never copied: one take in two measures, and in a cloned track, is one take after reopening
 	@Test
 	public void aTakeSharedByMeasuresAndTracksStaysShared() throws Exception {

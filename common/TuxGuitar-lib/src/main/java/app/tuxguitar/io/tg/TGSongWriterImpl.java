@@ -158,6 +158,10 @@ public class TGSongWriterImpl extends TGStream implements TGSongWriter {
 		while (tracks.hasNext()) {
 			this.writeTrack(tracks.next(), this.addNode(nodeSong, TAG_TGTRACK));
 		}
+		// the id of the song's practice history, for a song that has one: after all an older reader reads, which ignores it
+		if (song.getProgressId() != null) {
+			this.addNode(nodeSong, TAG_PROGRESS_ID, song.getProgressId());
+		}
 	}
 
 	private void writeChannel(TGChannel channel, Node nodeChannel) {

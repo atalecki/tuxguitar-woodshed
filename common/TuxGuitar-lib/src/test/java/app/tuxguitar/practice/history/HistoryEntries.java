@@ -18,6 +18,11 @@ final class HistoryEntries {
 	private HistoryEntries() {
 	}
 
+	// the text so many times over
+	static String times(String text, int count) {
+		return String.join("", Collections.nCopies(count, text));
+	}
+
 	static TGScoredMeasure scored(int measure, long when, int score) {
 		return TGScoredMeasure.of(measure, when, score, 100, 1, TAB, "Normal");
 	}
