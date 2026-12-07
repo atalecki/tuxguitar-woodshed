@@ -24,6 +24,7 @@ import app.tuxguitar.app.system.language.TGLanguageManager;
 import app.tuxguitar.app.system.properties.TGPropertiesAdapter;
 import app.tuxguitar.app.system.variables.TGVarAdapter;
 import app.tuxguitar.app.tools.scale.ScaleManager;
+import app.tuxguitar.app.transport.TGPracticeJournalAdapter;
 import app.tuxguitar.app.transport.TGTransportListener;
 import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.util.TGClassLoader;
@@ -115,6 +116,7 @@ public class TuxGuitar {
 		TGErrorAdapter.initialize(this.context);
 		TGPropertiesAdapter.initialize(this.context);
 		TGVarAdapter.initialize(this.context);
+		TGPracticeJournalAdapter.initialize(this.context);
 		TGLogAdapter.applySettings(this.context);
 	}
 
