@@ -1,5 +1,6 @@
 package app.tuxguitar.editor.action.transport;
 
+import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.player.base.MidiPlayerException;
 import app.tuxguitar.practice.TGClickUpLadder;
@@ -39,7 +40,7 @@ public class TGTransportClickUpAction extends TGTransportStartAction<TGClickUpSe
 		return settings;
 	}
 
-	protected void start(TGClickUpSettings settings, TGSong song, MidiPlayer player) throws TGPracticeRefusal, MidiPlayerException {
+	protected void start(TGActionContext context, TGClickUpSettings settings, TGSong song, MidiPlayer player) throws TGPracticeRefusal, MidiPlayerException {
 		player.practise(TGClickUpLadder.of(settings, song).course(player.getCountDown()::clicks));
 	}
 }
