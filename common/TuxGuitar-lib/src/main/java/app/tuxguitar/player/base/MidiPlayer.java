@@ -21,6 +21,7 @@ import app.tuxguitar.practice.TGPracticeSteps;
 import app.tuxguitar.practice.TGPracticeTurn;
 import app.tuxguitar.practice.TGPracticeUnderWay;
 import app.tuxguitar.practice.TGTempoScale;
+import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGBeat;
 import app.tuxguitar.song.models.TGChannel;
@@ -204,7 +205,7 @@ public class MidiPlayer{
 		}
 		this.runLocked(() -> {
 			this.stop();
-			this.practice = new MidiPractice(course, this.getSong());
+			this.practice = new MidiPractice(course, this.getSong(), TGPracticeJournal.getInstance(this.context).sink(this.getSong()));
 			TGPracticeUnderWay.getInstance(this.context).begin(course);
 		});
 		this.play();
@@ -466,12 +467,14 @@ public class MidiPlayer{
 		return itself;
 	}
 
-	// a session that ended stops the player (an edit ends it); else its next turn is added once the one before has
-	// started
+	// a session that ended stops the player (an edit ends it); else the practice history is told the measures that
+	// have sounded (its journal's sink for the song, as the session started), and its next turn is added once the one
+	// before has started
 	private void followPractice() throws MidiPlayerException {
 		if( this.practice != null && this.practice.getCourse().isEnded() ){
 			this.stop();
 		} else if( this.practice != null ){
+			this.practice.sounded(this.tickPosition);
 			this.practice.follow(this.getSequencer().getScheduledTickPosition());
 		}
 	}
@@ -559,9 +562,18 @@ public class MidiPlayer{
 
 				return;
 			}
+			this.soundedToTheEnd();
 			this.reset();
 		} finally {
 			this.unlock();
+		}
+	}
+
+	// a session whose sequence has played to its end (the play loop last looked a moment before it): the measures up to
+	// there have sounded
+	private void soundedToTheEnd() {
+		if( this.practice != null ){
+			this.practice.soundedToTheEnd();
 		}
 	}
 

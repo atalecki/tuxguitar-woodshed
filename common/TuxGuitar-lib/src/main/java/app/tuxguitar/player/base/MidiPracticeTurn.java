@@ -1,5 +1,6 @@
 package app.tuxguitar.player.base;
 
+import app.tuxguitar.practice.TGPracticeSink;
 import app.tuxguitar.practice.TGPracticeSpan;
 import app.tuxguitar.practice.TGTempoScale;
 import app.tuxguitar.song.models.TGDuration;
@@ -132,6 +133,18 @@ public final class MidiPracticeTurn {
 	// the song's tick its tick plays: its span's start all through its break and Count In
 	public long songTick(long tick) {
 		return Math.max(this.span.getStart(), tick - this.getMove());
+	}
+
+	// tells the sink each measure whose part in its span (what it plays of the measure) ended after the first tick of
+	// the sequence, at the second at the latest: that part sounded to its end, at its tempo scale. Its break and Count
+	// In are no measure's
+	void sounded(long after, long upTo, TGPracticeSink sink) {
+		for (TGMeasureHeader header : this.span.headers()) {
+			long end = this.span.startIn(header) + this.span.ticksIn(header) + this.getMove();
+			if (end > after && end <= upTo) {
+				sink.sounded(header, this.span.ticksIn(header), this.scale);
+			}
+		}
 	}
 
 	// the microseconds from the tick to the one given, at its tempo scale, of what it plays between them: its break and

@@ -9,6 +9,7 @@ import java.util.function.ToIntBiFunction;
 
 import app.tuxguitar.practice.TGPracticeCourse;
 import app.tuxguitar.practice.TGPracticePlan;
+import app.tuxguitar.practice.TGPracticeSink;
 import app.tuxguitar.practice.TGPracticeSpan;
 import app.tuxguitar.practice.TGPracticeSteps;
 import app.tuxguitar.practice.TGPracticeTurn;
@@ -38,12 +39,21 @@ final class MidiPractice {
 	private final List<TGPracticePlan> plans = new ArrayList<TGPracticePlan>();
 	// adds a pass to the sequence; true for its first
 	private BiConsumer<MidiPracticeTurn, Boolean> sequence;
+	// what is told the measures that have sounded, and the tick of the sequence up to which it was told
+	private final TGPracticeSink sink;
+	private long told;
 
 	// the course's turns, one plan each, each Count In as many clicks as the course says; one course for the session, so
 	// a pause does not count in its time
 	MidiPractice(TGPracticeCourse course, TGSong song) {
+		this(course, song, TGPracticeSink.NONE);
+	}
+
+	// as above, the sink told each measure a pass has sounded to the end of what it plays of it (sounded)
+	MidiPractice(TGPracticeCourse course, TGSong song, TGPracticeSink sink) {
 		this.course = course;
 		this.song = song;
+		this.sink = sink;
 	}
 
 	TGPracticeCourse getCourse() {
@@ -72,12 +82,28 @@ final class MidiPractice {
 		List<MidiPracticeTurn> again = new ArrayList<MidiPracticeTurn>(this.turns.subList(from, this.turns.size()));
 		this.turns.clear();
 		this.sequence = sequence;
+		this.told = tick;
 		MidiPracticeTurn first = again.get(0);
 		this.lay(first.again(tick, this.course.clicks(first.getFirst())));
 		for (MidiPracticeTurn turn : again.subList(1, again.size())) {
 			this.lay(turn.from(this.last().getEnd()));
 		}
 		this.publish();
+	}
+
+	// the sequence has sounded up to the tick: the sink is told each measure a pass played, since it was last told, to
+	// the end of what it plays of it (MidiPracticeTurn.sounded). A measure cut short (Stop, Pause, a move of the
+	// position) never gets there; a paused pass plays again in a new sequence, told from its start
+	void sounded(long tick) {
+		for (MidiPracticeTurn pass : this.turns) {
+			pass.sounded(this.told, tick, this.sink);
+		}
+		this.told = Math.max(this.told, tick);
+	}
+
+	// the sequence has sounded to its end: to the end of the pass laid last
+	void soundedToTheEnd() {
+		this.sounded(this.last().getEnd());
 	}
 
 	// the sequence has played up to the tick: once the last turn laid has started (the course told), the next is laid,
