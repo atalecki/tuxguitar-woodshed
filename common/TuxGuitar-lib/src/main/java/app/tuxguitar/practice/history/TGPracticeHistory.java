@@ -9,7 +9,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalDouble;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -116,11 +115,9 @@ public final class TGPracticeHistory {
 		return (measure >= from && measure <= to);
 	}
 
-	// the day of those entries: the average of the scores, the tempos' average, each counted by its time, the time
+	// the day of those entries: the average of the scores, the top tempo practised at, the time practised
 	private static TGPracticeDay day(LocalDate date, List<TGScoredMeasure> scored, List<TGPractisedMeasure> practised) {
-		long millis = practised.stream().mapToLong(TGPractisedMeasure::getMillis).sum();
-		double tempoTime = practised.stream().mapToDouble(entry -> (double) entry.getTempoPercent() * entry.getMillis()).sum();
-		return new TGPracticeDay(date, scored.stream().mapToInt(TGScoredMeasure::getScore).average(),
-			(practised.isEmpty() ? OptionalDouble.empty() : OptionalDouble.of(tempoTime / millis)), millis);
+		return new TGPracticeDay(date, scored.stream().mapToInt(TGScoredMeasure::getScore).average(), practised.stream().mapToInt(TGPractisedMeasure::getTempoPercent).max(),
+			practised.stream().mapToLong(TGPractisedMeasure::getMillis).sum());
 	}
 }

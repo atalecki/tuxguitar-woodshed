@@ -184,13 +184,13 @@ public class HistorySteps {
 	}
 
 	// a whole number, halves up; "-" for none
-	private static String rounded(OptionalDouble value, String unit) {
-		return (value.isPresent() ? Math.round(value.getAsDouble()) + unit : "-");
+	private static String rounded(OptionalDouble value) {
+		return (value.isPresent() ? String.valueOf(Math.round(value.getAsDouble())) : "-");
 	}
 
 	// "2026-03-01: score 60, tempo 80%, 2.0 min"
 	private static String reading(TGPracticeDay day) {
-		return day.getDate() + ": score " + rounded(day.getScore(), "") + ", tempo " + rounded(day.getTempoPercent(), "%") + ", "
+		return day.getDate() + ": score " + rounded(day.getScore()) + ", tempo " + (day.getTempoPercent().isPresent() ? day.getTempoPercent().getAsInt() + "%" : "-") + ", "
 			+ String.format(Locale.ROOT, "%.1f", day.getMillis() / 60000.0) + " min";
 	}
 

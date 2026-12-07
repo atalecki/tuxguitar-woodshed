@@ -163,12 +163,12 @@ public class TestPracticeHistory {
 		assertEquals("2026-03-01: score 60.333333333333336, tempo -, 0 ms | 2026-03-03: score 90.0, tempo -, 0 ms", trend(history, 1, 8, UTC));
 	}
 
-	// a day's time is what was practised that day, its tempo each tempo by the time practised at it
+	// a day's time is what was practised that day, its tempo the top tempo practised at, however briefly
 	@Test
-	public void aDaysTempoCountsEachTempoByItsTime() {
+	public void aDaysTempoIsTheTopTempoPractisedThatDay() {
 		TGPracticeHistory history = practice(practised(2, "2026-03-02", 80, 60000L), practised(2, "2026-03-01", 60, 90000L), practised(3, "2026-03-01", 100, 30000L));
 
-		assertEquals("2026-03-01: score -, tempo 70.0, 120000 ms | 2026-03-02: score -, tempo 80.0, 60000 ms", trend(history, 1, 8, UTC));
+		assertEquals("2026-03-01: score -, tempo 100, 120000 ms | 2026-03-02: score -, tempo 80, 60000 ms", trend(history, 1, 8, UTC));
 	}
 
 	@Test
@@ -176,10 +176,10 @@ public class TestPracticeHistory {
 		TGPracticeHistory history = TGPracticeHistory.of(List.of(scored(2, noon("2026-03-01"), 40), scored(5, noon("2026-03-01"), 80)),
 			List.of(practised(2, "2026-03-01", 60, 60000L), practised(5, "2026-03-01", 100, 60000L), practised(5, "2026-03-02", 100, 30000L)));
 
-		assertEquals("2026-03-01: score 60.0, tempo 80.0, 120000 ms | 2026-03-02: score -, tempo 100.0, 30000 ms", trend(history, 1, 8, UTC));
-		assertEquals("2026-03-01: score 80.0, tempo 100.0, 60000 ms | 2026-03-02: score -, tempo 100.0, 30000 ms", trend(history, 5, 8, UTC));
-		assertEquals("2026-03-01: score 40.0, tempo 60.0, 60000 ms", trend(history, 2, 2, UTC));
-		assertEquals("2026-03-01: score 40.0, tempo 60.0, 60000 ms", trend(history, 1, 4, UTC));
+		assertEquals("2026-03-01: score 60.0, tempo 100, 120000 ms | 2026-03-02: score -, tempo 100, 30000 ms", trend(history, 1, 8, UTC));
+		assertEquals("2026-03-01: score 80.0, tempo 100, 60000 ms | 2026-03-02: score -, tempo 100, 30000 ms", trend(history, 5, 8, UTC));
+		assertEquals("2026-03-01: score 40.0, tempo 60, 60000 ms", trend(history, 2, 2, UTC));
+		assertEquals("2026-03-01: score 40.0, tempo 60, 60000 ms", trend(history, 1, 4, UTC));
 		assertEquals("", trend(history, 3, 4, UTC));
 	}
 
@@ -196,6 +196,6 @@ public class TestPracticeHistory {
 	public void aDayReadsBackWhatItHolds() {
 		TGPracticeDay day = TGPracticeHistory.of(List.of(scored(2, noon("2026-03-01"), 40)), List.of(practised(2, "2026-03-01", 60, 60000L))).days(1, 8, UTC).get(0);
 
-		assertEquals("2026-03-01 OptionalDouble[40.0] OptionalDouble[60.0] 60000", day.getDate() + " " + day.getScore() + " " + day.getTempoPercent() + " " + day.getMillis());
+		assertEquals("2026-03-01 OptionalDouble[40.0] OptionalInt[60] 60000", day.getDate() + " " + day.getScore() + " " + day.getTempoPercent() + " " + day.getMillis());
 	}
 }

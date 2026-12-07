@@ -279,13 +279,13 @@ Feature: Practice history
     When I read the progress of measures 1 to 8
     Then the trend reads "2026-03-01: score 60, tempo -, 0.0 min | 2026-03-03: score 90, tempo -, 0.0 min"
 
-  # the tempo of a day is the tempo of its practice, each tempo counted by the time practised at it
-  Scenario: a day's minutes are the time practised that day, its tempo the tempo practised at
+  # the tempo of a day is the top tempo practised that day, however briefly
+  Scenario: a day's minutes are the time practised that day, its tempo the top tempo practised at
     Given on 2026-03-01 I practised measure 2 for 90 seconds at 60%
     And on 2026-03-01 I practised measure 3 for 30 seconds at 100%
     And on 2026-03-02 I practised measure 2 for 60 seconds at 80%
     When I read the progress of measures 1 to 8
-    Then the trend reads "2026-03-01: score -, tempo 70%, 2.0 min | 2026-03-02: score -, tempo 80%, 1.0 min"
+    Then the trend reads "2026-03-01: score -, tempo 100%, 2.0 min | 2026-03-02: score -, tempo 80%, 1.0 min"
 
   Scenario Outline: the trend of <measures> counts those measures only
     Given on 2026-03-01 my scored takes scored measure 2 at "40"
@@ -298,7 +298,7 @@ Feature: Practice history
 
     Examples:
       | measures        | trend                                                                                         |
-      | measures 1 to 8 | 2026-03-01: score 60, tempo 80%, 2.0 min \| 2026-03-02: score -, tempo 100%, 0.5 min          |
+      | measures 1 to 8 | 2026-03-01: score 60, tempo 100%, 2.0 min \| 2026-03-02: score -, tempo 100%, 0.5 min         |
       | measures 5 to 8 | 2026-03-01: score 80, tempo 100%, 1.0 min \| 2026-03-02: score -, tempo 100%, 0.5 min         |
       | measures 2 to 2 | 2026-03-01: score 40, tempo 60%, 1.0 min                                                      |
       | measures 3 to 4 |                                                                                               |

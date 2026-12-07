@@ -942,8 +942,8 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   measures, the measures before the first marker first without a title. The **trend** of a range of measures (the
   whole song, a section or a measure): one point per day that has a scored or a practised measure of that range, in
   order of the days: the **score**, the average of that day's scored measures of the range (whether they still count
-  or not: it is what I played then), the **tempo**, the average tempo of that day's practised measures of the range,
-  each counted by how long it sounded, and the **minutes** practised that day. **Trend reading**: the days joined by
+  or not: it is what I played then), the **tempo**, the top tempo of that day's practised measures of the range,
+  however briefly it sounded, and the **minutes** practised that day. **Trend reading**: the days joined by
   ` | `, each `<date>: score <n>, tempo <n>%, <minutes, to a tenth> min`, numbers rounded, halves up; `-` for a score
   or a tempo the day has none of; `""` for no day. A scored measure's day is the day it was scored, by my clock.
 
