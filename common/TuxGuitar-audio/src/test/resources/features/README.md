@@ -946,6 +946,12 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   however briefly it sounded, and the **minutes** practised that day. **Trend reading**: the days joined by
   ` | `, each `<date>: score <n>, tempo <n>%, <minutes, to a tenth> min`, numbers rounded, halves up; `-` for a score
   or a tempo the day has none of; `""` for no day. A scored measure's day is the day it was scored, by my clock.
+  What is **selected** in Progress is the whole song (at first), a marker's section or one measure; its **summary** is
+  the time practised on all its days, the **best tempo** (the top tempo of any day) and the **latest score** (the
+  score of the last day that has one). How the map and the chart look (a cell per measure with its band's number on
+  it, rows that wrap, the two lines on one percent axis over the minutes' bars) is lib's `TGProgressMapLook`,
+  `TGProgressLegend` and `TGProgressChartLook`, checked by lib's unit tests, not by scenarios; the window is on the
+  UAT page `practice-progress`.
 
 ### Scoring
 
