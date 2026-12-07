@@ -10,6 +10,8 @@ package app.tuxguitar.practice;
  * interval clock (off until turned on), which times the session instead of counting its turns (TGPracticeClock): a
  * turn's minutes, a break's seconds, a session's minutes; whether a Count In comes before every pass of a turn or
  * only its first; and, without the clock, the plays per turn (1 until changed): the passes a turn plays its block.
+ * And whether the measures' scores weigh them (weak measures come up more often: on until turned off) and how many of
+ * a measure's last scores are averaged for it (3 until changed, from 1 to 10).
  */
 public class TGPracticeSettings {
 
@@ -18,6 +20,9 @@ public class TGPracticeSettings {
 	public static final int DEFAULT_TURN_MINUTES = 3;
 	public static final int DEFAULT_BREAK_SECONDS = 30;
 	public static final int DEFAULT_SESSION_MINUTES = 30;
+	public static final int DEFAULT_SCORES_AVERAGED = 3;
+	public static final int MIN_SCORES_AVERAGED = 1;
+	public static final int MAX_SCORES_AVERAGED = 10;
 
 	private TGPracticeUnitKind unit = TGPracticeUnitKind.MEASURE;
 	private int unitsPerBlock = 1;
@@ -37,6 +42,8 @@ public class TGPracticeSettings {
 	private int sessionMinutes = DEFAULT_SESSION_MINUTES;
 	private boolean countInEveryPass;
 	private int playsPerTurn = 1;
+	private boolean scoresWeigh = true;
+	private int scoresAveraged = DEFAULT_SCORES_AVERAGED;
 
 	public TGPracticeUnitKind getUnit() {
 		return this.unit;
@@ -186,5 +193,23 @@ public class TGPracticeSettings {
 
 	public void setPlaysPerTurn(int playsPerTurn) {
 		this.playsPerTurn = playsPerTurn;
+	}
+
+	// whether a measure's scores weigh it (its automatic weight): weak measures come up more often
+	public boolean isScoresWeigh() {
+		return this.scoresWeigh;
+	}
+
+	public void setScoresWeigh(boolean scoresWeigh) {
+		this.scoresWeigh = scoresWeigh;
+	}
+
+	// how many of a measure's last scores are averaged for its automatic weight
+	public int getScoresAveraged() {
+		return this.scoresAveraged;
+	}
+
+	public void setScoresAveraged(int scoresAveraged) {
+		this.scoresAveraged = scoresAveraged;
 	}
 }
