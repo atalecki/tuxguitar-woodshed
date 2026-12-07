@@ -3,6 +3,7 @@ package app.tuxguitar.app.view.dialog.transport;
 import app.tuxguitar.app.view.controller.TGViewContext;
 import app.tuxguitar.document.TGDocumentManager;
 import app.tuxguitar.editor.action.transport.TGTransportPractiseAction;
+import app.tuxguitar.practice.TGPracticeSections;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeUnitKind;
@@ -15,7 +16,8 @@ import app.tuxguitar.ui.widget.UISpinner;
 import app.tuxguitar.ui.widget.UIWindow;
 
 /**
- * Transport > Play Mode > Interleaved Practice: what a turn plays (measures, lines, pages or beats), the units per block
+ * Transport > Play Mode > Interleaved Practice: what a turn plays (measures, lines, pages or beats, or in a song with
+ * markers its marked sections, each from a marker to the next, the pool those its measures reach into), the units per block
  * (a turn plays a block of so many units in a row, labelled by the unit, "Measures per block"; only this mode has it,
  * not Interleaved Click-Up), the session's tempo (given in percent of the written tempo or in bpm, as Click-Up's ladder
  * is; choosing the other way gives the value anew, read against the pool's first measure; each turn's first measure
@@ -76,7 +78,7 @@ class TGPracticePanel {
 
 	void build() {
 		TGPracticeSettings last = TGTransportPractiseAction.getLastSettings(this.context.getContext());
-		this.unit = this.form.units(1, "transport.practice.unit", last.getUnit());
+		this.unit = this.form.units(1, "transport.practice.unit", TGPracticeSections.kinds(this.song()), last.getUnit());
 		this.unitsPerBlock = this.form.blockSpinner(2, last.getUnitsPerBlock(), 1, MOST);
 		this.tempoMode = this.form.tempoModes(3, last.getTempoMode());
 		this.tempo = this.form.spinner(4, "transport.practice.tempo", last.getTempo(), 1, MOST);

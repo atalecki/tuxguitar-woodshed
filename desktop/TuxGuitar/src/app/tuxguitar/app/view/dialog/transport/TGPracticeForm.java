@@ -1,5 +1,6 @@
 package app.tuxguitar.app.view.dialog.transport;
 
+import java.util.List;
 import java.util.function.Function;
 
 import app.tuxguitar.app.TuxGuitar;
@@ -40,13 +41,14 @@ final class TGPracticeForm {
 		this.panel.setLayout(this.layout);
 	}
 
-	// the unit kinds (a measure, a line, a page, a beat), the one given chosen
-	UIDropDownSelect<TGPracticeUnitKind> units(int row, String key, TGPracticeUnitKind chosen) {
+	// the unit kinds given (a measure, a line, a page, a beat, with markers in the song a marked section), the one given
+	// chosen, or a measure when it is not among them (the last start's marked section, in a song without a marker)
+	UIDropDownSelect<TGPracticeUnitKind> units(int row, String key, List<TGPracticeUnitKind> kinds, TGPracticeUnitKind chosen) {
 		this.units = this.dropDown(row, key);
-		for (TGPracticeUnitKind kind : TGPracticeUnitKind.values()) {
+		for (TGPracticeUnitKind kind : kinds) {
 			this.units.addItem(new UISelectItem<TGPracticeUnitKind>(TuxGuitar.getProperty("transport.practice.unit." + kind.getName()), kind));
 		}
-		this.units.setSelectedValue(chosen);
+		this.units.setSelectedValue(kinds.contains(chosen) ? chosen : TGPracticeUnitKind.MEASURE);
 		return this.units;
 	}
 

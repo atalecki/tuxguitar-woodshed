@@ -59,7 +59,7 @@ class TGClickUpPanel {
 
 	void build() {
 		TGClickUpSettings last = TGTransportClickUpAction.getLastSettings(this.context.getContext());
-		this.unit = this.form.units(1, "transport.click-up.unit", last.getUnit());
+		this.unit = this.form.units(1, "transport.click-up.unit", TGPracticeUnitKind.sized(), last.getUnit());
 		this.measuresPerLine = this.spinner(2, "transport.practice.measures-per-line", last.getMeasuresPerLine());
 		this.linesPerPage = this.spinner(3, "transport.practice.lines-per-page", last.getLinesPerPage());
 		this.tempoMode = this.form.tempoModes(4, last.getTempoMode());
