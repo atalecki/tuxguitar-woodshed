@@ -201,6 +201,48 @@ public class TestPracticeJournal {
 		assertEquals("[" + HistoryEntries.scored(1, 1000, 80) + "]", scores());
 	}
 
+	// a store that takes its time over each add
+	private TGPracticeHistoryStore slow() {
+		return new TGPracticeHistoryStore() {
+			public TGPracticeHistory read(String id) throws IOException {
+				return store.read(id);
+			}
+
+			public void add(String id, TGPracticeHistory entries) throws IOException {
+				try {
+					Thread.sleep(300);
+				} catch (InterruptedException e) {
+					throw new IOException(e);
+				}
+				store.add(id, entries);
+			}
+		};
+	}
+
+	// before TuxGuitar ends: all that was handed over is in the store once draining returns
+	@Test
+	public void drainingWaitsUntilAllThatWasHandedOverIsKept() {
+		journal.setStore(slow());
+		journal.add(song, HistoryEntries.scores(HistoryEntries.scored(1, 1000, 80)));
+
+		journal.drain();
+
+		assertEquals("[" + HistoryEntries.scored(1, 1000, 80) + "]", store.kept.get(song.getProgressId()).scores(1).toString());
+	}
+
+	// TuxGuitar ends all the same: a drain interrupted gives up without an error, and stays interrupted
+	@Test
+	public void aDrainInterruptedGivesUpAndStaysInterrupted() {
+		journal.setStore(slow());
+		journal.add(song, HistoryEntries.scores(HistoryEntries.scored(1, 1000, 80)));
+		Thread.currentThread().interrupt();
+
+		journal.drain();
+
+		assertTrue(store.kept.isEmpty());
+		assertTrue(Thread.interrupted());
+	}
+
 	@Test
 	public void aReadInterruptedSaysSoAndStaysInterrupted() {
 		journal.setStore(store);

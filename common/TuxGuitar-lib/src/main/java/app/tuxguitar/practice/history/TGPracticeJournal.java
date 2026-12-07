@@ -98,6 +98,16 @@ public final class TGPracticeJournal {
 		}
 	}
 
+	// waits until all that was handed over before is kept (or lost, with its warning): what TuxGuitar does before it
+	// ends, since ending does not wait for the journal's thread. Interrupted, it gives up with a warning in the log
+	public void drain() {
+		try {
+			await(this.keeper.submit(() -> TGPracticeHistory.EMPTY));
+		} catch (IOException failed) {
+			LOG.warn("the practice history may not be whole: " + failed.getMessage(), failed);
+		}
+	}
+
 	// hands the entries over to the song's history
 	public void add(TGSong song, TGPracticeHistory entries) {
 		this.add(song, this.places.apply(song), entries);
