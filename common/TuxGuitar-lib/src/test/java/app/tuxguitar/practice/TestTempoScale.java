@@ -148,4 +148,18 @@ public class TestTempoScale {
 			return "refused";
 		}
 	}
+
+	// what a practised measure's tempo is told as: the scale in percent of the written tempo, to the nearest (a half
+	// up), at least 1 (a practised measure's tempo is above 0)
+	@Test
+	public void aScaleIsReadInPercentToTheNearestAtLeastOne() {
+		assertEquals(80, TGTempoScale.percent(80).inPercent());
+		assertEquals(50, TGTempoScale.bpm(60, 120).inPercent());
+		assertEquals(67, TGTempoScale.bpm(2, 3).inPercent());
+		assertEquals(33, TGTempoScale.bpm(1, 3).inPercent());
+		assertEquals(13, TGTempoScale.bpm(1, 8).inPercent());
+		assertEquals(1, TGTempoScale.bpm(1, 400).inPercent());
+		assertEquals(1, TGTempoScale.bpm(1, 200).inPercent());
+		assertEquals(2, TGTempoScale.bpm(3, 200).inPercent());
+	}
 }
