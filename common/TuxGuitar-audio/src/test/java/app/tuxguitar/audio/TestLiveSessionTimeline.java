@@ -12,7 +12,10 @@ import org.junit.jupiter.api.Test;
 
 import app.tuxguitar.editor.action.SongActionFixture;
 import app.tuxguitar.player.base.MidiPracticeTurn;
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeRefusal;
+import app.tuxguitar.practice.TGPracticeSession;
+import app.tuxguitar.practice.TGPracticeSettings;
 
 /**
  * What an interleaved practice session plays live, followed a stretch at a time from what the transport is told (in the
@@ -177,5 +180,43 @@ public class TestLiveSessionTimeline {
 		this.laid = new ArrayList<MidiPracticeTurn>();
 
 		assertEquals("true 264600 0", this.follow(20.0, 512));
+	}
+
+	// a pass a session laid knows its turn's plan, and the timeline of its measures with it
+	@Test
+	public void theTimelineKnowsThePlanOfEachPass() throws TGPracticeRefusal {
+		TGPracticePlan plan = planOfMeasures(3);
+		this.laid = Arrays.asList(this.turnA.of(plan), this.turnB);
+		this.follow(0, 512);
+
+		assertEquals("3 false", this.followed.getTimeline().planOf(0).get().getFirstMeasure() + " " + this.followed.getTimeline().planOf(1).isPresent());
+	}
+
+	// the first turn of a session of measure 3 (from 1)
+	private TGPracticePlan planOfMeasures(int measure) throws TGPracticeRefusal {
+		TGPracticeSettings settings = new TGPracticeSettings();
+		settings.setPool(measure, measure);
+		settings.setTurns(1);
+		return TGPracticeSession.start(settings, this.fixture.song).course(1, header -> 0).next();
+	}
+
+	// whether each stretch went on with the timeline the one before it was on: the first does not; one with no change, or
+	// a turn laid meanwhile joining it, does; one after the song stopped, or going back, does not
+	@Test
+	public void aStretchGoesOnWithTheTimelineUnlessItStartsANewOne() {
+		this.laid = Arrays.asList(this.turnA);
+		this.follow(0, 512);
+		String first = String.valueOf(this.followed.goesOn());
+		this.follow(after(512), 512);
+		String same = String.valueOf(this.followed.goesOn());
+		this.laid = Arrays.asList(this.turnA, this.turnB);
+		this.follow(after(1024), 512);
+		String joined = String.valueOf(this.followed.goesOn());
+		this.follow(after(512), 512);
+		String back = String.valueOf(this.followed.goesOn());
+		this.followed.stop();
+		this.follow(after(1024), 512);
+
+		assertEquals("false true true false false", first + " " + same + " " + joined + " " + back + " " + this.followed.goesOn());
 	}
 }

@@ -51,6 +51,8 @@ final class TGLiveTimeline {
 	private long position;
 	private int frames;
 	private double quarters;
+	// whether the stretch followed last went on with the timeline the one before it was on
+	private boolean goesOn;
 
 	TGLiveTimeline(TGContext context, int passes, boolean keepsEnded) {
 		this(context, passes, keepsEnded, () -> MidiPlayer.getInstance(context).getPracticeTurns());
@@ -82,11 +84,18 @@ final class TGLiveTimeline {
 		boolean back = (this.timeline != null && span.getQuarters() < this.quarters);
 		boolean on = (this.timeline != null && this.isOnTheTimeline(span));
 		this.quarters = span.getQuarters();
-		if (on && !back && this.goesOnWith(now)) {
+		this.goesOn = (on && !back && this.goesOnWith(now));
+		if (this.goesOn) {
 			return this.layAfter(now);
 		}
 		this.start(span, now, back, back && on && this.keepsEnded);
 		return true;
+	}
+
+	// whether the stretch followed last went on with the timeline the one before it was on (as it was, or joined by turns
+	// laid after it): its samples go on from that stretch's; else a new one started with it
+	boolean goesOn() {
+		return this.goesOn;
 	}
 
 	// whether the timeline goes on with the turns laid: its own, or its own and more after them (other ones, the session

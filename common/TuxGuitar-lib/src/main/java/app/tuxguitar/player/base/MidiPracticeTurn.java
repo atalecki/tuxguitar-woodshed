@@ -69,7 +69,7 @@ public final class MidiPracticeTurn {
 	}
 
 	// the same pass, of the turn the plan plans
-	MidiPracticeTurn of(TGPracticePlan plan) {
+	public MidiPracticeTurn of(TGPracticePlan plan) {
 		return new MidiPracticeTurn(this.span, this.start, this.rest, this.clicks, this.turn, this.scale, plan);
 	}
 

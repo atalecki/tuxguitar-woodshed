@@ -29,11 +29,13 @@ final class TGLiveTurns {
 		return TGTimeline.of(song, turns, sampleRate);
 	}
 
-	// the pass (by index) as a turn of the timeline: one that continues the turn of the pass before it, or one that opens
-	// a turn after its break, as long as the sequence's ticks of it last at its first measure's tempo
+	// the pass (by index) as a turn of the timeline (of its turn's plan, when a session laid it): one that continues the
+	// turn of the pass before it, or one that opens a turn after its break, as long as the sequence's ticks of it last at
+	// its first measure's tempo
 	private static TGTurn pass(TGSong song, List<MidiPracticeTurn> laid, int index, int sampleRate) {
 		MidiPracticeTurn played = laid.get(index);
-		TGTurn unit = TGTurn.unit(song, played.getSpan(), index, played.getScale(), header -> played.getClicks(), sampleRate);
+		TGTurn alone = TGTurn.unit(song, played.getSpan(), index, played.getScale(), header -> played.getClicks(), sampleRate);
+		TGTurn unit = played.getPlan().map(alone::of).orElse(alone);
 		if (index > 0 && laid.get(index - 1).getTurn() == played.getTurn()) {
 			return unit.continuing(unit.getCountIn());
 		}

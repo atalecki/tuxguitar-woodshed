@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
@@ -48,6 +49,12 @@ public class TestTurn {
 	// index after a break of a second: its first pass opens it after the break, the others continue it; each pass is
 	// the timeline's turn after the one before, a stretch of its own (but the timeline's very first)
 	private List<String> planned(int index) throws TGPracticeRefusal {
+		List<TGTurn> passes = TGTurn.planned(song, session().course(1, header -> 0).next(), index, 44100, header -> 0, 44100);
+		return passes.subList(0, 3).stream().map(TestTurn::read).collect(Collectors.toList());
+	}
+
+	// a timed session of measure 2, turns of a minute, Count In off
+	private TGPracticeSession session() throws TGPracticeRefusal {
 		TGPracticeSettings settings = new TGPracticeSettings();
 		settings.setUnit(TGPracticeUnitKind.MEASURE);
 		settings.setPool(2, 2);
@@ -55,9 +62,20 @@ public class TestTurn {
 		settings.setTurnMinutes(1);
 		settings.setBreakSeconds(10);
 		settings.setSessionMinutes(1);
-		TGPracticeSession session = TGPracticeSession.start(settings, song);
-		List<TGTurn> passes = TGTurn.planned(song, session.course(1, header -> 0).next(), index, 44100, header -> 0, 44100);
-		return passes.subList(0, 3).stream().map(TestTurn::read).collect(Collectors.toList());
+		return TGPracticeSession.start(settings, song);
+	}
+
+	// each pass of a planned turn knows the plan (what names its section), and so does the timeline of each of its
+	// measures; a unit's turn of its own has none
+	@Test
+	public void aPlannedTurnsPassesKnowItsPlan() throws TGPracticeRefusal {
+		TGPracticePlan plan = session().course(1, header -> 0).next();
+		List<TGTurn> passes = TGTurn.planned(song, plan, 0, 44100, header -> 0, 44100);
+		TGTimeline timeline = TGTimeline.of(song, passes, 44100);
+		TGTurn alone = TGTurn.unit(song, TestSongTime.beat(song, 2, 3), 0, TGTempoScale.percent(100), header -> 0, 44100);
+
+		assertEquals("true true true false", (passes.get(1).getPlan().get() == plan) + " " + (timeline.planOf(0).get() == plan) + " " + (timeline.planOf(29).get() == plan)
+			+ " " + alone.getPlan().isPresent());
 	}
 
 	@Test

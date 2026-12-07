@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.IntPredicate;
 
 import app.tuxguitar.player.base.MidiTransport;
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeSpan;
 import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasureHeader;
@@ -195,6 +196,11 @@ public final class TGTimeline {
 	// the span the played measure's turn plays, a unit's (none: it plays the song)
 	public Optional<TGPracticeSpan> spanOf(int index) {
 		return this.turns.get(this.turnOf(index)).getSpan();
+	}
+
+	// the plan of the practice turn the played measure's turn is a pass of (none: not a session's)
+	public Optional<TGPracticePlan> planOf(int index) {
+		return this.turns.get(this.turnOf(index)).getPlan();
 	}
 
 	// whether the played measure ends its turn and another turn's measures play after it
