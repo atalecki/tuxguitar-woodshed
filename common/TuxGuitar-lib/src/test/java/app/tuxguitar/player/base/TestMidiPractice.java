@@ -83,6 +83,21 @@ public class TestMidiPractice {
 		return practice;
 	}
 
+	// a pass's measures are told once they have sounded to their end; told up to a tick, a measure that ended on it is
+	// not told again from there
+	@Test
+	public void aMeasureThatEndedWhereTheTellingStoppedIsNotToldAgain() throws TGPracticeRefusal {
+		practice(1);
+		MidiPracticeTurn pass = passes.get(0);
+		List<Integer> told = new ArrayList<Integer>();
+		String measures = "[" + pass.getFirst().getNumber() + ", " + pass.getLast().getNumber() + "]";
+
+		pass.sounded(0, pass.getEnd(), (measure, tempoPercent, millis) -> told.add(measure));
+		assertEquals(measures, told.toString());
+		pass.sounded(pass.getEnd(), pass.getEnd() + 960, (measure, tempoPercent, millis) -> told.add(measure));
+		assertEquals(measures, told.toString());
+	}
+
 	// lines 1 to 4, timed: turns of 1 minute, breaks of 10 seconds, sessions of so many minutes
 	private static TGPracticeSettings timedLines(int sessionMinutes) {
 		return timed(lines(), sessionMinutes);

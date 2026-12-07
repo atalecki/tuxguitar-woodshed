@@ -57,9 +57,11 @@ public class TestPracticeSink {
 		assertEquals("[m2 4000 ms at 100%]", sounded(2, MEASURE, TGTempoScale.percent(100)));
 	}
 
+	// a tick at 1000% of 120 bpm lasts 0.05 ms; 2 ticks at 120 bpm last 1.04 ms
 	@Test
-	public void whatLastsNoMillisecondIsNotTold() {
+	public void whatLastsNoMillisecondIsNotToldAndAMillisecondIs() {
 		assertEquals("[]", sounded(1, 0, TGTempoScale.percent(100)));
 		assertEquals("[]", sounded(1, 1, TGTempoScale.percent(1000)));
+		assertEquals("[m1 1 ms at 100%]", sounded(1, 2, TGTempoScale.percent(100)));
 	}
 }

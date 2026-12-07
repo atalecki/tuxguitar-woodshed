@@ -105,7 +105,7 @@ public final class TGPracticeJournal {
 
 	private void add(TGSong song, URI place, TGPracticeHistory entries) {
 		TGSongHistory kept = this.histories;
-		if (kept != null && !entries.isEmpty()) {
+		if (kept != null) {
 			this.keeper.execute(() -> keep(kept, song, place, entries));
 		}
 	}
