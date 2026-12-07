@@ -751,12 +751,20 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   before each turn" on, even when the pass had none of its own), then the turn's passes left; pause during a break: Play starts the next
   turn's Count In at once. Stop, moving the position or an edit ends a session in a break as in a turn. Without the
   interval clock a turn plays its unit once and the session plays the number of turns set.
-- **Unit**: a **measure**, a **line**, a **page** or a **beat** (see A beat). A line is a fixed group of measures and a page a fixed group of
+- **Unit**: a **measure**, a **line**, a **page**, a **beat** (see A beat) or a **section** (see Section). A line is a fixed group of measures and a page a fixed group of
   lines, counted from measure 1, set for the session ("lines of 4 measures and pages of 4 lines", 4 and 4 until I
   change them); the last line or page holds what is left. They do not follow the score's layout (on screen, lines
   reflow with the window and the zoom, and the Page layout has no pages).
+- **Section** (a marked section): a unit as long as it is written, for a song that is a collection of licks, each
+  under its own marker. A section runs from a marker's measure to the measure before the next marker, the last one to
+  the song's end; measures before the first marker are in no section. Sections are numbered from 1 in score order and
+  named by their marker's title (a marker without one: by its measure, `#3`). They are as they stand when the session
+  starts: a marker added, renamed or removed during a session keeps it going and does not change it. A section reads
+  as its name and its measures, `Lick 2 (5-17)`.
 - **Pool**: the units a session chooses from, a range such as `measures 1 to 16`, `lines 1 to 8`, `pages 1 to 4`;
-  beats are chosen from a range of measures (`beats over measures 3 to 4`).
+  beats are chosen from a range of measures (`beats over measures 3 to 4`), and so are sections (`sections over
+  measures 4 to 5`): every section those measures reach into, whole. A pool that reaches into none is refused ("The
+  pool holds no marked section.").
 - **Units per block** (1 until I change it, at least 1): how many units of the pool in a row a turn plays. A session
   whose units per block is below 1 is refused ("A block needs at least 1 measure."), and so is one whose pool holds
   fewer units ("A block of 5 measures does not fit in the pool's 4 measures."; beats count the pool's beats). With 1,

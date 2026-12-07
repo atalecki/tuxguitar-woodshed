@@ -1074,3 +1074,92 @@ Feature: Interleaved practice
     Then the output holds 1 turn started
     And the turn sounds the notes of one block of 2 measures of measures 1 to 3 15 times back to back, each measure once and in order every time, each within 1 sample of its beat at 100%
     And the turn ends 2734200 samples after it started, within 1 sample
+
+  # Marked sections (README, Section): a song that is a collection of licks, each under its own marker, practised lick
+  # by lick. A section runs from its marker to the measure before the next marker (the last to the song's end), so
+  # sections are as long as they are written, each its own length. A section reads as its marker's title and its
+  # measures, `Lick 2 (5-9)`
+
+  Scenario: a marked section runs from its marker to the measure before the next marker, the last to the song's end
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    When I start interleaved practice of sections over measures 1 to 64 for 6 turns
+    Then interleaved practice's pool is the 3 sections "Lick 1 (3-4), Lick 2 (5-17), Lick 3 (18-64)"
+
+  # the pool is given in measures, as the Loop Range gives it: every section they reach into, whole. Measures 1 and 2,
+  # before the first marker, are in no section
+  Scenario Outline: the pool holds every marked section that <pool> reach into, whole
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    When I start interleaved practice of sections over <pool> for 1 turn
+    Then interleaved practice's pool is the <count> sections "<sections>"
+
+    Examples:
+      | pool              | count | sections                      |
+      | measures 4 to 5   | 2     | Lick 1 (3-4), Lick 2 (5-17)   |
+      | measures 6 to 6   | 1     | Lick 2 (5-17)                 |
+      | measures 1 to 3   | 1     | Lick 1 (3-4)                  |
+      | measures 17 to 18 | 2     | Lick 2 (5-17), Lick 3 (18-64) |
+
+  Scenario: a pool whose measures lie before the first marker reaches into no marked section and is refused
+    Given I have added the marker "Lick 1" at measure 3
+    When I start interleaved practice of sections over measures 1 to 2 for 6 turns
+    Then starting is refused, saying "The pool holds no marked section."
+
+  Scenario: a song without a marker has no marked section to practise
+    When I start interleaved practice of sections over measures 1 to 64 for 6 turns
+    Then starting is refused, saying "The pool holds no marked section."
+
+  # a marker without a title names its section by its measure
+  Scenario: a marked section whose marker has no title reads as its first measure
+    Given I have added the marker "" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    When I start interleaved practice of sections over measures 1 to 64 for 6 turns
+    Then interleaved practice's pool is the 2 sections "#3 (3-4), Lick 2 (5-64)"
+
+  Scenario: every cycle visits each marked section once, and none comes twice in a row
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    And I have set interleaved practice to sections over measures 1 to 64
+    When interleaved practice chooses 9 turns, with every random seed from 1 to 200
+    Then turns 1 to 3, turns 4 to 6 and turns 7 to 9 each choose sections 1 to 3 once each
+    And no two turns in a row choose the same section
+
+  Scenario: a marked section is as difficult as its most difficult measure
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    And I have flagged measure 10 as 2x difficult
+    When I start interleaved practice of sections over measures 1 to 64 for 1 turn
+    Then interleaved practice's blocks weigh "1x, 2x, 1x"
+
+  # sections 1 (measures 3-4) and 2 (measures 5-9): a turn of 2 measures, a turn of 5
+  Scenario: each turn plays one marked section whole, short or long, after its Count In
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 10
+    And I have set interleaved practice to sections over measures 3 to 9
+    When I practise 4 turns
+    Then each turn sounds the notes of one section of measures 3 to 9, each measure once and in order, each within 1 sample of its beat
+    And before each turn the output holds 4 Count In clicks, 22050 samples apart within 1 sample
+    And the player has stopped by itself at the end of turn 4
+
+  Scenario: live, each turn plays one marked section whole after its Count In
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 10
+    And I have set interleaved practice to sections over measures 3 to 9
+    When I practise 2 turns live
+    Then each turn sounds the notes of one section of measures 3 to 9, each within 1 sample of its beat
+    And the player stopped by itself at the end of the block turn 2's end is heard in
+
+  Scenario: with units per block at 2, the pool's blocks are every two marked sections in a row
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    And I have set interleaved practice's units per block to 2
+    When I start interleaved practice of sections over measures 1 to 64 for 1 turn
+    Then interleaved practice's pool is the 2 blocks "1-2, 2-3"
