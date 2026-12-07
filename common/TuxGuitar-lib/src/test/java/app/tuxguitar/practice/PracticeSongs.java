@@ -1,6 +1,7 @@
 package app.tuxguitar.practice;
 
 import app.tuxguitar.song.managers.TGSongManager;
+import app.tuxguitar.song.models.TGColor;
 import app.tuxguitar.song.models.TGSong;
 
 /** Songs for the practice tests. */
@@ -18,6 +19,20 @@ final class PracticeSongs {
 		}
 		for (int i = 0; i < flags.length; i += 2) {
 			song.getMeasureHeader(flags[i] - 1).setDifficulty(flags[i + 1]);
+		}
+		return song;
+	}
+
+	// puts a marker of that title on the measure (from 1)
+	static void marker(TGSong song, int measure, String title) {
+		new TGSongManager().updateMarker(song, measure, title, TGColor.RED);
+	}
+
+	// a new song of that many measures, a marker on each of the measures given, titled "Lick 1", "Lick 2"... in that order
+	static TGSong licks(int measures, int... marked) {
+		TGSong song = song(measures);
+		for (int i = 0; i < marked.length; i++) {
+			marker(song, marked[i], "Lick " + (i + 1));
 		}
 		return song;
 	}

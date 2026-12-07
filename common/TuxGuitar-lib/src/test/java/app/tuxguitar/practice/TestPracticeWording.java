@@ -126,6 +126,24 @@ public class TestPracticeWording {
 		assertEquals("transport.practice.block-break(4, transport.practice.block.beat(3, 2, 4, 1), 0:12)", turn(TGPracticeTurn.inBreak(4, plan(beat(3, 2), beat(4, 1)), 12)));
 	}
 
+	private static TGPracticeUnit lick(int number) {
+		return TGPracticeUnit.section(number, "Lick " + number, 4 * number - 3, 4 * number);
+	}
+
+	// a marked section is named by its marker's title alone, in the keys a block's run is named in
+	@Test
+	public void aTurnOfASectionNamesItByItsMarkersTitle() {
+		assertEquals("transport.practice.block-turn(3, 12, Lick 2) | transport.practice.block-timed-turn(3, Lick 2, 1:42) | "
+			+ "transport.practice.block-break(4, Lick 2, 0:12) | transport.practice.block-rest-next(4, Lick 2, 0:12)",
+			turn(new TGPracticeTurn(3, 12, plan(lick(2)))) + " | " + turn(TGPracticeTurn.timed(3, plan(lick(2)), 102)) + " | "
+				+ turn(TGPracticeTurn.inBreak(4, plan(lick(2)), 12)) + " | " + restNext(plan(lick(2))));
+	}
+
+	@Test
+	public void aTurnOfABlockOfSectionsNamesItsFirstAndLastByTheirTitles() {
+		assertEquals("transport.practice.block-turn(3, 12, transport.practice.block.section(Lick 1, Lick 2))", turn(new TGPracticeTurn(3, 12, plan(lick(1), lick(2)))));
+	}
+
 	@Test
 	public void aStepNamesItsNumberItsSectionsAndItsTempoInItsMode() {
 		assertEquals("transport.click-up.step(5, 11, transport.click-up.section.line(2), transport.click-up.tempo.bpm(84)) "
@@ -143,7 +161,8 @@ public class TestPracticeWording {
 
 	@Test
 	public void theUnitsPerBlockAreLabelledByTheUnitsKind() {
-		assertEquals("transport.practice.units-per-block.measure() transport.practice.units-per-block.beat()",
-			TGPracticeWording.blockField(TGPracticeUnitKind.MEASURE, MESSAGES) + " " + TGPracticeWording.blockField(TGPracticeUnitKind.BEAT, MESSAGES));
+		assertEquals("transport.practice.units-per-block.measure() transport.practice.units-per-block.beat() transport.practice.units-per-block.section()",
+			TGPracticeWording.blockField(TGPracticeUnitKind.MEASURE, MESSAGES) + " " + TGPracticeWording.blockField(TGPracticeUnitKind.BEAT, MESSAGES) + " "
+				+ TGPracticeWording.blockField(TGPracticeUnitKind.SECTION, MESSAGES));
 	}
 }

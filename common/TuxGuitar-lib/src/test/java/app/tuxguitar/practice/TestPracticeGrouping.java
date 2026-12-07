@@ -122,6 +122,13 @@ public class TestPracticeGrouping {
 		assertEquals("Line 2 (5-8), Line 3 (9-12) | Measure 64 (64-64)", units(song, TGPracticeUnitKind.LINE, 2, 3) + " | " + units(song, TGPracticeUnitKind.MEASURE, 64, 64));
 	}
 
+	// a range of sections is a range of measures: the marked sections they reach into, whole, whatever the group sizes
+	@Test
+	public void theSectionsOfARangeOfMeasuresAreThoseItReachesInto() throws TGPracticeRefusal {
+		TGSong song = PracticeSongs.licks(SONG, 3, 5, 18);
+		assertEquals("Section 1 (3-4), Section 2 (5-17) | Section 3 (18-64)", units(song, TGPracticeUnitKind.SECTION, 4, 5) + " | " + units(song, TGPracticeUnitKind.SECTION, 64, 64));
+	}
+
 	private static String beatsRefusal(int from, int to) {
 		return PracticeRefusals.outcome(() -> TGPracticeGrouping.of(4, 4).units(TGPracticeUnitKind.BEAT, from, to, PracticeSongs.song(SONG), "transport.practice.refusal.pool"));
 	}
@@ -163,6 +170,14 @@ public class TestPracticeGrouping {
 		assertEquals("3 5 0 | 20", poolUnits(song, TGPracticeUnitKind.MEASURE, 4, 4, 0, 3, 60, 70, 5, 4) + " | " + poolUnits(song, TGPracticeUnitKind.BEAT, 4, 4, 60, 70));
 	}
 
+	// the sections a form's measures reach into: both sides of a marker, one, none before the first marker, the part of
+	// a range in the song, none of an empty one
+	@Test
+	public void aFormsPoolOfSectionsHoldsThoseItsMeasuresReachInto() {
+		TGSong song = PracticeSongs.licks(SONG, 3, 5, 18);
+		assertEquals("2 1 0 3 0", poolUnits(song, TGPracticeUnitKind.SECTION, 4, 4, 4, 5, 6, 6, 1, 2, 0, 99, 9, 8));
+	}
+
 	// a group size of 0 counts as 1 would: a line of one measure, a page of one line
 	@Test
 	public void aGroupSizeOfNoneCountsAsOneWould() {
@@ -190,8 +205,8 @@ public class TestPracticeGrouping {
 	}
 
 	@Test
-	public void aKindOfUnitIsGivenInRangesOfItsOwnButBeatsInMeasures() {
-		assertEquals("[MEASURE, LINE, PAGE, MEASURE] beat", Arrays.stream(TGPracticeUnitKind.values()).map(TGPracticeUnitKind::rangeKind)
+	public void aKindOfUnitIsGivenInRangesOfItsOwnButBeatsAndSectionsInMeasures() {
+		assertEquals("[MEASURE, LINE, PAGE, MEASURE, MEASURE] beat", Arrays.stream(TGPracticeUnitKind.values()).map(TGPracticeUnitKind::rangeKind)
 			.collect(Collectors.toList()) + " " + TGPracticeUnitKind.BEAT.getName());
 	}
 

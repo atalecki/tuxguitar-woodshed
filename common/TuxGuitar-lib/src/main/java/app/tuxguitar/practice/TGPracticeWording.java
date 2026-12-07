@@ -12,7 +12,8 @@ import app.tuxguitar.util.TGMessagesManager;
  * "Next: Line 7" (transport.practice.rest-next) under its clock "0:12", a beat named by its measure and beat
  * (transport.practice.beat-turn, beat-timed-turn, beat-break), a block of more than one unit by its first and last unit,
  * capitalised as a unit is, "Turn 3 of 12: Lines 4–5" (transport.practice.block-turn, block-timed-turn, block-break,
- * the run by transport.practice.block.&lt;kind&gt;: "Lines 4–5", "Measure 3 beat 4 to measure 4 beat 1"); a click-up
+ * the run by transport.practice.block.&lt;kind&gt;: "Lines 4–5", "Measure 3 beat 4 to measure 4 beat 1"), a marked
+ * section by its marker's title alone, in a block's keys, "Turn 3 of 12: Lick 14" (a run of them "Lick 14 to Lick 15"); a click-up
  * step, "Step 7 of 23: lines 2-3 at 84 bpm"
  * (transport.click-up.step), its sections one alone (transport.click-up.section.&lt;kind&gt;: "line 3", "measure 2 beat
  * 3") or a run (transport.click-up.sections.&lt;kind&gt;), its tempo by transport.click-up.tempo.&lt;mode&gt;. And the
@@ -93,10 +94,13 @@ public final class TGPracticeWording {
 		return messages.get(prefix + from.getKind().getName(), arguments(place(from), place(to), NONE));
 	}
 
-	// a beat's measure and its beat in it; any other unit's number
+	// a beat's measure and its beat in it; a marked section's title; any other unit's number
 	private static String[] place(TGPracticeUnit unit) {
 		if (unit.getKind() == TGPracticeUnitKind.BEAT) {
 			return new String[] {String.valueOf(unit.getFirst()), String.valueOf(unit.getNumber())};
+		}
+		if (unit.getKind() == TGPracticeUnitKind.SECTION) {
+			return new String[] {unit.getTitle()};
 		}
 		return new String[] {String.valueOf(unit.getNumber())};
 	}
@@ -125,22 +129,24 @@ public final class TGPracticeWording {
 		return !turn.getFrom().equals(turn.getTo());
 	}
 
-	// the keys' form: block- for a block of more than one unit, beat- for a beat, none for any other unit
+	// the keys' form: block- for what one name names (a block of more than one unit, a marked section), beat- for a
+	// beat, none for any other unit
 	private static String form(TGPracticeTurn turn) {
-		if (isRun(turn)) {
+		TGPracticeUnitKind kind = turn.getFrom().getKind();
+		if (isRun(turn) || kind == TGPracticeUnitKind.SECTION) {
 			return "block-";
 		}
-		return (turn.getFrom().getKind() == TGPracticeUnitKind.BEAT ? "beat-" : "");
+		return (kind == TGPracticeUnitKind.BEAT ? "beat-" : "");
 	}
 
-	// a block of more than one unit by its run ("Lines 4–5"); a beat by its measure and beat; any other unit by its
-	// kind's word and its number
+	// a block of more than one unit by its run ("Lines 4–5"); a beat by its measure and beat and a marked section by its
+	// title (their place); any other unit by its kind's word and its number
 	private static String[] named(TGPracticeTurn turn, Messages messages) {
 		TGPracticeUnit unit = turn.getFrom();
 		if (isRun(turn)) {
 			return new String[] {run("transport.practice.block.", turn.getFrom(), turn.getTo(), messages)};
 		}
-		if (unit.getKind() == TGPracticeUnitKind.BEAT) {
+		if (unit.getKind() == TGPracticeUnitKind.BEAT || unit.getKind() == TGPracticeUnitKind.SECTION) {
 			return place(unit);
 		}
 		return new String[] {messages.get("transport.practice.turn." + unit.getKind().getName(), NONE), String.valueOf(unit.getNumber())};
