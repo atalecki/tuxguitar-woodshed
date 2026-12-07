@@ -8,6 +8,8 @@ import java.util.concurrent.locks.LockSupport;
 
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.player.base.MidiTransport;
+import app.tuxguitar.practice.TGPracticeSink;
+import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTrack;
@@ -106,9 +108,10 @@ public final class TGLiveRecording implements TGLiveDevice.Listener {
 		TGAudioSession session = TGAudioSession.getInstance(this.context);
 		int takes = 0;
 		List<Part> parts = new ArrayList<Part>(this.parts);
+		TGPracticeSink practised = TGPracticeJournal.getInstance(this.context).sink(song);
 		for (Part part : parts) {
 			TGTimeline timeline = part.timeline.until(part.frames);
-			takes += new TGRecording(songManager, song, session, new Kept(part.start - timeline.getClock()), part.compensation).takes(tracks, timeline);
+			takes += new TGRecording(songManager, song, session, new Kept(part.start - timeline.getClock()), part.compensation, practised).takes(tracks, timeline);
 		}
 		LOG.info("live recording ended: " + parts.size() + " parts, " + takes + " takes");
 		return takes;

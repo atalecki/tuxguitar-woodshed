@@ -5,6 +5,8 @@ import java.util.List;
 
 import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.audio.TGAudioSession;
+import app.tuxguitar.audio.TGPractised;
+import app.tuxguitar.audio.TGRender;
 import app.tuxguitar.audio.TGTimeline;
 import app.tuxguitar.audio.TGTurn;
 import app.tuxguitar.document.TGDocumentContextAttributes;
@@ -14,6 +16,7 @@ import app.tuxguitar.practice.TGClickUpLadder;
 import app.tuxguitar.practice.TGPracticeCourse;
 import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeSession;
+import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.util.TGContext;
 
@@ -28,7 +31,8 @@ import app.tuxguitar.util.TGContext;
  * interleaved click-up instead (ATTRIBUTE_CLICK_UP), it plays its steps the same way, each at its own tempo scale, each
  * its own Count In (with Count In before each step on, as long as the player's Count In, which need not be on), and the
  * Percentage of Tempo takes no part either. It stops by itself after the last turn, or at ATTRIBUTE_STOP_SAMPLE;
- * either way the session has ended.
+ * either way the session has ended, and the measures its turns played to their end are practice: TuxGuitar's practice
+ * journal is told them (TGPractised.session).
  */
 public class TGPractiseAction extends TGPlayAction {
 
@@ -52,6 +56,8 @@ public class TGPractiseAction extends TGPlayAction {
 		context.setAttribute(ATTRIBUTE_COURSE, course);
 		super.processAction(context);
 		course.end();
+		TGSong song = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
+		TGPractised.session(context.<TGRender>getAttribute(ATTRIBUTE_RENDER).getTimeline(), TGPracticeJournal.getInstance(getContext()).sink(song));
 	}
 
 	// the click-up's course, if one is given; else the session's

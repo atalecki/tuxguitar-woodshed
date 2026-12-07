@@ -21,6 +21,7 @@ import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
 import app.tuxguitar.editor.undo.impl.track.TGUndoableTrackGenericController;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.player.base.MidiPlayerMode;
+import app.tuxguitar.practice.TGPracticeSink;
 import app.tuxguitar.song.models.TGMeasure;
 import app.tuxguitar.song.models.TGTakeSegment;
 import app.tuxguitar.song.models.TGTrack;
@@ -68,7 +69,7 @@ public class TakeSteps {
 		device.play(world.channel(world.track(number)).getAudioInput().getChannel(0), signal.apply(device, timeline));
 		TGAudioSession session = TGAudioSession.getInstance(new TGContext());
 		session.setDevice(device);
-		TGRecording recording = new TGRecording(world.fixture().songManager, world.song(), session, 0);
+		TGRecording recording = new TGRecording(world.fixture().songManager, world.song(), session, 0, TGPracticeSink.NONE);
 		recording.record(List.of(world.track(number)), timeline);
 		world.rememberTakes(number);
 	}

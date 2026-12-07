@@ -17,6 +17,7 @@ import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.player.base.MidiPlayerException;
+import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.util.TGContext;
@@ -29,7 +30,7 @@ import app.tuxguitar.util.log.TGLog;
  * open): refused without one of them, quietly, saying why on the app's status line (TGRecordRefusal, TGStatusHint) and
  * in the log; else it succeeds, whether or not it made a take (ATTRIBUTE_TAKES says how many). What was
  * heard while recording is left in the context as TGPlayAction.ATTRIBUTE_RENDER. While it runs, the session says a
- * recording is under way. It leaves in the context the first take number each armed track gave a take of it
+ * recording is under way. The measures its takes recorded are practice: TuxGuitar's practice journal is told them. It leaves in the context the first take number each armed track gave a take of it
  * (ATTRIBUTE_FIRST_TAKES), for scoring the takes it made: run TGScoreRecordingAction after it, once its undo step is
  * kept, so the scores are an undo step of their own.
  *
@@ -88,7 +89,7 @@ public class TGRecordAction extends TGActionBase {
 	private int record(TGActionContext context, TGSong song, TGAudioSession session, List<TGTrack> tracks) {
 		TGRender render = TGPlayAction.play(getContext(), context, getSongManager(context), true);
 		context.setAttribute(TGPlayAction.ATTRIBUTE_RENDER, render);
-		TGRecording recording = new TGRecording(getSongManager(context), song, session, render.getLatency());
+		TGRecording recording = new TGRecording(getSongManager(context), song, session, render.getLatency(), TGPracticeJournal.getInstance(getContext()).sink(song));
 		return recording.record(tracks, render.getTimeline());
 	}
 

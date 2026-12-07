@@ -3,6 +3,7 @@ package app.tuxguitar.audio;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.tuxguitar.practice.TGPracticeSink;
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTrack;
@@ -15,7 +16,8 @@ import app.tuxguitar.song.models.TGTrack;
  * read that much later, so it is placed earlier by its round trip and lands on the beat (and the
  * recording goes on taking input for one round trip past where it stops). What the inputs delivered over the timeline
  * (its Count In and its measures, kept or not) feeds the armed tracks' input meters. Each take is recorded at the
- * moment the session's clock reads once the recording has ended.
+ * moment the session's clock reads once the recording has ended. A stretch that made a take is practice: its measures
+ * recorded to their end are told once, however many tracks recorded them (TGPractised.take).
  */
 public final class TGRecording {
 
@@ -26,14 +28,17 @@ public final class TGRecording {
 	private final TGPunchRange punchRange;
 	private final int compensation;
 	private final int roundTrip;
+	private final TGPracticeSink practised;
 
-	// compensation: the plugin delay compensation of what is heard while recording (the render's latency)
-	public TGRecording(TGSongManager songManager, TGSong song, TGAudioSession session, int compensation) {
-		this(songManager, song, session, session.getDevice(), compensation);
+	// compensation: the plugin delay compensation of what is heard while recording (the render's latency); practised:
+	// what is told the measures the takes recorded (the song's practice history)
+	public TGRecording(TGSongManager songManager, TGSong song, TGAudioSession session, int compensation, TGPracticeSink practised) {
+		this(songManager, song, session, session.getDevice(), compensation, practised);
 	}
 
 	// the input read from the device given (its clock the timeline's), the latencies from the session's
-	TGRecording(TGSongManager songManager, TGSong song, TGAudioSession session, TGAudioDevice device, int compensation) {
+	TGRecording(TGSongManager songManager, TGSong song, TGAudioSession session, TGAudioDevice device, int compensation, TGPracticeSink practised) {
+		this.practised = practised;
 		this.songManager = songManager;
 		this.song = song;
 		this.session = session;
@@ -89,6 +94,9 @@ public final class TGRecording {
 		int count = (int) (timeline.end(last) - timeline.start(first));
 		for (TGTrack track : tracks) {
 			TGTakes.record(track, this.capture(track, clock, count), timeline, first, last, this.session.getClock().millis());
+		}
+		if (!tracks.isEmpty()) {
+			TGPractised.take(timeline, first, last, this.practised);
 		}
 		return tracks.size();
 	}

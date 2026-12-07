@@ -33,6 +33,7 @@ public class TestRecording {
 	private final TGSong song = songManager.newSong();
 	private final TGTrack track;
 	private final List<String> captures = new ArrayList<String>();
+	private final List<String> practised = new ArrayList<String>();
 	private final TGAudioSession session = TGAudioSession.getInstance(new TGContext());
 	// the plugin delay compensation of what is heard while recording
 	private int compensation;
@@ -60,12 +61,39 @@ public class TestRecording {
 
 	// positions are in ticks from the start of measure 1
 	private int record(long start, long stop, int percent, TGPunchRange punchRange) {
+		return record(List.of(track), start, stop, percent, punchRange);
+	}
+
+	// the same, on the tracks given; what it tells the practice history is in practised
+	private int record(List<TGTrack> tracks, long start, long stop, int percent, TGPunchRange punchRange) {
 		long origin = song.getMeasureHeader(0).getStart();
 		session.setPunchRange(song, punchRange);
-		TGRecording recording = new TGRecording(songManager, song, session, compensation);
+		TGRecording recording = new TGRecording(songManager, song, session, compensation,
+			(measure, tempoPercent, millis) -> practised.add("m" + measure + " " + millis + " at " + tempoPercent + "%"));
 		MidiPlayerMode mode = new MidiPlayerMode();
 		mode.setCurrentPercent(percent);
-		return recording.record(List.of(track), new TGTimeline(song, TGSongTime.play(song, mode, origin + start, origin + stop, 1), device.getSampleRate()));
+		return recording.record(tracks, new TGTimeline(song, TGSongTime.play(song, mode, origin + start, origin + stop, 1), device.getSampleRate()));
+	}
+
+	// a recording is practice: each measure it recorded to its end is told, at the Percentage of Tempo recorded at
+	@Test
+	public void aRecordingTellsThePracticeHistoryTheMeasuresItRecorded() {
+		record(0, 2 * MEASURE, 80, null);
+		assertEquals(List.of("m1 2500 at 80%", "m2 2500 at 80%"), practised);
+	}
+
+	// what the punch range leaves out was played, not recorded; a second armed track records the same measures, once
+	@Test
+	public void onlyTheMeasuresRecordedAreToldOnceHoweverManyTracksRecordThem() {
+		TGTrack second = songManager.addAudioTrack(song, TGAudioInput.mono(1));
+		record(List.of(track, second), 0, 3 * MEASURE, 100, new TGPunchRange(2, 2));
+		assertEquals(List.of("m2 2000 at 100%"), practised);
+	}
+
+	@Test
+	public void aRecordingThatMakesNoTakeTellsNothing() {
+		assertEquals(0, record(List.of(), 0, 2 * MEASURE, 100, null));
+		assertEquals(List.of(), practised);
 	}
 
 	@Test
