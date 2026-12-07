@@ -2,6 +2,7 @@ package app.tuxguitar.audio.features;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -130,6 +131,12 @@ public class HistorySteps {
 	public void theSongIsNotModifiedItsIdAside() throws IOException {
 		assertNotNull(world.song().getProgressId());
 		assertEquals(withoutId(world.saved()), withoutId(saving.write()));
+	}
+
+	// the song, saved now, would differ from the file saved last in more than the id its first practice gave it
+	@Then("the song is modified, its practice id aside")
+	public void theSongIsModifiedItsIdAside() throws IOException {
+		assertNotEquals(withoutId(world.saved()), withoutId(saving.write()));
 	}
 
 	@Given("I have saved the song as the TuxGuitar file {string}")

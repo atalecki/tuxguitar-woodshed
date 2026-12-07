@@ -1,0 +1,109 @@
+package app.tuxguitar.audio;
+
+import java.util.Collections;
+import java.util.List;
+
+import app.tuxguitar.action.TGActionContext;
+import app.tuxguitar.action.TGActionException;
+import app.tuxguitar.action.TGActionManager;
+import app.tuxguitar.audio.action.TGKeepSessionTakesAction;
+import app.tuxguitar.audio.scoring.TGScoredTake;
+import app.tuxguitar.audio.scoring.TGScoringRefusal;
+import app.tuxguitar.audio.scoring.TGTakeScoring;
+import app.tuxguitar.document.TGDocumentContextAttributes;
+import app.tuxguitar.practice.history.TGPracticeHistory;
+import app.tuxguitar.practice.history.TGPracticeJournal;
+import app.tuxguitar.song.managers.TGSongManager;
+import app.tuxguitar.song.models.TGSong;
+import app.tuxguitar.song.models.TGTrack;
+import app.tuxguitar.util.TGContext;
+import app.tuxguitar.util.TGMessagesManager;
+import app.tuxguitar.util.log.TGLog;
+
+/**
+ * A practice session that records, with a track armed before Start (README, Session takes): it needs a note detector
+ * (refusal), and scores against the tab track asked once at Start. The passes it plays are recorded into the session's
+ * takes (TGSessionTakes, apart from the song: practising makes no undo step), each prepared as it is made and scored by
+ * the scoring queue, its scored measures going into the practice history and its result into the session's takes;
+ * when the session ends, once every pass is scored, the song keeps the best take of each section, as one undo step
+ * (TGKeepSessionTakesAction). One per session, used where the song is edited.
+ */
+public final class TGSessionRecording {
+
+	private static final TGLog LOG = TGLog.get(TGSessionRecording.class);
+
+	// {0} the practice mode's name
+	static final String DETECTOR_MISSING = "audio.session.refusal.detector-missing";
+	static final String DETECTOR_UNSUPPORTED = "audio.session.refusal.detector-unsupported";
+
+	private final TGContext context;
+	private final TGSongManager songManager;
+	private final TGSong song;
+	private final TGTrack tab;
+	private final TGSessionTakes takes = new TGSessionTakes();
+
+	// the session of the song, scored against the tab track
+	public TGSessionRecording(TGContext context, TGSongManager songManager, TGSong song, TGTrack tab) {
+		this.context = context;
+		this.songManager = songManager;
+		this.song = song;
+		this.tab = tab;
+	}
+
+	// why a session of the mode (its name) that records cannot start: the note detector is not installed, or not
+	// available on this computer, as TuxGuitar's language says it; null when it can (a note detector given, or installed
+	// on a computer it runs on). Nothing is offered or downloaded
+	public static String refusal(TGTakeScoring scoring, String mode) {
+		if (scoring.isReady()) {
+			return null;
+		}
+		return TGMessagesManager.getProperty(scoring.isAvailable() ? DETECTOR_MISSING : DETECTOR_UNSUPPORTED, new Object[] {mode});
+	}
+
+	// the passes the timeline played (the session's, as far as it played), recorded on the armed tracks from the
+	// session's audio device, what is heard delayed by the compensation; each pass made a take of is scored
+	public void record(TGAudioSession session, List<TGTrack> armed, TGTimeline played, int compensation) {
+		int before = this.takes.getTakes().size();
+		TGRecording.session(this.songManager, this.song, session, compensation, this.takes).takes(armed, played);
+		this.takes.getTakes().subList(before, this.takes.getTakes().size()).forEach(this::score);
+	}
+
+	// prepared now, heard and judged by the scoring queue; a pass that cannot be prepared (no expected note there) is
+	// left unscored
+	private void score(TGSessionTake take) {
+		try {
+			TGScoringQueue.getInstance(this.context).submit(List.of(TGTakeScoring.getInstance(this.context).prepare(take.getTrack(), take.getTake(), take.getPlacement(), this.tab)),
+				this::scored);
+		} catch (TGScoringRefusal refused) {
+			LOG.info("pass " + take.getTake().getNumber() + " not scored: " + refused.getMessage());
+		}
+	}
+
+	// where the song is edited: each result's scored measures go into the practice history, and the result to its take
+	private void scored(List<TGScoredTake> scored) {
+		TGPracticeJournal history = TGPracticeJournal.getInstance(this.context);
+		for (TGScoredTake result : scored) {
+			history.add(this.song, TGPracticeHistory.of(result.getMeasures(), Collections.emptyList()));
+			this.takes.scored(result);
+		}
+	}
+
+	// the session has ended: once every pass given is scored, the song keeps the best take of each section
+	public void end() {
+		TGScoringQueue.getInstance(this.context).afterScoring(this::keep);
+	}
+
+	// by the action, on a context of its own: one undo step (none when it keeps nothing)
+	private void keep() {
+		TGActionContext keeping = new TGActionContext() {
+		};
+		keeping.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG_MANAGER, this.songManager);
+		keeping.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG, this.song);
+		keeping.setAttribute(TGKeepSessionTakesAction.ATTRIBUTE_TAKES, this.takes.best());
+		try {
+			TGActionManager.getInstance(this.context).execute(TGKeepSessionTakesAction.NAME, keeping);
+		} catch (TGActionException e) {
+			LOG.warn("session takes not kept: " + e.getMessage());
+		}
+	}
+}

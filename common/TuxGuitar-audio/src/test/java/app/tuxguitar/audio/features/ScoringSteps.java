@@ -190,11 +190,20 @@ public class ScoringSteps {
 		Function<TGTimeline, LongToDoubleFunction> playing = (woodshed.matches() ? this.woodshed(Integer.parseInt(woodshed.group(1)), from, stop) : timeline -> this.tones(timeline, text));
 		TGTimeline timeline = new TGTimeline(world.song(), TGSongTime.play(world.song(), MidiPlayer.getInstance(world.fixture().context).getMode(),
 			from.tick(world.song()), stop.tick(world.song()), stop.passes()), world.device().getSampleRate());
-		LongToDoubleFunction signal = playing.apply(timeline);
+		this.intoTheInputs(playing.apply(timeline));
+		recording.record(from, stop);
+	}
+
+	// the player plays the notes the text says along what the timeline is about to play (as recording plays it), on the
+	// input channel of each audio track
+	void playAlong(TGTimeline timeline, String text) {
+		this.intoTheInputs(this.tones(timeline, text));
+	}
+
+	private void intoTheInputs(LongToDoubleFunction signal) {
 		Iterable<TGTrack> tracks = world.song()::getTracks;
 		StreamSupport.stream(tracks.spliterator(), false).filter(TGTrack::isAudio)
 			.forEach(track -> world.device().play(world.channel(track).getAudioInput().getChannel(0), signal));
-		recording.record(from, stop);
 	}
 
 	// the notes the text says, as tones the Test Detector knows

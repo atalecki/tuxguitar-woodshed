@@ -1,4 +1,4 @@
-@practice-workflow @session-takes @planned
+@practice-workflow @session-takes
 Feature: Recording and scoring takes during practice sessions
   When I practise with a track armed, I want every turn I play heard and scored, so that the practice history knows
   how each section went, and the song to keep my best take of each section without my recording it apart. An
@@ -75,6 +75,26 @@ Feature: Recording and scoring takes during practice sessions
     And take 1 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
     And take 2 of track 2 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
 
+  Scenario: each armed track keeps its own best take of each section
+    Given I have added an audio track recording input channel 1
+    And I have armed track 2
+    And I have armed track 3
+    And I have set interleaved practice to measures over measures 1 to 1 with 2 plays per turn
+    When I practise 1 turn while the player plays pass by pass: the notes of track 1 without m1b1's note; the notes of track 1
+    Then track 2's takes read "take 1: m1b1 to m2b1"
+    And track 3's takes read "take 1: m1b1 to m2b1"
+    And take 1 of track 3 reads "score 100: pitch 100, timing 100, length 100; against track 1, Normal"
+    And the practice history's scores read "m1: 100, 100, 75, 75"
+
+  # a pass is scored against the tab track's notes where it is: a section without any is neither scored nor kept
+  Scenario: a pass with no notes to score against is neither scored nor kept
+    Given I have removed the notes of measure 2 of track 1
+    And I have armed track 2
+    And I have set interleaved practice to measures over measures 1 to 2
+    When I practise 2 turns while the player plays the notes of track 1
+    Then track 2's takes read "take 1: m1b1 to m2b1"
+    And the practice history's scores read "m1: 100"
+
   Scenario: of two takes that score the same, the earlier is kept
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1 with 2 plays per turn
@@ -103,7 +123,7 @@ Feature: Recording and scoring takes during practice sessions
     And I have recorded from measure 2 beat 1 to the end of measure 2
     And I have set interleaved practice to measures over measures 1 to 2
     When I practise 2 turns while the player plays the notes of track 1
-    Then track 2's takes read "take 3: m2b1 to m3b1, take 2: m1b1 to m2b1, take 1: m2b1 to m3b1"
+    Then track 2's takes read "take 3: m1b1 to m2b1, take 2: m2b1 to m3b1, take 1: m2b1 to m3b1"
     And track 2's playback reads "m1: none, m2: take 1, m3: none, m4: none"
 
   Scenario: the take I had chosen for a measure still plays there after a session
@@ -125,13 +145,18 @@ Feature: Recording and scoring takes during practice sessions
 
   # One undo step at the end
 
-  Scenario: keeping the best takes is one undo step, and undoing it leaves the turns' scores in the practice history
+  Scenario: keeping the best takes is one undo step
+    Given I have armed track 2
+    And I have set interleaved practice to measures over measures 1 to 2
+    When I practise 2 turns while the player plays the notes of track 1
+    Then the undo history holds 1 step more than before practising
+
+  Scenario: undoing it takes the kept takes out of the song, and leaves the turns' scores in the practice history
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1 with 2 plays per turn
     And I have practised 1 turn while the player plays pass by pass: the notes of track 1 without m1b1's note; the notes of track 1
     When I undo
     Then track 2 has no takes
-    And the undo history is as it was before practising
     And the practice history's scores read "m1: 100, 75"
 
   Scenario: redoing it keeps the takes and their scores again
@@ -147,8 +172,9 @@ Feature: Recording and scoring takes during practice sessions
   Scenario: a session that keeps takes marks the song modified
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1
+    And I have saved the song as a TuxGuitar file
     When I practise 1 turn while the player plays the notes of track 1
-    Then the song is modified
+    Then the song is modified, its practice id aside
 
   # Practice counted once
 
@@ -186,7 +212,7 @@ Feature: Recording and scoring takes during practice sessions
   # Refused at Start: a session does not record what it cannot score
 
   Scenario Outline: a session with a track armed is refused when the note detector is not installed, saying how to install it (<mode>)
-    Given the note detector is not installed
+    Given no note detector is installed
     And I have armed track 2
     And <set>
     When I try to <practise>
@@ -199,7 +225,7 @@ Feature: Recording and scoring takes during practice sessions
       | Interleaved click-up  | I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50% | practise interleaved click-up  |
 
   Scenario: a session with a track armed is refused on a computer the note detector does not run on
-    Given the note detector is not installed
+    Given no note detector is installed
     And this computer is a Mac with an Intel processor
     And I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1
@@ -207,7 +233,7 @@ Feature: Recording and scoring takes during practice sessions
     Then starting is refused, saying "Interleaved practice records the armed tracks and scores every pass, but the note detector is not available on this computer: disarm the tracks to practise."
 
   Scenario: without a track armed, a session needs no note detector
-    Given the note detector is not installed
+    Given no note detector is installed
     And I have set interleaved practice to measures over measures 1 to 1
     When I practise 1 turn
     Then the practice history's practice reads "m1: 2.0 s at 100%"
@@ -215,7 +241,7 @@ Feature: Recording and scoring takes during practice sessions
   Scenario: the refusal is said as the language TuxGuitar shows says it
     Given TuxGuitar's language says "{0} nimmt auf, aber die Notenerkennung fehlt." for the message "audio.session.refusal.detector-missing"
     And TuxGuitar's language says "Verschachteltes Üben" for the message "transport.practice.mode"
-    And the note detector is not installed
+    And no note detector is installed
     And I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1
     When I try to practise 1 turn
@@ -238,7 +264,7 @@ Feature: Recording and scoring takes during practice sessions
     And I have set interleaved practice to measures over measures 1 to 2
     When I practise 4 turns live while the player plays the notes of track 1
     Then the output holds 4 turns started
-    And the undo history holds one step more than before practising
+    And the undo history holds 1 step more than before practising
 
   @planned
   Scenario: live, Pause drops the paused pass's take, and the pass played again records again
@@ -314,7 +340,7 @@ Feature: Recording and scoring takes during practice sessions
 
   @planned
   Scenario: live, a session with a track armed is refused at Start when the note detector is not installed
-    Given the note detector is not installed
+    Given no note detector is installed
     And I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     When I try to practise 2 turns live

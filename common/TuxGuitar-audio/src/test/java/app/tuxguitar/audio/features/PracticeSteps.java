@@ -70,6 +70,12 @@ public class PracticeSteps {
 		practice.settings().setPool(pool[0], pool[1]);
 	}
 
+	@Given("I have set interleaved practice to {unit}s over {pool} with {int} plays per turn")
+	public void setToWithPlays(TGPracticeUnitKind unit, int[] pool, int plays) {
+		setTo(unit, pool);
+		setPlaysPerTurn(plays);
+	}
+
 	@Given("I have set interleaved practice to {unit}s over {pool}, with lines of {int} measures")
 	public void setToWithLines(TGPracticeUnitKind unit, int[] pool, int measures) {
 		setTo(unit, pool);

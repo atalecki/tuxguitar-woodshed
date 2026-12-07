@@ -122,6 +122,15 @@ public class DetectorSteps {
 		return this.install;
 	}
 
+	// no note detector given (the Test Detector taken back) and none installed: the download site is the test site, its
+	// folder empty
+	@Given("no note detector is installed")
+	public void notInstalled() throws IOException {
+		scoring().setDetector(null);
+		theTestSite();
+		detectorIs(TGDetectorState.NOT_INSTALLED);
+	}
+
 	@Given("this computer is a Mac with an Intel processor")
 	public void anIntelMac() {
 		scoring().setComputer(new TGComputer("Mac OS X", "x86_64"));

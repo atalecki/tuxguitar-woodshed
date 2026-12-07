@@ -2,8 +2,11 @@ package app.tuxguitar.audio.features;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.function.Consumer;
+
 import app.tuxguitar.audio.TGTimeline;
 import app.tuxguitar.audio.action.TGPractiseAction;
+import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.editor.action.transport.TGTransportClickUpAction;
 import app.tuxguitar.practice.TGClickUpLadder;
 import app.tuxguitar.practice.TGClickUpSettings;
@@ -48,10 +51,17 @@ public class ClickUp {
 
 	// starts it as set, then practises it offline (TGPractiseAction) to its end
 	void practise() {
-		this.start();
-		this.world.fixture().actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_CLICK_UP, this.ladder());
-		this.world.execute(new TGPractiseAction(this.world.fixture().context));
+		this.practise(planned -> {
+		}, this.world::execute);
 		assertTrue(this.world.succeeded());
+	}
+
+	// as practise, the player playing along what it is about to play (along), the action run as run does (it may be
+	// refused: the world's attempt)
+	void practise(Consumer<TGTimeline> along, Consumer<TGActionBase> run) {
+		along.accept(this.planned());
+		this.world.fixture().actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_CLICK_UP, this.ladder());
+		run.accept(new TGPractiseAction(this.world.fixture().context));
 	}
 
 	// starts it as set: what it plays, offline

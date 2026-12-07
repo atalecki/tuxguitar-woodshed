@@ -44,7 +44,7 @@ public class TGPlayAction extends TGActionBase {
 	}
 
 	protected void processAction(TGActionContext context) {
-		TGRender render = render(getContext(), context, getSongManager(context), this.timeline(context), this.mode(), false);
+		TGRender render = render(getContext(), context, getSongManager(context), this.timeline(context), this.mode(), this.recording(context));
 		TGSong song = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
 		TGAudioSession.getInstance(getContext()).meterPlayed(getSongManager(context), song, render.getTimeline(), render.getLatency());
 		context.setAttribute(ATTRIBUTE_RENDER, render);
@@ -54,6 +54,12 @@ public class TGPlayAction extends TGActionBase {
 	// what plays, before the stop sample: the song in song time from the context's positions
 	protected TGTimeline timeline(TGActionContext context) {
 		return songTime(getContext(), context);
+	}
+
+	// whether what plays is heard as while recording (an armed track's takes silent, its input monitored as recording
+	// does): not when just playing
+	protected boolean recording(TGActionContext context) {
+		return false;
 	}
 
 	// the Play Mode the MIDI sequence parser plays the song in

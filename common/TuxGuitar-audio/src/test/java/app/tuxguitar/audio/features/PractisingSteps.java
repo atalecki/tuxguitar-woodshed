@@ -65,7 +65,7 @@ public class PractisingSteps {
 	}
 
 	// the sample the beat (from 1) of the played measure sounds at
-	private static long beatSample(TGTimeline planned, int index, int beat) {
+	static long beatSample(TGTimeline planned, int index, int beat) {
 		return planned.sampleAt(index, (beat - 1) * planned.get(index).getHeader().getTimeSignature().getDenominator().getTime());
 	}
 
