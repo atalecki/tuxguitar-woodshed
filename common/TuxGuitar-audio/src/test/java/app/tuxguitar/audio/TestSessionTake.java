@@ -79,4 +79,13 @@ public class TestSessionTake {
 
 		assertEquals("false []", take.keepIn(song) + " " + clipped());
 	}
+
+	// a result of a take the session does not hold scores none of its takes
+	@Test
+	public void aResultOfAnotherTakeScoresNone() {
+		TGTake other = new TGTake(1, new float[] {0f}, 44100);
+		TGScoredTake scored = new TGScoredTake(audio.getNumber(), other, new TGTakeScore(1, "Normal", 0, 0, List.of(), List.of(), Map.of()), List.of());
+
+		assertEquals("false", String.valueOf(new TGSessionTakes().scored(scored).isPresent()));
+	}
 }

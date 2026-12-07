@@ -86,15 +86,9 @@ final class TGSessionPasses {
 		// whole, a session's with measures, is due
 		void played(TGTimeline timeline, long upTo, List<TGSessionPass> due) {
 			this.timeline = timeline;
-			for (; this.next < timeline.turns() && this.ends(this.next) <= upTo; this.next++) {
+			for (; this.next < timeline.turns() && timeline.turnEnd(this.next) <= upTo; this.next++) {
 				this.pass(this.next).ifPresent(due::add);
 			}
-		}
-
-		// where the turn's last measure ends (where its measures start, without any)
-		private long ends(int turn) {
-			int last = this.timeline.firstOf(turn + 1) - 1;
-			return (last < this.timeline.firstOf(turn) ? this.timeline.start(this.timeline.firstOf(turn)) : this.timeline.end(last));
 		}
 
 		// the turn as a pass: none for one without measures or not a session's

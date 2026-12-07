@@ -55,9 +55,9 @@ public class TestSessionSummary {
 		summary.add(section(1), plan(1), 100);
 
 		assertEquals("audio.session.summary.passes(transport.practice.section(transport.practice.turn.measure(), 2), 2, 87, 100) | "
-			+ "audio.session.summary.passes(transport.practice.section(transport.practice.turn.measure(), 1), 2, 88, 100) | 2 87 100 false",
+			+ "audio.session.summary.passes(transport.practice.section(transport.practice.turn.measure(), 1), 2, 88, 100) | 2 87 100 false 2",
 			String.join(" | ", summary.read(MESSAGES)) + " | " + summary.getRows().size() + " " + summary.getRows().get(0).getAverage() + " "
-				+ summary.getRows().get(0).getBest() + " " + summary.isEmpty());
+				+ summary.getRows().get(0).getBest() + " " + summary.isEmpty() + " " + summary.getRows().get(0).getPlan().getFirstMeasure());
 	}
 
 	// one pass: "1 pass"; no pass scored: no row
