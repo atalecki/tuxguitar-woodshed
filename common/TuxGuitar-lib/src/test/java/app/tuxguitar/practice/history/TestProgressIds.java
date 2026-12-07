@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.net.URI;
 import java.util.Optional;
 
@@ -50,12 +51,13 @@ public class TestProgressIds {
 	}
 
 	// a file that holds no id is known by where it is: the same id each time, another for another place. The id is
-	// pinned (the first 16 bytes of the SHA-256 of the place): were it worked out another way, histories would be lost
+	// pinned (the first 16 bytes of the SHA-256 of the place, as written and without its case): were it worked out another way, histories would be lost
 	@Test
 	public void aSongWithoutAnIdIsKnownByWhereItsFileIs() {
 		String id = TGProgressIds.find(song(null), LICKS).get();
 
-		assertEquals("at-722e9114798aef4933462a976b64601f", id);
+		assertEquals("at-722e9114798aef4933462a976b64601f", TGProgressIds.find(song(null), LICKS, false).get());
+		assertEquals("at-1fe07edd0be1a4a027eb56b4bc3f9fa1", TGProgressIds.find(song(null), LICKS, true).get());
 		assertTrue(TGProgressIds.isId(id));
 		assertEquals(Optional.of(id), TGProgressIds.find(song(null), URI.create("file:///C:/songs/licks.gp5")));
 		assertEquals(Optional.of(id), TGProgressIds.find(song(null), URI.create("file:///C:/songs/tabs/../licks.gp5")));
@@ -112,5 +114,43 @@ public class TestProgressIds {
 		assertEquals(id, song.getProgressId());
 		assertEquals(id, TGProgressIds.decide(song, null));
 		assertNotEquals(id, TGProgressIds.decide(other, null));
+	}
+
+	// on Windows "C:/Songs" and "c:/songs" are one folder: a file's id does not hang on the case of its path there
+	@Test
+	public void aFilesPlaceIsReadWithoutItsCaseWhereCaseTellsNothing() {
+		URI written = URI.create("file:///C:/Songs/Licks.gp5");
+		URI lower = URI.create("file:///c:/songs/licks.gp5");
+
+		assertEquals(TGProgressIds.find(song(null), lower, true), TGProgressIds.find(song(null), written, true));
+		assertEquals(TGProgressIds.find(song(null), lower, false), TGProgressIds.find(song(null), lower, true));
+		assertNotEquals(TGProgressIds.find(song(null), lower, false), TGProgressIds.find(song(null), written, false));
+		assertEquals(TGProgressIds.find(song(null), URI.create("FILE:///C:/Songs/Licks.gp5"), true), TGProgressIds.find(song(null), written, true));
+	}
+
+	// a place that is no file keeps its case: a web address's path tells two places apart
+	@Test
+	public void aPlaceThatIsNoFileIsReadWithItsCase() {
+		URI written = URI.create("http://songs.example/Licks.gp5");
+		URI lower = URI.create("http://songs.example/licks.gp5");
+
+		assertNotEquals(TGProgressIds.find(song(null), lower, true), TGProgressIds.find(song(null), written, true));
+		assertEquals(TGProgressIds.find(song(null), written, false), TGProgressIds.find(song(null), written, true));
+	}
+
+	// this computer folds the case exactly when it is Windows (its paths are apart by backslashes)
+	@Test
+	public void theCaseOfAPathTellsNothingOnWindowsOnly() {
+		boolean windows = (File.separatorChar == 92);
+		URI written = URI.create("file:///C:/Songs/Licks.gp5");
+
+		assertEquals(TGProgressIds.find(song(null), written, windows), TGProgressIds.find(song(null), written));
+		assertEquals(windows, TGProgressIds.find(song(null), written).equals(TGProgressIds.find(song(null), URI.create("file:///c:/songs/licks.gp5"))));
+	}
+
+	// the id a song carries is its id, whatever the case of its file's path
+	@Test
+	public void theIdASongCarriesIsNotFolded() {
+		assertEquals(Optional.of("Carried-ID"), TGProgressIds.find(song("Carried-ID"), LICKS, true));
 	}
 }
