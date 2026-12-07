@@ -3,13 +3,16 @@ package app.tuxguitar.audio.scoring;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.ObjDoubleConsumer;
 
 import app.tuxguitar.audio.TGTakeSpan;
 import app.tuxguitar.audio.TGTakes;
+import app.tuxguitar.practice.history.TGTabDigest;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.models.TGTrack;
@@ -46,6 +49,8 @@ public final class TGTakeScoring {
 	private volatile Consumer<TGScoringSettings> remembered = settings -> {
 	};
 	private volatile TGTrack chosenLast;
+	// the moment the take scored last was scored at
+	private final AtomicLong scoredLast = new AtomicLong(Long.MIN_VALUE);
 
 	public static TGTakeScoring getInstance(TGContext context) {
 		return TGSingletonUtil.getInstance(context, TGTakeScoring.class.getName(), created -> new TGTakeScoring());
@@ -196,11 +201,21 @@ public final class TGTakeScoring {
 		if (expected.isEmpty()) {
 			throw TGScoringRefusal.of(TGScoringRefusal.NO_NOTES, tab.getNumber(), take.getNumber());
 		}
-		return new TGScoringTask(track.getNumber(), take, tab.getNumber(), this.preset, expected, placement.copy(), TGTabChange.digests(placement, expected));
+		return new TGScoringTask(track.getNumber(), take, tab.getNumber(), this.preset, expected, placement.copy(), TGTabChange.digests(placement, expected),
+			tabs(tab, placement));
+	}
+
+	// the digest of the tab of each measure the take holds, on its own (TGTabDigest), by measure number
+	private static Map<Integer, String> tabs(TGTrack tab, TGTakePlacement placement) {
+		Map<Integer, String> tabs = new LinkedHashMap<Integer, String>();
+		for (int placed = 0; placed < placement.count(); placed++) {
+			tabs.put(placement.getHeader(placed).getNumber(), TGTabDigest.of(tab, tab.getMeasure(placement.indexOf(placed))));
+		}
+		return tabs;
 	}
 
 	// each task heard and judged, in turn, with the note detector (found once: the installed one loaded the first time,
-	// offering its download when it is not installed), each scored at the clock's moment then; told, as it goes, which
+	// offering its download when it is not installed), each scored at a moment of its own (the clock's then, see moment); told, as it goes, which
 	// take is heard and how far the tasks have got (a share from 0 to 1: each task an equal share, done as far as the
 	// note detector says it has heard it); refused when there is no note detector
 	public List<TGScoredTake> score(List<TGScoringTask> tasks, ObjDoubleConsumer<TGTake> progress) throws TGScoringRefusal {
@@ -210,9 +225,16 @@ public final class TGTakeScoring {
 			TGScoringTask task = tasks.get(index);
 			double done = index;
 			progress.accept(task.getTake(), done / tasks.size());
-			scored.add(task.score(heard, this.clock.millis(), share -> progress.accept(task.getTake(), (done + share) / tasks.size())));
+			scored.add(task.score(heard, this.moment(), share -> progress.accept(task.getTake(), (done + share) / tasks.size())));
 		}
 		return scored;
+	}
+
+	// the moment a take is scored at: the clock's, but a millisecond after the take scored before it at the earliest,
+	// so that no two results share a moment (the practice history knows a scored measure by its moment, its measure
+	// and its tab track)
+	private long moment() {
+		return this.scoredLast.updateAndGet(last -> Math.max(last + 1, this.clock.millis()));
 	}
 
 	// the notes played in the take of the audio track, as scoring it against the tab track hears them: by the note

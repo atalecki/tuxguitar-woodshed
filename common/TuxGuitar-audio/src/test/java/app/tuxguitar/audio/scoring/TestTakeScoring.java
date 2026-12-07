@@ -1,6 +1,7 @@
 package app.tuxguitar.audio.scoring;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,6 +21,9 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
+import app.tuxguitar.song.models.TGTakeClip;
+import app.tuxguitar.practice.history.TGTabDigest;
+import app.tuxguitar.practice.history.TGScoredMeasure;
 import app.tuxguitar.audio.TGSongTime;
 import app.tuxguitar.audio.TGTakes;
 import app.tuxguitar.audio.TGTimeline;
@@ -411,7 +415,85 @@ public class TestTakeScoring {
 		TGTakes.delete(audio, take);
 		List<String> kept = new ArrayList<String>();
 		assertFalse(scored.keepIn(song, (track, kept1, score) -> kept.add("kept")));
-		assertFalse(new TGScoredTake(1, take, scored.getScore()).keepIn(song, (track, kept1, score) -> kept.add("kept")));
+		assertFalse(new TGScoredTake(1, take, scored.getScore(), scored.getMeasures()).keepIn(song, (track, kept1, score) -> kept.add("kept")));
 		assertEquals(new ArrayList<String>(), kept);
+	}
+
+	// the scored take of a take of the measures, scored against the tab track
+	private TGScoredTake scored(int from, int to) throws TGScoringRefusal {
+		return scoring.score(Arrays.asList(scoring.prepare(audio, record(from, to), tab)), (scoredTake, share) -> {
+		}).get(0);
+	}
+
+	// what a result leaves in the practice history: a scored measure for each measure of its take that has expected
+	// notes (measure 3 has none), its score rounded (measure 2's note, 70 ms late, scores 96.5), scored when the take
+	// was, against the tab track and the tab each measure holds, with the preset, at the tempo recorded at
+	@Test
+	public void aResultLeavesAScoredMeasureForEachMeasureOfItsTakeThatHasNotes() throws TGScoringRefusal {
+		heard = Arrays.asList(new TGPlayedNote(0.5, 0.99, new double[] {6600}), new TGPlayedNote(2.07, 2.56, new double[] {6400}));
+		scoring.setPreset(TGScoringPreset.STRICT);
+
+		TGScoredTake scored = scored(1, 4);
+
+		assertEquals(Math.round(TGScoreTotals.measure(scored.getScore(), 2)), scored.getMeasures().get(1).getScore());
+		assertEquals("[m1 100 at 100%, track 1, Strict, tab " + TGTabDigest.of(tab, tab.getMeasure(0)) + ", when 1234, m2 " + scored.getMeasures().get(1).getScore()
+			+ " at 100%, track 1, Strict, tab " + TGTabDigest.of(tab, tab.getMeasure(1)) + ", when 1234]", scored.getMeasures().toString());
+		assertNotEquals(100, scored.getMeasures().get(1).getScore());
+	}
+
+	// a measure whose notes were all missed scores 0: it has a score
+	@Test
+	public void aMeasureWhoseNotesWereMissedLeavesAScoreOfZero() throws TGScoringRefusal {
+		assertEquals("m2 0 at 100%", scored(2, 3).getMeasures().get(0).toString().substring(0, 12));
+	}
+
+	// the tab is the one the task read: an edit made while the take is heard does not reach the scored measure
+	@Test
+	public void aScoredMeasuresTabIsTheOneReadWhenTheTakeWasPrepared() throws TGScoringRefusal {
+		TGScoringTask task = scoring.prepare(audio, record(1, 2), tab);
+		String before = TGTabDigest.of(tab, tab.getMeasure(0));
+		quarter(tab, 0, 2, 1, 5);
+
+		TGScoredTake scored = scoring.score(Arrays.asList(task), (scoredTake, share) -> {
+		}).get(0);
+
+		assertEquals(before, scored.getMeasures().get(0).getTabDigest());
+		assertNotEquals(before, TGTabDigest.of(tab, tab.getMeasure(0)));
+	}
+
+	// a take recorded at 80% of the tempo (its clips keep 96 bpm of the written 120) leaves its scores at 80%; the
+	// tempo is read against each measure's own written tempo, to the nearest percent, at least 1
+	@Test
+	public void aScoredMeasureKeepsTheTempoItsTakeWasRecordedAtInPercentOfItsMeasures() throws TGScoringRefusal {
+		TGTake take = record(1, 3);
+		retempo(take, 0, 96);
+		retempo(take, 1, 0.4);
+		song.getMeasureHeader(0).getTempo().setQuarterValue(120);
+
+		List<TGScoredMeasure> measures = scoring.score(Arrays.asList(scoring.prepare(audio, take, tab)), (scoredTake, share) -> {
+		}).get(0).getMeasures();
+
+		assertEquals("80 1", measures.get(0).getTempoPercent() + " " + measures.get(1).getTempoPercent());
+	}
+
+	// the take's clip in the measure (from 0), as recorded at the tempo
+	private void retempo(TGTake take, int measure, double tempo) {
+		TGMeasure held = audio.getMeasure(measure);
+		TGTakeClip clip = held.getTakeClips().stream().filter(of -> of.getTake() == take).findFirst().get();
+		held.removeTake(take);
+		held.addTakeClip(new TGTakeClip(take, clip.getStart(), clip.getEnd(), clip.getFirstSample(), tempo));
+	}
+
+	// no two takes are scored at the same moment, whatever the clock reads: a take is scored a millisecond after the
+	// one before it at the earliest (the practice history knows a scored measure by its moment, measure and tab track)
+	@Test
+	public void eachTakeIsScoredAtAMomentOfItsOwn() throws TGScoringRefusal {
+		List<TGScoredTake> scored = scoring.score(Arrays.asList(scoring.prepare(audio, record(1, 2), tab), scoring.prepare(audio, record(1, 2), tab)), (scoredTake, share) -> {
+		});
+		long again = scored(1, 2).getScore().getScoredAt();
+
+		assertEquals("1234 1235 1236", scored.get(0).getScore().getScoredAt() + " " + scored.get(1).getScore().getScoredAt() + " " + again);
+		scoring.setClock(Clock.fixed(Instant.ofEpochMilli(5000), ZoneOffset.UTC));
+		assertEquals(5000L, scored(1, 2).getScore().getScoredAt());
 	}
 }

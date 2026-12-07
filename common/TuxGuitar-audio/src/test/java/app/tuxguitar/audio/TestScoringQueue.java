@@ -6,13 +6,18 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
+import app.tuxguitar.practice.history.TGPracticeHistoryLog;
+import app.tuxguitar.practice.history.TGPracticeJournal;
+import app.tuxguitar.practice.history.TGTabDigest;
 import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
 import app.tuxguitar.audio.scoring.TGComputer;
 import app.tuxguitar.audio.scoring.TGPlayedNote;
@@ -124,6 +129,26 @@ public class TestScoringQueue {
 		runTheSongThread();
 		assertEquals("", queue.getProgress());
 		assertEquals(new ArrayList<TGScoredTake>(), shown);
+	}
+
+	// a result that is kept leaves its scored measures in the song's practice history, as TuxGuitar's journal keeps it;
+	// until it is kept, and for a take deleted meanwhile, nothing is left
+	@Test
+	public void theResultsKeptLeaveTheirScoredMeasuresInThePracticeHistory(@TempDir Path folder) throws Exception {
+		TGPracticeJournal journal = TGPracticeJournal.getInstance(fixture.context);
+		journal.setStore(TGPracticeHistoryLog.inConfigDir(folder.toString()));
+		TGTrack audio = fixture.songManager.addAudioTrack(fixture.song, TGAudioInput.mono(0));
+		quarter();
+		TGTake first = this.record();
+		TGTake second = this.record();
+		queue.submit(Arrays.asList(scoring.prepare(audio, first, fixture.song.getTrack(0)), scoring.prepare(audio, second, fixture.song.getTrack(0))));
+		TGTakes.delete(audio, first);
+		assertTrue(journal.read(fixture.song).isEmpty());
+
+		runTheSongThread();
+
+		assertEquals("[m1 100 at 100%, track 1, Normal, tab " + TGTabDigest.of(fixture.song).of(1, 1) + ", when " + audio.getTakeScore(second).getScoredAt() + "]",
+			journal.read(fixture.song).getScored().toString());
 	}
 
 	// an F#4 quarter (string 1, fret 2) on beat 2 of measure 1 of track 1
