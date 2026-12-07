@@ -267,6 +267,8 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `export/exporting_audio` | exporting audio |
 | `practice/interleaved_practice` | interleaved practice: measures, lines, pages or beats (each with its joint) in random turns, Count In per turn, difficulty flags, blocks of so many units in a row (implemented: choosing, flags, playing offline and live; the interval clock offline and live; beats with their joint offline and live; blocks, but for the desktop's field) |
 | `practice/interleaved_click_up` | interleaved click-up: sections (measures, lines, pages or beats) added one at a time up a tempo ladder, a Count In at each step's tempo, passes, Repeat step and Previous step, live and offline, takes |
+| `practice/automatic_weights` | automatic weights: a measure weighed in interleaved practice by the average of its last scores, the bands, the scores averaged, a flag set by hand, scores whose tab has changed (planned), the weight rule |
+| `practice/practice_history` | the practice history: what a scored take and a practice session leave (planned), what counts as practised (planned), the song's id and where the history is found, Progress: the song map (planned) and the trend by day |
 | `scoring/scoring_takes` | scoring a take against a tab track (planned): turning it on, which tab track, verdicts, the score, presets, tuning, tab effects, scoring again, undo, saving |
 | `scoring/listening_to_takes` | the list of an audio track's takes and listening to one, alone or with the song; using, deleting and scoring a take from the list (planned) |
 | `scoring/note_detector` | the note detector: the offer, downloading, checking and installing it, loading it, what a download sends, and how well it hears a plucked string (`@detector`) |
@@ -877,6 +879,69 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   `-` for neither; `the markers read "m2 Intro, m3 Verse"`: the song's markers in measure order, each `m<measure>
   <title>`, `""` for none. A marker is added, renamed and removed as the Marker editor and list do (the update and
   remove marker actions, one undo step each).
+- **Practice history**: what TuxGuitar remembers of a song's **scored measures** and **practised measures**. It is
+  kept in TuxGuitar's own folder, one record per song, never in the song nor beside it: what is added to it is no
+  edit, no undo step, and does not mark the song modified. It only grows: an entry is never changed or taken out.
+  A song with no entry yet has no record and no id.
+- **The song's id** (its practice id): how a song's practice history is found again. The id the song carries; else,
+  for a song opened from a file, one worked out from where that file is (so a file of another format, or a TuxGuitar
+  file saved before there was a practice history, **a file that holds no id**, is known by its place, and loses its
+  history when it is moved before it is saved again); else, when the history gets its first entry, a new one. Once the
+  history has an entry the song carries its id (giving it one is no edit and does not mark the song modified), and
+  saving it as a TuxGuitar file writes the id in the file: it then keeps its history wherever the file goes, and a
+  copy saved under another name shares it. A TuxGuitar file stays format 2.0 (3.0 with audio), whose older readers
+  open it and ignore the id; other file formats drop it. A song whose history has no entry is saved without one.
+- **Scored measure**: one measure's score from one scored take (see Scoring: a measure's score), kept when the take's
+  result is first kept: the measure, when it was scored, its score rounded to a whole number, the **tempo** the take
+  was played at in percent of the measure's written tempo (the Percentage of Tempo it was recorded at), the tab track
+  it was scored against, the scoring preset, and what that measure's tab was. A measure without expected notes leaves
+  none. Scoring a take again leaves another. It is known by when it was scored, its measure and its tab track, so
+  keeping the same result twice (a score redone) counts once. Undoing a score, or deleting its take, leaves it in the
+  history: I played it. A scored measure **counts** (for automatic weights and the song map) only while the tab of
+  its measure on its tab track is what it was when scored: after an edit to that measure's tab, a measure inserted or
+  removed before it, or the tab track's removal, it does not, until the tab is as it was again (an undo).
+  **Scores reading** (`the practice history's scores read "m1: 100 | m2: 58, 55"`): the measures that have scores, in
+  order, each `m<n>:` and its scores, the newest first, whether they count or not; `""` for none. **A score's
+  reading**: `58 at 80%, against track 1, Normal`. **Scores so far** (`my scored takes have scored measure 2 at "50,
+  55, 58"`): what the history holds already, one scored measure per score, the oldest first, each from another take
+  scored today against track 1 (or the track named) with Normal at 100% of the tempo, the tab as it is now; `on
+  2026-03-01 my scored takes scored ...` the same on that day.
+- **Practised measure**: time I spent on a measure: the measure, the day (as my clock has it), the **tempo** it
+  sounded at in percent of its written tempo, rounded, and how long it sounded. What counts: each measure a turn of
+  interleaved practice or a step of a click-up plays, once it has sounded to its end, for as long as it lasts at the
+  tempo heard (every pass and every play counts again; a turn of beats counts each beat it plays, and its joint, for
+  the measure that beat is in); and each measure a recording records to its end, at the Percentage of Tempo recorded
+  at (every pass of a loop recording), whether or not the take is scored. What does not: a Count In, a break, a measure
+  (or beat) cut short by Stop, Pause, a move of the position or an edit; and any other playing: Play, Play looped,
+  Training Mode, exporting audio. **Practice reading** (`the practice history's practice reads "m1: 4.0 s at 50%, m1:
+  2.0 s at 100%"`): the time practised, added up per measure and tempo, in measure order and then by tempo, each
+  `m<n>: <seconds, to a tenth> s at <tempo>%`; `""` for none. `on 2026-03-01 I practised measure 2 for 90 seconds at
+  60%` says what the history holds already.
+- **Automatic weight**: a measure's weight in interleaved practice from its scores, with "Weak measures come up more
+  often" on (on until I turn it off): the **band** of the average of its last **scores averaged** scored measures
+  that count (fewer when it has fewer), whatever tab track or preset each was scored with; 1x for a measure with none.
+  A Difficulty flag above 1x set by hand is used instead for its measure (a flag of 1x is no flag). The weight is a
+  measure's weight wherever a flag's is: a line, a page, a section or a block weighs as its heaviest measure, a beat
+  as its measure, and the cycles, the random choice and the weight rule's refusals count it as they count a flag.
+  The weights are as the history stands when the session starts (Record is refused during a session). Nothing is
+  written to the song. Interleaved click-up has no weights.
+- **Band**: 1x for an average of 90 or more, 2x from 75 to under 90, 3x from 60 to under 75, 4x from 45 to under 60,
+  5x under 45. The average is not rounded first: 89.67 is under 90.
+- **Scores averaged** (3 until I change it, from 1 to 10): how many of a measure's last scores are averaged. A session
+  set to another number is refused when it starts ("Between 1 and 10 scores are averaged."), while "Weak measures
+  come up more often" is on.
+- **Progress**: the practice history as I read it. The **song map**: every measure in order, by its average (as for
+  an automatic weight, with the scores averaged as set, whether or not "Weak measures come up more often" is on) and
+  its band, or never scored (no scored measure that counts), grouped under the markers' titles as marked sections are
+  (measures before the first marker under none). **Map reading**: the measures joined by `, `, each `<average> <band>`
+  (`54 4x`, the average rounded, halves up) or `-`; with markers the groups joined by ` | `, each `<title>: ` and its
+  measures, the measures before the first marker first without a title. The **trend** of a range of measures (the
+  whole song, a section or a measure): one point per day that has a scored or a practised measure of that range, in
+  order of the days: the **score**, the average of that day's scored measures of the range (whether they still count
+  or not: it is what I played then), the **tempo**, the average tempo of that day's practised measures of the range,
+  each counted by how long it sounded, and the **minutes** practised that day. **Trend reading**: the days joined by
+  ` | `, each `<date>: score <n>, tempo <n>%, <minutes, to a tenth> min`, numbers rounded, halves up; `-` for a score
+  or a tempo the day has none of; `""` for no day. A scored measure's day is the day it was scored, by my clock.
 
 ### Scoring
 
