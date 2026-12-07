@@ -750,7 +750,14 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   and plays it every turn. Pause during a turn: Play plays the paused pass again from a Count In (with "Count In
   before each turn" on, even when the pass had none of its own), then the turn's passes left; pause during a break: Play starts the next
   turn's Count In at once. Stop, moving the position or an edit ends a session in a break as in a turn. Without the
-  interval clock a turn plays its unit once and the session plays the number of turns set.
+  interval clock a turn plays its unit once (see Plays per turn) and the session plays the number of turns set.
+- **Plays per turn** (1 until I change it; below 1 is refused, "A turn plays its block at least once."): without the
+  interval clock, how many times a turn plays its block, pass after pass, back to back, before the next turn chooses
+  another; the Count In before its first pass only, unless "Count In before every loop" is on (the dialog lets it be
+  turned on when the plays are more than 1, or with the interval clock). A turn is its plays together: the number of
+  turns, the weights, the cycles and No consecutive repeats count turns, not plays, so 10 turns of 3 plays sound 30
+  passes. TuxGuitar reports the turn and which of its plays sounds ("Turn 4 of 10: Line 3 (play 2 of 3)"). With the
+  interval clock on, plays per turn take no part (the dialog greys them out): the turn's time decides its passes.
 - **Unit**: a **measure**, a **line**, a **page**, a **beat** (see A beat) or a **section** (see Section). A line is a fixed group of measures and a page a fixed group of
   lines, counted from measure 1, set for the session ("lines of 4 measures and pages of 4 lines", 4 and 4 until I
   change them); the last line or page holds what is left. They do not follow the score's layout (on screen, lines

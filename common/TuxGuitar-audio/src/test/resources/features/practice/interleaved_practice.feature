@@ -1163,3 +1163,54 @@ Feature: Interleaved practice
     And I have set interleaved practice's units per block to 2
     When I start interleaved practice of sections over measures 1 to 64 for 1 turn
     Then interleaved practice's pool is the 2 blocks "1-2, 2-3"
+
+  # Plays per turn: without the interval clock, a turn plays its block so many times in a row before the next turn
+  # chooses another. A turn is its block's plays together: the number of turns, the weights, the cycles and "No
+  # consecutive repeats" count turns, not plays. At 120 bpm in 4/4 a measure lasts 2 seconds, a Count In of 4 clicks 2.
+
+  Scenario: a turn plays its block once until I set more plays per turn
+    When I set interleaved practice to lines over lines 1 to 4
+    Then interleaved practice's plays per turn is 1
+
+  Scenario Outline: with 3 plays per turn, each turn plays its <unit> 3 times back to back, then the next turn another
+    Given I have turned "Count In before every loop" <every pass>
+    And I have set interleaved practice to <unit>s over <pool>, with lines of 4 measures
+    And I have set interleaved practice's plays per turn to 3
+    When I practise 2 turns
+    Then the output holds 2 turns started
+    And each turn sounds the notes of one <unit> of <pool> 3 times back to back, each measure once and in order every time, each within 1 sample of its beat
+    And the output holds <count ins>
+    And no two turns in a row sound the same <unit>
+
+    Examples:
+      | unit    | pool            | every pass | count ins                                         |
+      | measure | measures 1 to 4 | off        | a Count In of 4 clicks before the first pass only |
+      | line    | lines 1 to 4    | off        | a Count In of 4 clicks before the first pass only |
+      | measure | measures 1 to 4 | on         | a Count In of 4 clicks before every pass          |
+
+  # with the interval clock, the turn's minutes decide its passes (as with 1 play per turn: 29 of a measure in a minute)
+  Scenario: with the interval clock on, plays per turn take no part
+    Given I have set interleaved practice to measures over measures 1 to 4
+    And I have set interleaved practice's plays per turn to 3
+    And I have turned the interval clock on, with turns of 1 minute, breaks of 10 seconds and sessions of 1 minute
+    When I practise the session
+    Then the turn sounds the notes of one measure of measures 1 to 4 29 times back to back, each measure once and in order every time, each within 1 sample of its beat at 100%
+
+  Scenario: fewer than 1 play per turn is refused
+    Given I have set interleaved practice's plays per turn to 0
+    When I start interleaved practice of measures over measures 1 to 4 for 2 turns
+    Then starting is refused, saying "A turn plays its block at least once."
+
+  # turn 1: a Count In (0-2 s), then its measure twice (2-4 s, 4-6 s); turn 2: a Count In (6-8 s), its measure twice
+  # (8-10 s, 10-12 s)
+  Scenario: live, TuxGuitar reports the turn and which of its plays sounds
+    Given I have set interleaved practice to measures over measures 1 to 4
+    And I have set interleaved practice's plays per turn to 2
+    When I practise 2 turns live
+    Then TuxGuitar reports, so many seconds after the first turn started, the counted turn:
+      | seconds | report                   |
+      | 1       | turn 1 of 2, play 1 of 2 |
+      | 3       | turn 1 of 2, play 1 of 2 |
+      | 5       | turn 1 of 2, play 2 of 2 |
+      | 9       | turn 2 of 2, play 1 of 2 |
+      | 11      | turn 2 of 2, play 2 of 2 |
