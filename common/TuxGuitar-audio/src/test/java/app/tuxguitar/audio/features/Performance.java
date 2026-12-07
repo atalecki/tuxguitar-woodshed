@@ -36,7 +36,8 @@ import app.tuxguitar.song.models.TGTrack;
  * device's clock along a timeline of what is about to be played: "the notes of track <n>" is each expected note of the
  * track as a tone at its pitch, from where it should start, held for its written length less 10 ms, as the player
  * hears it at the output (so it lands on the beat in a take); one stretch of song time without a jump (a pass) after
- * the other. Changed by "with <name>'s note <change>" (or "grace note"), "without <name>'s note" (", on string <s>"),
+ * the other. Changed by "with <name>'s note <change>" (or "grace note"), "without <name>'s note" (", on string <s>";
+ * two notes: "without <name>'s and <name>'s notes"),
  * "and a <note> at <position> +<n> ms for an eighth", ", <c> cents flat"; "<played> on the first pass and <played> on
  * the second"; "an A4 on the third Count In click for an eighth, then <played>".
  */
@@ -48,7 +49,7 @@ final class Performance {
 	private static final Pattern PLAYBACK = Pattern.compile("the notes TuxGuitar plays for track (\\d+)");
 	private static final Pattern FLAT = Pattern.compile(", (\\d+) cents flat");
 	private static final Pattern WITH = Pattern.compile(" with (m\\d+b[\\d.]+)'s (note|grace note)(?: on string (\\d+))? (.+)");
-	private static final Pattern WITHOUT = Pattern.compile(" without (m\\d+b[\\d.]+)'s note(?: on string (\\d+))?");
+	private static final Pattern WITHOUT = Pattern.compile(" without (m\\d+b[\\d.]+)'s (?:and (m\\d+b[\\d.]+)'s notes|note(?: on string (\\d+))?)");
 	private static final Pattern EXTRA = Pattern.compile(" and an? (quiet )?([A-G]#?\\d) at (m\\d+b[\\d.]+) \\+(\\d+) ms for an eighth");
 	private static final Pattern NOTE_NAME = Pattern.compile("([A-G]#?)(\\d)");
 	private static final String[] NAMES = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -275,7 +276,12 @@ final class Performance {
 		}
 
 		private boolean isWithout(TGExpectedNote note, Matcher without) {
-			return this.is(note, without.group(1), false) && this.onString(note, without.group(2));
+			return (this.is(note, without.group(1), false) || this.isAlso(note, without.group(2))) && this.onString(note, without.group(3));
+		}
+
+		// whether the note is the second one named ("without m1b2's and m1b3's notes"), if one is
+		private boolean isAlso(TGExpectedNote note, String position) {
+			return (position != null && this.is(note, position, false));
 		}
 
 		void note(TGExpectedNote note) {

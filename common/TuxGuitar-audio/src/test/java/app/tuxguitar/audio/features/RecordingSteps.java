@@ -203,6 +203,7 @@ public class RecordingSteps {
 	@Then("the undo history is as it was before the recording")
 	@Then("the undo history is as it was before scoring")
 	@Then("the undo history is as it was before listening")
+	@Then("the undo history is as it was before practising")
 	public void theUndoHistoryIsAsItWas() {
 		assertEquals(world.rememberedUndoHistory(), world.undoHistory());
 	}

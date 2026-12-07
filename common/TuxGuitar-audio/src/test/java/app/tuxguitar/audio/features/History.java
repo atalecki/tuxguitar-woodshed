@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import app.tuxguitar.document.TGDocumentContextAttributes;
@@ -22,15 +24,17 @@ import app.tuxguitar.practice.history.TGPracticeHistoryLog;
 import app.tuxguitar.practice.history.TGPractisedMeasure;
 import app.tuxguitar.practice.history.TGScoreAverages;
 import app.tuxguitar.practice.history.TGScoredMeasure;
-import app.tuxguitar.practice.history.TGSongHistory;
-import app.tuxguitar.practice.history.TGTabDigests;
+import app.tuxguitar.practice.history.TGPracticeJournal;
+import app.tuxguitar.practice.history.TGTabDigest;
 import app.tuxguitar.song.models.TGSong;
 
 /**
  * The practice history in a scenario (README, Practice history): TuxGuitar's own folder is a temporary one, made when
- * the first entry is kept and removed after the scenario; the song's history is read and added to as the app does
- * (TGSongHistory: under the id the song carries, else its file's place). The files of a scenario are kept by name,
- * each at its place under one folder, and the song's file is the one saved or opened last (none for a song never saved).
+ * the first entry is kept and removed after the scenario; the song's history is read and added to as the app does,
+ * through TuxGuitar's practice journal (TGPracticeJournal, given that folder as its store before the scenario's first
+ * step: under the id the song carries, else its file's place), which a scored take, a session and a recording add to
+ * by themselves. The files of a scenario are kept by name, each at its place under one folder, and the song's file is
+ * the one saved or opened last (none for a song never saved).
  * Cucumber makes one per scenario and gives it to every step class that takes it.
  */
 public class History {
@@ -41,11 +45,6 @@ public class History {
 	// what "Scores so far" were scored with (README, Scored measure)
 	private static final int TEMPO = 100;
 	private static final String PRESET = "Normal";
-	// until the tab's own digest is read (the scenarios on a tab changed since are planned): every measure's tab is
-	// what it was when the scenario's scores were scored
-	private static final String TAB = "as scored";
-	private static final TGTabDigests UNCHANGED = (tabTrack, measure) -> TAB;
-
 	private final AudioWorld world;
 	private Path folder;
 	private final Map<String, byte[]> files = new HashMap<String, byte[]>();
@@ -57,45 +56,43 @@ public class History {
 		this.world = world;
 	}
 
-	/** What reads or adds to a history, which may fail as files do. */
-	interface Kept<T> {
-		T get(TGSongHistory histories) throws IOException;
+	// TuxGuitar keeps its practice histories in the scenario's folder from now on, and knows the song's file by the
+	// scenario's
+	void open() {
+		this.folder = Paths.get(System.getProperty("java.io.tmpdir"), "tuxguitar-progress-" + UUID.randomUUID());
+		this.journal().setStore(TGPracticeHistoryLog.inConfigDir(this.folder.toString()));
+		this.journal().setPlaces(song -> this.location);
 	}
 
-	// what the reading gives of the histories in TuxGuitar's own folder
-	private <T> T kept(Kept<T> reading) {
+	private TGPracticeJournal journal() {
+		return TGPracticeJournal.getInstance(this.world.fixture().context);
+	}
+
+	// the history of the song, as the app reads it: with all that was added before
+	TGPracticeHistory read() {
 		try {
-			if (this.folder == null) {
-				this.folder = Files.createTempDirectory("tuxguitar-progress");
-			}
-			return reading.get(new TGSongHistory(new TGPracticeHistoryLog(this.folder.resolve("progress"))));
+			return this.journal().read(this.world.song());
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
 	}
 
-	// the history of the song, as the app reads it
-	TGPracticeHistory read() {
-		return this.kept(histories -> histories.read(this.world.song(), this.location));
-	}
-
 	// the averages of the measures' last scores that count, as a session started now takes them
 	TGScoreAverages averages() {
-		return this.read().averages(UNCHANGED);
+		return this.journal().averages(this.world.song());
 	}
 
 	private void add(List<TGScoredMeasure> scored, List<TGPractisedMeasure> practised) {
-		this.kept(histories -> {
-			histories.add(this.world.song(), this.location, TGPracticeHistory.of(scored, practised));
-			return null;
-		});
+		this.journal().add(this.world.song(), TGPracticeHistory.of(scored, practised));
 	}
 
-	// the measure scored at each of the scores, the oldest first, each a second after the one before, from that time on
+	// the measure scored at each of the scores, the oldest first, each a second after the one before, from that time
+	// on, against the tab the track's measure holds now
 	private void score(int measure, int track, int[] scores, long from) {
+		String tab = TGTabDigest.of(this.world.song()).of(track, measure);
 		List<TGScoredMeasure> scored = new ArrayList<TGScoredMeasure>();
 		for (int i = 0; i < scores.length; i++) {
-			scored.add(TGScoredMeasure.of(measure, from + i * 1000L, scores[i], TEMPO, track, TAB, PRESET));
+			scored.add(TGScoredMeasure.of(measure, from + i * 1000L, scores[i], TEMPO, track, tab, PRESET));
 		}
 		this.add(scored, Collections.emptyList());
 	}
@@ -145,7 +142,7 @@ public class History {
 
 	// removes TuxGuitar's own folder of the scenario
 	void remove() throws IOException {
-		if (this.folder != null) {
+		if (this.folder != null && Files.exists(this.folder)) {
 			try (Stream<Path> paths = Files.walk(this.folder)) {
 				paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
 			}

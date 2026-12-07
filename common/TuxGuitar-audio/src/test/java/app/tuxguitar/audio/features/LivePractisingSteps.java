@@ -213,7 +213,7 @@ public class LivePractisingSteps {
 	}
 
 	// as the app pauses and plays again (TGTransport: no move during a session)
-	@When("I practise {int} turns live, pausing during turn {int} and playing again")
+	@When("I practise {int} turn(s) live, pausing during turn {int} and playing again")
 	public void practiseLivePausing(int turns, int during) throws MidiPlayerException, TGAudioDeviceException, TGPracticeRefusal {
 		practiseLive(turns, during, this::pauseAndPlay, LONGEST);
 	}

@@ -153,7 +153,6 @@ Feature: Automatic weights
 
   # Scores that no longer count: the tab has changed since
 
-  @planned
   Scenario: a score stops counting when its measure's tab has changed since
     Given track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0"
     And my scored takes have scored measure 2 at "30, 30, 30"
@@ -161,7 +160,6 @@ Feature: Automatic weights
     When I start interleaved practice of measures over measures 1 to 8 for 8 turns
     Then interleaved practice's blocks weigh "1x, 1x, 1x, 1x, 1x, 1x, 1x, 1x"
 
-  @planned
   Scenario: a tab changed, then changed back by undo, counts its scores again
     Given track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0"
     And my scored takes have scored measure 2 at "30, 30, 30"
@@ -171,15 +169,13 @@ Feature: Automatic weights
     Then interleaved practice's blocks weigh "1x, 5x, 1x, 1x, 1x, 1x, 1x, 1x"
 
   # the scores stay with the measure number: after a measure is inserted before it, another tab stands there
-  @planned
   Scenario: a measure inserted before a scored measure stops its scores counting
     Given track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0"
     And my scored takes have scored measure 2 at "30, 30, 30"
-    And I have inserted 1 measure before measure 1
+    And I have inserted a measure before measure 1
     When I start interleaved practice of measures over measures 1 to 9 for 9 turns
     Then interleaved practice's blocks weigh "1x, 1x, 1x, 1x, 1x, 1x, 1x, 1x, 1x"
 
-  @planned
   Scenario: a score newer than the change counts alone
     Given track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0"
     And my scored takes have scored measure 2 at "30, 30, 30"
@@ -188,7 +184,6 @@ Feature: Automatic weights
     When I start interleaved practice of measures over measures 1 to 8 for 8 turns
     Then interleaved practice's blocks weigh "1x, 2x, 1x, 1x, 1x, 1x, 1x, 1x"
 
-  @planned
   Scenario: scores against a tab track that is gone do not count
     Given I have added a guitar track named "Lead"
     And my scored takes have scored measure 2 at "30, 30, 30" against track 2
@@ -198,7 +193,6 @@ Feature: Automatic weights
 
   # From a take to the next session
 
-  @planned
   Scenario: a take I score weighs its measures in the session I start next
     Given track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0"
     And I have set the MIDI Port to "TuxGuitar Synthesizer"

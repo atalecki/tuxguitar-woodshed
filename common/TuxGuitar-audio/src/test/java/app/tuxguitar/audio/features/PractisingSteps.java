@@ -48,9 +48,25 @@ public class PractisingSteps {
 		this.live = live;
 	}
 
-	@When("I practise {int} turns")
+	@Given("I have practised {int} turn(s)")
+	@When("I practise {int} turn(s)")
 	public void practise(int turns) {
+		world.rememberUndoHistory();
 		practice.practise(turns, planned -> Long.MAX_VALUE);
+	}
+
+	// where the beat (from 1) of the song's measure of that number first sounds in what the session plays
+	@When("I practise {int} turn(s) and stop at measure {int} beat {int}")
+	public void practiseAndStopAtMeasure(int turns, int measure, int beat) {
+		practice.practise(turns, planned -> {
+			int index = IntStream.range(0, planned.count()).filter(played -> planned.get(played).getHeader().getNumber() == measure).findFirst().getAsInt();
+			return beatSample(planned, index, beat);
+		});
+	}
+
+	// the sample the beat (from 1) of the played measure sounds at
+	private static long beatSample(TGTimeline planned, int index, int beat) {
+		return planned.sampleAt(index, (beat - 1) * planned.get(index).getHeader().getTimeSignature().getDenominator().getTime());
 	}
 
 	// as set: with the interval clock, its time decides the turns
@@ -60,14 +76,10 @@ public class PractisingSteps {
 	}
 
 	// where the beat of the turn's first measure (both from 1) sounds in what the session plays
-	@Given("I have practised {int} turns and stopped at turn {int}'s first measure beat {int}")
-	@When("I practise {int} turns and stop at turn {int}'s first measure beat {int}")
+	@Given("I have practised {int} turn(s) and stopped at turn {int}'s first measure beat {int}")
+	@When("I practise {int} turn(s) and stop at turn {int}'s first measure beat {int}")
 	public void practiseAndStop(int turns, int turn, int beat) {
-		practice.practise(turns, planned -> {
-			int first = planned.firstOf(turn - 1);
-			long length = planned.get(first).getHeader().getTimeSignature().getDenominator().getTime();
-			return planned.sampleAt(first, (beat - 1) * length);
-		});
+		practice.practise(turns, planned -> beatSample(planned, planned.firstOf(turn - 1), beat));
 	}
 
 	Heard heard() {

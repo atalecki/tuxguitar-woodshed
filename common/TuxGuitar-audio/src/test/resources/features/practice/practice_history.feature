@@ -10,38 +10,35 @@ Feature: Practice history
   Background:
     Given a new song with one guitar track and 8 measures of 4/4 at 120 bpm
     And track 1 holds "m1: q 1:0, q 1:2, q 1:3, q 1:5 | m2: q 2:0, q 2:1, q 2:3, q 1:0 | m4: h 1:3, h 1:0"
+    And I have set the MIDI Port to "TuxGuitar Synthesizer"
+    And I have set the audio device to "Test Interface"
 
   # What a scored take leaves
 
-  @planned
   Scenario: a scored take leaves a score for each of its measures that has notes
     Given I am set to record track 2 and score my takes with the Test Detector
     When I record from measure 1 beat 1 to the end of measure 4 while the player plays the notes of track 1 without m2b1's and m2b2's notes
     Then the practice history's scores read "m1: 100 | m2: 50 | m4: 100"
     And the practice history's last score of measure 2 reads "50 at 100%, against track 1, Normal"
 
-  @planned
   Scenario: a score remembers the tempo its take was played at
     Given I am set to record track 2 and score my takes with the Test Detector
     And I have set the Percentage of Tempo to 80
     When I record from measure 1 beat 1 to the end of measure 2 while the player plays the notes of track 1
     Then the practice history's last score of measure 2 reads "100 at 80%, against track 1, Normal"
 
-  @planned
   Scenario: each pass of a loop recording leaves its own scores
     Given I am set to record track 2 and score my takes with the Test Detector
     And I have set the Loop Range to measures 1 to 2 and turned on Play looped
     When I record from measure 1 beat 1 for 2 passes while the player plays the notes of track 1 on the first pass and the notes of track 1 without m1b1's note on the second
     Then the practice history's scores read "m1: 75, 100 | m2: 100, 100"
 
-  @planned
   Scenario: scoring a take again leaves another score
     Given I am set to record track 2 and score my takes with the Test Detector
     And I have recorded from measure 1 beat 1 to the end of measure 2 while the player plays the notes of track 1
     When I score take 1 of track 2 against track 1
     Then the practice history's scores read "m1: 100, 100 | m2: 100, 100"
 
-  @planned
   Scenario: a take that is not scored leaves no score
     Given I am set to record track 2 and score my takes with the Test Detector
     And I have recorded from measure 1 beat 1 to the end of measure 2 while the player plays the notes of track 1
@@ -50,7 +47,6 @@ Feature: Practice history
     Then the practice history's scores read "m1: 100 | m2: 100"
 
   # I played it: taking the score out of the song does not take it out of the history
-  @planned
   Scenario Outline: <taking it back> leaves the take's scores in the practice history
     Given I am set to record track 2 and score my takes with the Test Detector
     And I have recorded from measure 1 beat 1 to the end of measure 2 while the player plays the notes of track 1 without m2b1's and m2b2's notes
@@ -60,10 +56,9 @@ Feature: Practice history
     Examples:
       | taking it back                    | take it back              |
       | undoing the score                 | undo                      |
-      | undoing the score and the take    | undo twice                |
+      | undoing the score and the take    | undo 2 times              |
       | deleting the scored take          | delete take 1 of track 2  |
 
-  @planned
   Scenario: redoing a score does not count it twice
     Given I am set to record track 2 and score my takes with the Test Detector
     And I have recorded from measure 1 beat 1 to the end of measure 2 while the player plays the notes of track 1 without m2b1's and m2b2's notes
@@ -74,7 +69,6 @@ Feature: Practice history
   # What counts as practised: the measures of a session's turns and of a recorded take, as long as they sounded
   # (a measure of 4/4 at 120 bpm lasts 2 seconds)
 
-  @planned
   Scenario Outline: a session's turns count the measures they play, at the tempo they sound at
     Given I have set interleaved practice to measures over measures 1 to 1
     And I have set interleaved practice's tempo to <tempo>
@@ -90,14 +84,12 @@ Feature: Practice history
       | 60 bpm | 1     | m1: 4.0 s at 50%   |
       | 150%   | 3     | m1: 4.0 s at 150%  |
 
-  @planned
   Scenario: every measure of a turn's unit counts
     Given I have set interleaved practice to lines over lines 1 to 1, with lines of 4 measures
     When I practise 1 turn
     Then the practice history's practice reads "m1: 2.0 s at 100%, m2: 2.0 s at 100%, m3: 2.0 s at 100%, m4: 2.0 s at 100%"
 
   # a turn of a beat plays the beat and its joint: each counts for its own measure, as long as it sounded
-  @planned
   Scenario: a turn of a beat counts the beat and its joint
     Given I have set interleaved practice to beats over measures 1 to 1
     And I have set interleaved practice's units per block to 4
@@ -105,40 +97,34 @@ Feature: Practice history
     Then the practice history's practice reads "m1: 2.0 s at 100%, m2: 0.5 s at 100%"
 
   # the Count In (2 seconds before each turn) and the breaks (30 seconds) are not practice: two turns of 1 minute
-  @planned
   Scenario: the Count In and the breaks of a timed session do not count
     Given I have set interleaved practice to measures over measures 1 to 1
     And I have turned interleaved practice's "Count In before each turn" off
-    And I have set interleaved practice's interval clock to turns of 1 minute, breaks of 30 seconds and a session of 2 minutes
+    And I have turned the interval clock on, with turns of 1 minute, breaks of 30 seconds and sessions of 2 minutes
     When I practise the session
     Then the practice history's practice reads "m1: 120.0 s at 100%"
 
-  @planned
   Scenario: a click-up counts each step's measures at the step's tempo
     Given I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
     When I practise interleaved click-up
     Then the practice history's practice reads "m1: 4.0 s at 50%, m1: 2.0 s at 100%"
 
-  @planned
   Scenario: a measure cut short by Stop does not count
     Given I have set interleaved practice to lines over lines 1 to 1, with lines of 4 measures
     When I practise 1 turn and stop at turn 1's first measure beat 3
     Then the practice history's practice reads ""
 
-  @planned
   Scenario: the measures a turn finished before Stop count
     Given I have set interleaved practice to lines over lines 1 to 1, with lines of 4 measures
     When I practise 1 turn and stop at measure 3 beat 2
     Then the practice history's practice reads "m1: 2.0 s at 100%, m2: 2.0 s at 100%"
 
   # Play after Pause plays the paused turn again from its Count In: the measure paused in counts once, when it ends
-  @planned
   Scenario: a measure paused in counts once it has played through
     Given I have set interleaved practice to measures over measures 1 to 1
     When I practise 1 turn live, pausing during turn 1 and playing again
     Then the practice history's practice reads "m1: 2.0 s at 100%"
 
-  @planned
   Scenario Outline: a recorded take counts the measures it recorded, at the tempo recorded at
     Given I have added an audio track recording input channel 1
     And I have armed track 2
@@ -152,7 +138,6 @@ Feature: Practice history
       | 100     | m1: 2.0 s at 100%, m2: 2.0 s at 100% |
       | 80      | m1: 2.5 s at 80%, m2: 2.5 s at 80%   |
 
-  @planned
   Scenario: each pass of a loop recording counts
     Given I have added an audio track recording input channel 1
     And I have armed track 2
@@ -161,7 +146,6 @@ Feature: Practice history
     Then the practice history's practice reads "m1: 4.0 s at 100%, m2: 4.0 s at 100%"
 
   # playing is not practising: only sessions and recorded takes count
-  @planned
   Scenario Outline: <playing> does not count as practice
     Given I have set interleaved practice to measures over measures 1 to 1
     And I have practised 1 turn
@@ -173,19 +157,18 @@ Feature: Practice history
       | playing                        | set                                                            | how far                |
       | playing the song               | turned Count In on                                             | to measure 3 beat 1    |
       | playing a loop                 | set the Loop Range to measures 1 to 2 and turned on Play looped | for 2 passes           |
-      | playing in Training Mode       | turned Training Mode on                                        | for 2 passes           |
+      | playing in Training Mode       | turned Training Mode on from 50% to 100% by 10% over measures 1 to 2 | for 2 passes           |
       | playing at 50% of the tempo    | set the Percentage of Tempo to 50                              | to measure 3 beat 1    |
 
-  @planned
   Scenario: exporting audio does not count as practice
     Given I have set interleaved practice to measures over measures 1 to 1
     And I have practised 1 turn
-    When I export the song as audio
+    When I export the song as a WAVE file at 44100 Hz in 16 bits
     Then the practice history's practice reads "m1: 2.0 s at 100%"
 
-  @planned
   Scenario: practising leaves the song as it was
     Given I have set interleaved practice to measures over measures 1 to 1
+    And I have saved the song as a TuxGuitar file
     When I practise 1 turn
     Then the practice history's practice reads "m1: 2.0 s at 100%"
     And the song is not modified, its practice id aside

@@ -57,6 +57,7 @@ public class ScoringSteps {
 	private final PluginSteps plugins;
 	private final PlaySteps play;
 	// what the player played last
+	private final TrackSteps tracks;
 	private PlayerTones played = new PlayerTones();
 	// each time TuxGuitar asked which track: what it offered, and the one chosen first
 	private final List<String> asked = new ArrayList<String>();
@@ -67,8 +68,9 @@ public class ScoringSteps {
 	private final List<String> progress = new ArrayList<String>();
 	private static final DateTimeFormatter MINUTES = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-	public ScoringSteps(AudioWorld world, RecordingSteps recording, PluginSteps plugins, PlaySteps play) {
+	public ScoringSteps(AudioWorld world, RecordingSteps recording, PluginSteps plugins, PlaySteps play, TrackSteps tracks) {
 		this.world = world;
+		this.tracks = tracks;
 		this.recording = recording;
 		this.plugins = plugins;
 		this.play = play;
@@ -131,6 +133,17 @@ public class ScoringSteps {
 	@Given("the note detector is {hearing}")
 	public void theTestDetector(TestDetector.Hearing hearing) {
 		scoring().setDetector(new TestDetector(() -> played, hearing));
+	}
+
+	// all a scored take needs: the Test Detector, a new audio track (the track of that number) recording input
+	// channel 1, armed, and scoring my takes on
+	@Given("I am set to record track {int} and score my takes with the Test Detector")
+	public void setToRecordAndScore(int number) throws TGScoringRefusal {
+		theTestDetector(TestDetector.Hearing.EXACTLY);
+		tracks.haveAddedAnAudioTrack(1);
+		assertEquals(number, world.song().countTracks());
+		recording.arm(number);
+		turnScoring(true);
 	}
 
 	// each played note starting in the measure, as scoring the take against its tab track hears it

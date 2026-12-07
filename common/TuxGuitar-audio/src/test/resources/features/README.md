@@ -267,8 +267,8 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `export/exporting_audio` | exporting audio |
 | `practice/interleaved_practice` | interleaved practice: measures, lines, pages or beats (each with its joint) in random turns, Count In per turn, difficulty flags, blocks of so many units in a row (implemented: choosing, flags, playing offline and live; the interval clock offline and live; beats with their joint offline and live; blocks, but for the desktop's field) |
 | `practice/interleaved_click_up` | interleaved click-up: sections (measures, lines, pages or beats) added one at a time up a tempo ladder, a Count In at each step's tempo, passes, Repeat step and Previous step, live and offline, takes |
-| `practice/automatic_weights` | automatic weights: a measure weighed in interleaved practice by the average of its last scores, the bands, the scores averaged, a flag set by hand, the weight rule (implemented: lib's `TGPracticeSession.start(settings, song, scores)` and `app.tuxguitar.practice.history`, on scores the steps put in the history; planned: scores whose tab has changed, and a scored take's scores reaching the history) |
-| `practice/practice_history` | the practice history: what a scored take and a practice session leave (planned), what counts as practised (planned), the song's id and where the history is found, Progress: the song map (planned) and the trend by day (implemented: lib's `TGSongHistory` over the log store `TGPracticeHistoryLog`, in a temporary folder, `TGProgressIds`, `<progressId>` in the file, `TGPracticeHistory.days`) |
+| `practice/automatic_weights` | automatic weights: a measure weighed in interleaved practice by the average of its last scores, the bands, the scores averaged, a flag set by hand, the weight rule (implemented: lib's `TGPracticeSession.start(settings, song, scores)` and `app.tuxguitar.practice.history`, a session started by the app takes the averages from `TGPracticeJournal.averages(song)`, which reads the song's history and the digests of its tab as it is, `TGTabDigest`; the steps put scores in the history through the journal, or a scored take does) |
+| `practice/practice_history` | the practice history: what a scored take and a practice session leave, what counts as practised, the song's id and where the history is found, Progress: the song map (planned) and the trend by day (implemented: lib's `TGPracticeJournal`, which a kept score (`TGKeepTakeScoresAction`), a session (`MidiPlayer.practise` live, `TGPractiseAction` offline) and a recording (`TGRecording`) add to and which keeps the song's history (`TGSongHistory`) in the log store `TGPracticeHistoryLog`, here in a temporary folder per scenario; `TGProgressIds`, `<progressId>` in the file, `TGPracticeHistory.days`) |
 | `scoring/scoring_takes` | scoring a take against a tab track (planned): turning it on, which tab track, verdicts, the score, presets, tuning, tab effects, scoring again, undo, saving |
 | `scoring/listening_to_takes` | the list of an audio track's takes and listening to one, alone or with the song; using, deleting and scoring a take from the list (planned) |
 | `scoring/note_detector` | the note detector: the offer, downloading, checking and installing it, loading it, what a download sends, and how well it hears a plucked string (`@detector`) |
@@ -911,12 +911,16 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   interleaved practice or a step of a click-up plays, once it has sounded to its end, for as long as it lasts at the
   tempo heard (every pass and every play counts again; a turn of beats counts each beat it plays, and its joint, for
   the measure that beat is in); and each measure a recording records to its end, at the Percentage of Tempo recorded
-  at (every pass of a loop recording), whether or not the take is scored. What does not: a Count In, a break, a measure
+  at (every pass of a loop recording), whether or not the take is scored; a recording started within a measure
+  counts the rest of that measure, for as long as it lasted. What does not: a Count In, a break, a measure
   (or beat) cut short by Stop, Pause, a move of the position or an edit; and any other playing: Play, Play looped,
   Training Mode, exporting audio. **Practice reading** (`the practice history's practice reads "m1: 4.0 s at 50%, m1:
   2.0 s at 100%"`): the time practised, added up per measure and tempo, in measure order and then by tempo, each
   `m<n>: <seconds, to a tenth> s at <tempo>%`; `""` for none. `on 2026-03-01 I practised measure 2 for 90 seconds at
-  60%` says what the history holds already.
+  60%` says what the history holds already. `I am set to record track 2 and score my takes with the Test Detector`:
+  the note detector is the Test Detector, an audio track recording input channel 1 is added as that track and armed,
+  and scoring my takes is on. `the song is not modified, its practice id aside`: saved now, it would be the file saved
+  last but for the id its first entry gave it.
 - **Automatic weight**: a measure's weight in interleaved practice from its scores, with "Weak measures come up more
   often" on (on until I turn it off): the **band** of the average of its last **scores averaged** scored measures
   that count (fewer when it has fewer), whatever tab track or preset each was scored with; 1x for a measure with none.

@@ -11,7 +11,9 @@ import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -20,6 +22,7 @@ import app.tuxguitar.practice.history.TGPracticeDay;
 import app.tuxguitar.practice.history.TGPracticeHistory;
 import app.tuxguitar.practice.history.TGScoredMeasure;
 import io.cucumber.java.After;
+import io.cucumber.java.Before;
 import io.cucumber.java.ParameterType;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -32,6 +35,8 @@ import io.cucumber.java.en.When;
 public class HistorySteps {
 
 	private static final String PROGRESS_ID = "<progressId>";
+	// more than any tempo percent: a measure and a tempo as one number
+	private static final long TEMPOS = 100000L;
 
 	private final AudioWorld world;
 	private final History history;
@@ -43,6 +48,12 @@ public class HistorySteps {
 		this.world = world;
 		this.history = history;
 		this.saving = saving;
+	}
+
+	// before any step: what a take, a session or a recording leaves is kept in the scenario's own folder
+	@Before
+	public void openTheHistory() {
+		history.open();
 	}
 
 	@After
@@ -61,10 +72,11 @@ public class HistorySteps {
 		return Stream.of(scores.split(", ")).mapToInt(Integer::parseInt).toArray();
 	}
 
-	@Given("my scored takes have scored measure {int} at {string}")
-	@When("my scored takes score measure {int} at {string}")
-	public void scoredSoFar(int measure, String scores) {
-		history.score(measure, 1, scores(scores));
+	// against track 1, unless one is named
+	@Given("^my scored takes have scored measure (\\d+) at \"([^\"]*)\"(?: against track (\\d+))?$")
+	@When("^my scored takes score measure (\\d+) at \"([^\"]*)\"(?: against track (\\d+))?$")
+	public void scoredSoFar(int measure, String scores, Integer track) {
+		history.score(measure, (track == null ? 1 : track), scores(scores));
 	}
 
 	@Given("on {day} my scored takes scored measure {int} at {string}")
@@ -84,6 +96,36 @@ public class HistorySteps {
 		TreeSet<Integer> measures = read.getScored().stream().map(TGScoredMeasure::getMeasure).collect(Collectors.toCollection(TreeSet::new));
 		assertEquals(scores, measures.stream().map(measure -> "m" + measure + ": " + read.scores(measure).stream().map(scored -> String.valueOf(scored.getScore()))
 			.collect(Collectors.joining(", "))).collect(Collectors.joining(" | ")));
+	}
+
+	// "58 at 80%, against track 1, Normal": the score, the tempo its take was played at, its tab track and its preset
+	@Then("the practice history's last score of measure {int} reads {string}")
+	public void theLastScoreReads(int measure, String reading) {
+		TGScoredMeasure last = history.read().scores(measure).get(0);
+		assertEquals(reading, last.getScore() + " at " + last.getTempoPercent() + "%, against track " + last.getTabTrack() + ", " + last.getPreset());
+	}
+
+	// "m1: 4.0 s at 50%, m1: 2.0 s at 100%": the time practised of each measure at each tempo, by measure, then tempo
+	@Then("the practice history's practice reads {string}")
+	public void thePracticeReads(String practice) {
+		TreeMap<Long, Long> millis = new TreeMap<Long, Long>();
+		history.read().getPractised().forEach(practised -> millis.merge(practised.getMeasure() * TEMPOS + practised.getTempoPercent(), practised.getMillis(), Long::sum));
+		assertEquals(practice, millis.entrySet().stream().map(entry -> "m" + entry.getKey() / TEMPOS + ": " + String.format(Locale.ROOT, "%.1f", entry.getValue() / 1000.0)
+			+ " s at " + entry.getKey() % TEMPOS + "%").collect(Collectors.joining(", ")));
+	}
+
+	// the song's file without the id TuxGuitar wrote into it
+	private static Map<String, String> withoutId(byte[] file) throws IOException {
+		Map<String, String> entries = SavingSteps.entries(file);
+		entries.replaceAll((name, text) -> text.replaceAll(PROGRESS_ID + "[^<]*</progressId>", ""));
+		return entries;
+	}
+
+	// the song, saved now, would be the file saved last, but for the id its first practice gave it
+	@Then("the song is not modified, its practice id aside")
+	public void theSongIsNotModifiedItsIdAside() throws IOException {
+		assertNotNull(world.song().getProgressId());
+		assertEquals(withoutId(world.saved()), withoutId(saving.write()));
 	}
 
 	@Given("I have saved the song as the TuxGuitar file {string}")
