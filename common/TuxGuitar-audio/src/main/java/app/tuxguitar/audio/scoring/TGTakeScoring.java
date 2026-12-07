@@ -80,12 +80,17 @@ public final class TGTakeScoring {
 	// detector given or installed (nothing offered, nothing downloaded)
 	public void start(TGScoringSettings settings) {
 		this.preset = settings.getPreset();
-		this.on = (settings.isOn() && this.ready());
+		this.on = (settings.isOn() && this.isReady());
 	}
 
-	// a note detector given, or installed on a computer it runs on
-	private boolean ready() {
-		return (this.detector != null || (this.computer.runsTheDetector() && this.install.state() == TGDetectorState.INSTALLED));
+	// a note detector given, or installed on a computer it runs on (nothing offered, nothing downloaded)
+	public boolean isReady() {
+		return (this.detector != null || (this.isAvailable() && this.install.state() == TGDetectorState.INSTALLED));
+	}
+
+	// whether the note detector runs on this computer (it can be installed here)
+	public boolean isAvailable() {
+		return this.computer.runsTheDetector();
 	}
 
 	public TGScoringPreset getPreset() {
@@ -126,7 +131,7 @@ public final class TGTakeScoring {
 	// whether the note detector is installed, once I accept the offer to download it when it is not (or is damaged);
 	// refused on a computer it does not run on, before anything is offered
 	private boolean installed() throws TGScoringRefusal {
-		if (!this.computer.runsTheDetector()) {
+		if (!this.isAvailable()) {
 			throw TGScoringRefusal.of(TGScoringRefusal.UNSUPPORTED);
 		}
 		TGDetectorState state = this.install.state();
@@ -196,13 +201,17 @@ public final class TGTakeScoring {
 	// what scoring the take of the audio track against the tab track with the preset needs, read from the song now;
 	// refused when the tab track has no notes where the take is
 	public TGScoringTask prepare(TGTrack track, TGTake take, TGTrack tab) throws TGScoringRefusal {
-		TGTakePlacement placement = TGTakePlacement.of(track, take);
+		return this.prepare(track.getNumber(), take, TGTakePlacement.of(track, take), tab);
+	}
+
+	// the same, of a take of the audio track (its number) placed so in the song, whether or not the track holds it (a
+	// practice session's, before it is kept)
+	public TGScoringTask prepare(int track, TGTake take, TGTakePlacement placement, TGTrack tab) throws TGScoringRefusal {
 		List<TGExpectedNote> expected = TGExpectedNotes.of(tab, placement);
 		if (expected.isEmpty()) {
 			throw TGScoringRefusal.of(TGScoringRefusal.NO_NOTES, tab.getNumber(), take.getNumber());
 		}
-		return new TGScoringTask(track.getNumber(), take, tab.getNumber(), this.preset, expected, placement.copy(), TGTabChange.digests(placement, expected),
-			tabs(tab, placement));
+		return new TGScoringTask(track, take, tab.getNumber(), this.preset, expected, placement.copy(), TGTabChange.digests(placement, expected), tabs(tab, placement));
 	}
 
 	// the digest of the tab of each measure the take holds, on its own (TGTabDigest), by measure number
