@@ -189,6 +189,16 @@ public class PracticeSteps {
 		assertEquals(units, practice.settings().getUnitsPerBlock());
 	}
 
+	@Given("I have set interleaved practice's plays per turn to {int}")
+	public void setPlaysPerTurn(int plays) {
+		practice.settings().setPlaysPerTurn(plays);
+	}
+
+	@Then("interleaved practice's plays per turn is {int}")
+	public void playsPerTurnIs(int plays) {
+		assertEquals(plays, practice.settings().getPlaysPerTurn());
+	}
+
 	// "1x, 1x, 3x": each block of the pool's weight, in order
 	@Then("interleaved practice's beats weigh {string}")
 	@Then("interleaved practice's blocks weigh {string}")

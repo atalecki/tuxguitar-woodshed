@@ -124,6 +124,27 @@ public class TimedPractisingSteps {
 		}
 	}
 
+	// whatever Count In comes before its passes
+	@Then("each turn sounds the notes of one {unit} of {pool} {int} times back to back, each measure once and in order every time, each within 1 sample of its beat")
+	public void eachTurnLoopsAUnit(TGPracticeUnitKind kind, int[] pool, int times) throws TGPracticeRefusal {
+		List<List<Integer>> turns = turns();
+		List<List<Note>> passes = practising.turns();
+		for (int turn = 0; turn < turns.size(); turn++) {
+			assertPasses(turns.get(turn), units(kind, pool), times, "turn " + (turn + 1));
+			turns.get(turn).forEach(pass -> PractisingSteps.assertOnTheBeat(passes.get(pass), practising.percent(), "pass " + pass));
+		}
+	}
+
+	// each turn's unit, as its first pass sounds it, differs from the turn before's
+	@Then("no two turns in a row sound the same {unit}")
+	public void noTwoTurnsInARowSoundTheSame(TGPracticeUnitKind kind) {
+		List<List<Note>> passes = practising.turns();
+		List<List<Integer>> sounded = turns().stream().map(turn -> PractisingSteps.notes(passes.get(firstPass(turn)))).collect(Collectors.toList());
+		for (int turn = 1; turn < sounded.size(); turn++) {
+			assertFalse(sounded.get(turn).equals(sounded.get(turn - 1)), "turns " + turn + " and " + (turn + 1) + " both sound the " + kind.getName() + " " + sounded.get(turn));
+		}
+	}
+
 	@Then("each turn sounds the notes of {unit} {int} {int} times back to back, after a Count In of {int} clicks")
 	public void eachTurnLoopsTheUnitAfterACountIn(TGPracticeUnitKind kind, int number, int times, int clicks) throws TGPracticeRefusal {
 		eachTurnLoopsAUnitAfterACountIn(kind, new int[] {number, number}, times, clicks);
