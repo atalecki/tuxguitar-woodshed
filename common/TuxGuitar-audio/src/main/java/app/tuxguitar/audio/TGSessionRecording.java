@@ -11,6 +11,8 @@ import app.tuxguitar.audio.scoring.TGScoredTake;
 import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentContextAttributes;
+import app.tuxguitar.practice.TGPassScore;
+import app.tuxguitar.practice.TGPracticeUnderWay;
 import app.tuxguitar.practice.history.TGPracticeHistory;
 import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.managers.TGSongManager;
@@ -24,9 +26,11 @@ import app.tuxguitar.util.log.TGLog;
  * A practice session that records, with a track armed before Start (README, Session takes): it needs a note detector
  * (refusal), and scores against the tab track asked once at Start. The passes it plays are recorded into the session's
  * takes (TGSessionTakes, apart from the song: practising makes no undo step), each prepared as it is made and scored by
- * the scoring queue, its scored measures going into the practice history and its result into the session's takes;
- * when the session ends, once every pass is scored, the song keeps the best take of each section, as one undo step
- * (TGKeepSessionTakesAction). One per session, used where the song is edited.
+ * the scoring queue, its scored measures going into the practice history and its result into the session's takes, its
+ * score told the app as the last (TGPracticeUnderWay); when the session ends, once every pass is scored, the song keeps
+ * the best take of each section, as one undo step (TGKeepSessionTakesAction), and the session's summary is shown
+ * (TGScoringQueue.setSessionShown). Offline it records what the session played once it has played; live
+ * (TGLiveSessionRecording) each pass is handed over as it is recorded. One per session, used where the song is edited.
  */
 public final class TGSessionRecording {
 
@@ -65,6 +69,21 @@ public final class TGSessionRecording {
 	public void record(TGAudioSession session, List<TGTrack> armed, TGTimeline played, int compensation) {
 		int before = this.takes.getTakes().size();
 		TGRecording.session(this.songManager, this.song, session, compensation, this.takes).takes(armed, played);
+		this.scoreFrom(before);
+	}
+
+	// live, where the song is edited: a whole pass recorded on the armed tracks (their samples, in their order) at that
+	// moment (milliseconds since 1970 UTC); each take it made is scored
+	void recorded(List<TGTrack> armed, TGSessionPass pass, List<float[][]> samples, long recordedAt) {
+		int before = this.takes.getTakes().size();
+		for (int index = 0; index < armed.size(); index++) {
+			this.takes.keep(armed.get(index), samples.get(index), pass.getTimeline(), pass.getFirst(), pass.getLast(), recordedAt);
+		}
+		this.scoreFrom(before);
+	}
+
+	// the takes made from the one at the index on, each scored
+	private void scoreFrom(int before) {
 		this.takes.getTakes().subList(before, this.takes.getTakes().size()).forEach(this::score);
 	}
 
@@ -84,8 +103,13 @@ public final class TGSessionRecording {
 		TGPracticeJournal history = TGPracticeJournal.getInstance(this.context);
 		for (TGScoredTake result : scored) {
 			history.add(this.song, TGPracticeHistory.of(result.getMeasures(), Collections.emptyList()));
-			this.takes.scored(result);
+			this.takes.scored(result).ifPresent(this::lastScored);
 		}
+	}
+
+	// the session tells the app the score of the pass scored last
+	private void lastScored(TGSessionTake take) {
+		TGPracticeUnderWay.getInstance(this.context).setLastScore(new TGPassScore(take.getPlan(), (int) Math.round(take.score())));
 	}
 
 	// the session has ended: once every pass given is scored, the song keeps the best take of each section
@@ -104,6 +128,14 @@ public final class TGSessionRecording {
 			TGActionManager.getInstance(this.context).execute(TGKeepSessionTakesAction.NAME, keeping);
 		} catch (TGActionException e) {
 			LOG.warn("session takes not kept: " + e.getMessage());
+		}
+		this.showSummary(TGSessionSummary.of(this.takes.getTakes()));
+	}
+
+	// shown when a pass was scored
+	private void showSummary(TGSessionSummary summary) {
+		if (!summary.isEmpty()) {
+			TGScoringQueue.getInstance(this.context).showSession(summary);
 		}
 	}
 }

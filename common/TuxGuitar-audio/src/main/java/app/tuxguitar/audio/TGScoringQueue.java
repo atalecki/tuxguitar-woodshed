@@ -29,7 +29,7 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * one undo step (TGKeepTakeScoresAction). Turning scoring my takes on, and starting with the settings remembered, are
  * worked there too (the install check may download), the answer told where the song is edited. It keeps the scoring
  * progress reading, telling each watcher when it changes, and tells what shows results of the take kept last of each
- * job.
+ * job, and of a practice session that recorded, its summary once its takes are kept.
  */
 public final class TGScoringQueue {
 
@@ -41,6 +41,8 @@ public final class TGScoringQueue {
 	private volatile String progress = TGScoringProgress.NONE;
 	private final List<Consumer<String>> watchers = new CopyOnWriteArrayList<Consumer<String>>();
 	private volatile Consumer<TGScoredTake> shown = scored -> {
+	};
+	private volatile Consumer<TGSessionSummary> sessionShown = summary -> {
 	};
 
 	private TGScoringQueue(TGContext context) {
@@ -64,6 +66,21 @@ public final class TGScoringQueue {
 	// what shows a result: told of the take kept last of each job, where the song is edited
 	public void setShown(Consumer<TGScoredTake> shown) {
 		this.shown = shown;
+	}
+
+	// what shows a practice session's summary: told once its takes are kept, where the song is edited
+	public void setSessionShown(Consumer<TGSessionSummary> sessionShown) {
+		this.sessionShown = sessionShown;
+	}
+
+	// the session's summary is shown
+	void showSession(TGSessionSummary summary) {
+		this.sessionShown.accept(summary);
+	}
+
+	// runs where the song is edited (a live recording hands its passes over so)
+	void onSongThread(Runnable runnable) {
+		this.song.execute(runnable);
 	}
 
 	public void addWatcher(Consumer<String> watcher) {

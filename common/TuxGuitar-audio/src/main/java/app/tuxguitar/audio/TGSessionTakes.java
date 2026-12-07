@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import app.tuxguitar.audio.scoring.TGScoredTake;
 import app.tuxguitar.audio.scoring.TGTakePlacement;
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeSpan;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.models.TGTrack;
@@ -23,12 +24,14 @@ public final class TGSessionTakes implements TGTakeKeeper {
 
 	private final List<TGSessionTake> takes = new ArrayList<TGSessionTake>();
 
-	// a take of the pass the played measures from first to last are, when they are a session's whole pass
+	// a take of the pass the played measures from first to last are, when they are a session's whole pass (of its turn's
+	// plan)
 	public void keep(TGTrack track, float[][] samples, TGTimeline timeline, int first, int last, long recordedAt) {
 		Optional<TGPracticeSpan> section = timeline.spanOf(first).filter(span -> isWhole(timeline, first, last, span));
-		if (section.isPresent()) {
+		Optional<TGPracticePlan> plan = timeline.planOf(first);
+		if (section.isPresent() && plan.isPresent()) {
 			TGTake take = new TGTake(this.takes.size() + 1, samples, timeline.getSampleRate(), recordedAt);
-			this.takes.add(new TGSessionTake(track.getNumber(), take, TGTakePlacement.of(take, timeline, first, last), section.get(), null));
+			this.takes.add(new TGSessionTake(track.getNumber(), take, TGTakePlacement.of(take, timeline, first, last), section.get(), plan.get(), null));
 		}
 	}
 
@@ -46,13 +49,15 @@ public final class TGSessionTakes implements TGTakeKeeper {
 		return Collections.unmodifiableList(this.takes);
 	}
 
-	// the result of one of its takes (the same take)
-	public void scored(TGScoredTake scored) {
+	// the result of one of its takes (the same take): that take, scored; none when it holds no such take
+	public Optional<TGSessionTake> scored(TGScoredTake scored) {
 		for (int index = 0; index < this.takes.size(); index++) {
 			if (this.takes.get(index).getTake() == scored.getTake()) {
 				this.takes.set(index, this.takes.get(index).scored(scored));
+				return Optional.of(this.takes.get(index));
 			}
 		}
+		return Optional.empty();
 	}
 
 	// what the session keeps: of each section on each track, the take with the highest score (of equal scores the
