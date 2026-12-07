@@ -119,23 +119,25 @@ public class TestProgressIds {
 	// on Windows "C:/Songs" and "c:/songs" are one folder: a file's id does not hang on the case of its path there
 	@Test
 	public void aFilesPlaceIsReadWithoutItsCaseWhereCaseTellsNothing() {
-		URI written = URI.create("file:///C:/Songs/Licks.gp5");
-		URI lower = URI.create("file:///c:/songs/licks.gp5");
+		String written = "file:///C:/Songs/Licks.gp5";
+		String lower = "file:///c:/songs/licks.gp5";
 
-		assertEquals(TGProgressIds.find(song(null), lower, true), TGProgressIds.find(song(null), written, true));
-		assertEquals(TGProgressIds.find(song(null), lower, false), TGProgressIds.find(song(null), lower, true));
-		assertNotEquals(TGProgressIds.find(song(null), lower, false), TGProgressIds.find(song(null), written, false));
-		assertEquals(TGProgressIds.find(song(null), URI.create("FILE:///C:/Songs/Licks.gp5"), true), TGProgressIds.find(song(null), written, true));
+		assertEquals(idAt(lower, true), idAt(written, true));
+		assertEquals(idAt(lower, false), idAt(lower, true));
+		assertNotEquals(idAt(lower, false), idAt(written, false));
+		assertEquals(idAt("FILE:///C:/Songs/Licks.gp5", true), idAt(written, true));
+	}
+
+	// the id of a song that carries none, by the place of its file, read with or without its case
+	private Optional<String> idAt(String place, boolean foldsCase) {
+		return TGProgressIds.find(song(null), URI.create(place), foldsCase);
 	}
 
 	// a place that is no file keeps its case: a web address's path tells two places apart
 	@Test
 	public void aPlaceThatIsNoFileIsReadWithItsCase() {
-		URI written = URI.create("http://songs.example/Licks.gp5");
-		URI lower = URI.create("http://songs.example/licks.gp5");
-
-		assertNotEquals(TGProgressIds.find(song(null), lower, true), TGProgressIds.find(song(null), written, true));
-		assertEquals(TGProgressIds.find(song(null), written, false), TGProgressIds.find(song(null), written, true));
+		assertNotEquals(idAt("http://songs.example/licks.gp5", true), idAt("http://songs.example/Licks.gp5", true));
+		assertEquals(idAt("http://songs.example/Licks.gp5", false), idAt("http://songs.example/Licks.gp5", true));
 	}
 
 	// this computer folds the case exactly when it is Windows (its paths are apart by backslashes)

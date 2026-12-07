@@ -61,49 +61,53 @@ public class TestMidiPlayerPractised {
 		return (int) Math.round(measures * MEASURE);
 	}
 
+	// what 1 turn of the units of the kind leaves, played to the session's end
+	private String turnPractised(TGPracticeUnitKind kind, int from, int to) throws Exception {
+		practise(kind, from, to);
+		live.blocksToTheEnd();
+		return practised();
+	}
+
+	// starts 1 turn of the song's first line (measures 1 to 4) and plays so many measures' time of it, its Count In
+	// (a measure's time) first
+	private void playTheLineFor(double measures) throws Exception {
+		practise(TGPracticeUnitKind.LINE, 1, 1);
+		live.blocks(blocks(measures));
+	}
+
 	@Test
 	public void aTurnPlayedToItsEndLeavesItsMeasure() throws Exception {
-		practise(TGPracticeUnitKind.MEASURE, 2, 2);
-		live.blocksToTheEnd();
-		assertEquals("m2 2000 at 100%", practised());
+		assertEquals("m2 2000 at 100%", turnPractised(TGPracticeUnitKind.MEASURE, 2, 2));
 		assertEquals("2026-03-01", journal.read(live.song.song).getPractised().get(0).getDate().toString());
 	}
 
 	@Test
 	public void everyPlayOfATurnCountsAgain() throws Exception {
 		settings.setPlaysPerTurn(3);
-		practise(TGPracticeUnitKind.MEASURE, 2, 2);
-		live.blocksToTheEnd();
-		assertEquals("m2 6000 at 100%", practised());
+		assertEquals("m2 6000 at 100%", turnPractised(TGPracticeUnitKind.MEASURE, 2, 2));
 	}
 
 	@Test
 	public void aTurnAtHalfTheTempoLastsTwiceAsLong() throws Exception {
 		settings.setTempo(50);
-		practise(TGPracticeUnitKind.MEASURE, 2, 2);
-		live.blocksToTheEnd();
-		assertEquals("m2 4000 at 50%", practised());
+		assertEquals("m2 4000 at 50%", turnPractised(TGPracticeUnitKind.MEASURE, 2, 2));
 	}
 
 	@Test
 	public void everyMeasureOfALineCounts() throws Exception {
-		practise(TGPracticeUnitKind.LINE, 1, 1);
-		live.blocksToTheEnd();
-		assertEquals("m1 2000 at 100%, m2 2000 at 100%, m3 2000 at 100%, m4 2000 at 100%", practised());
+		assertEquals("m1 2000 at 100%, m2 2000 at 100%, m3 2000 at 100%, m4 2000 at 100%", turnPractised(TGPracticeUnitKind.LINE, 1, 1));
 	}
 
 	// the Count In, then nearly the whole measure: nothing has sounded to its end
 	@Test
 	public void aMeasureStillPlayingIsNotCountedNorIsTheCountIn() throws Exception {
-		practise(TGPracticeUnitKind.LINE, 1, 1);
-		live.blocks(blocks(1.9));
+		playTheLineFor(1.9);
 		assertEquals("", practised());
 	}
 
 	@Test
 	public void aMeasureIsCountedOnceItHasSoundedToItsEndWhileTheTurnPlaysOn() throws Exception {
-		practise(TGPracticeUnitKind.LINE, 1, 1);
-		live.blocks(blocks(2.1));
+		playTheLineFor(2.1);
 		assertEquals("m1 2000 at 100%", practised());
 		live.blocks(blocks(1));
 		assertEquals("m1 2000 at 100%, m2 2000 at 100%", practised());
@@ -112,18 +116,16 @@ public class TestMidiPlayerPractised {
 	// stopped in the line's third measure: the two before it count, the one cut short does not
 	@Test
 	public void stopLeavesTheMeasuresFinishedBeforeIt() throws Exception {
-		practise(TGPracticeUnitKind.LINE, 1, 1);
-		live.blocks(blocks(3.5));
+		playTheLineFor(3.5);
 		player.stop();
-		live.blocks(blocks(2));
+		live.blocksToTheEnd();
 		assertEquals("m1 2000 at 100%, m2 2000 at 100%", practised());
 	}
 
 	// moved to measure 4 in the line's second measure: the session ends there, and the song playing on counts nothing
 	@Test
 	public void movingThePositionCutsTheMeasureShortAndTheSongPlayingOnCountsNothing() throws Exception {
-		practise(TGPracticeUnitKind.LINE, 1, 1);
-		live.blocks(blocks(2.5));
+		playTheLineFor(2.5);
 		player.setTickPosition(live.song.start(4));
 		live.blocksToTheEnd();
 		assertEquals("m1 2000 at 100%", practised());
@@ -133,8 +135,7 @@ public class TestMidiPlayerPractised {
 	// the measure paused in counts once, when it has played through
 	@Test
 	public void aPassPausedInPlaysAgainAndCountsWhatSoundsToItsEnd() throws Exception {
-		practise(TGPracticeUnitKind.LINE, 1, 1);
-		live.blocks(blocks(2.5));
+		playTheLineFor(2.5);
 		player.pause();
 		assertEquals("m1 2000 at 100%", practised());
 		live.playAgain();
@@ -158,9 +159,7 @@ public class TestMidiPlayerPractised {
 	@Test
 	public void aTurnOfBeatsCountsTheBeatsAndTheirJointEachForItsMeasure() throws Exception {
 		settings.setUnitsPerBlock(4);
-		practise(TGPracticeUnitKind.BEAT, 1, 1);
-		live.blocksToTheEnd();
-		assertEquals("m1 2000 at 100%, m2 500 at 100%", practised());
+		assertEquals("m1 2000 at 100%, m2 500 at 100%", turnPractised(TGPracticeUnitKind.BEAT, 1, 1));
 	}
 
 	// two steps of measure 1, at 50% and 100%, each its own Count In
