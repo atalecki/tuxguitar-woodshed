@@ -16,6 +16,7 @@ import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
+import app.tuxguitar.practice.TGTempoScale;
 
 /**
  * What an interleaved practice session plays live, followed a stretch at a time from what the transport is told (in the
@@ -130,6 +131,22 @@ public class TestLiveSessionTimeline {
 		this.followed.stop();
 
 		assertEquals("true 396900 0 | true 396900 198450", start + " | " + this.follow(9.0, 512));
+	}
+
+	// adapting to my scores, turn B laid after the gap the player held after A (1920 ticks, at A's tempo, 120 bpm: 44100
+	// samples), B at 50% (its Count In and measure 176400 samples each): the timeline holds the gap before B's Count In;
+	// the transport in the gap is on the timeline, and B joins it from the same sample
+	@Test
+	public void theGapBeforeATurnLastsItsTicksAtTheTempoTheTurnBeforeEndedAt() {
+		MidiPracticeTurn gapped = new MidiPracticeTurn(this.turnB.getFirst(), this.turnB.getLast(), this.turnA.getEnd() + 1920, 0, 4, 2, TGTempoScale.percent(50));
+		this.laid = Arrays.asList(this.turnA);
+		this.follow(0, 176400 + 22050);
+		String inTheGap = this.follow(9.0, 512);
+		this.laid = Arrays.asList(this.turnA, gapped);
+		String joined = this.follow(9.0 + after(512), 512);
+		TGTimeline timeline = this.followed.getTimeline();
+
+		assertEquals("false 176400 198450 | true 573300 198962 | 176400 220500", inTheGap + " | " + joined + " | " + timeline.breakStart(1) + " " + timeline.turnStart(1));
 	}
 
 	// the same pass from its tick, after a break of so many ticks, of the session's turn
