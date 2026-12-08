@@ -43,12 +43,18 @@ public final class TGPracticeWording {
 		return turn.getStep().map(step -> step(turn, step, messages)).orElseGet(() -> practice(turn, messages));
 	}
 
-	// the turn, and once a pass of the session is scored, that pass's section (named as a turn of interleaved practice
-	// names it) and its score: "Turn 5 of 20: Lick 3 · last: Lick 7 82" (transport.practice.last)
+	// the turn, and once a pass of the session is scored, that pass's section (named as the turn names its own: a turn of
+	// interleaved practice "Lick 7", a click-up step "measures 2–3") and its score: "Turn 5 of 20: Lick 3 · last: Lick 7
+	// 82" (transport.practice.last)
 	public static String turn(TGPracticeTurn turn, Optional<TGPassScore> last, Messages messages) {
 		String worded = turn(turn, messages);
-		return last.map(score -> messages.get("transport.practice.last", new String[] {worded, section(score.getPlan(), messages), String.valueOf(score.getScore())}))
+		return last.map(score -> messages.get("transport.practice.last", new String[] {worded, lastSection(turn, score.getPlan(), messages), String.valueOf(score.getScore())}))
 			.orElse(worded);
+	}
+
+	// the section of the plan named as the turn names its own
+	private static String lastSection(TGPracticeTurn turn, TGPracticePlan plan, Messages messages) {
+		return (turn.getStep().isPresent() ? sections(plan.getFrom(), plan.getTo(), messages) : section(plan, messages));
 	}
 
 	// the section the plan's turn plays, named as the turn names it: "Line 5", "Measure 2 beat 3", "Lines 4–5", "Lick 14"
@@ -101,15 +107,16 @@ public final class TGPracticeWording {
 
 	private static String step(TGPracticeTurn turn, TGClickUpStep step, Messages messages) {
 		String tempo = tempo(step.getTempoMode(), step.getRung(), messages);
-		return messages.get("transport.click-up.step", new String[] {String.valueOf(turn.getTurn()), String.valueOf(turn.getTurns()), sections(turn, messages), tempo});
+		return messages.get("transport.click-up.step", new String[] {String.valueOf(turn.getTurn()), String.valueOf(turn.getTurns()), sections(turn.getFrom(), turn.getTo(), messages), tempo});
 	}
 
-	// one section by its place ("line 3", "measure 2 beat 3"), a run by the places of its first and last ("lines 2–3")
-	private static String sections(TGPracticeTurn turn, Messages messages) {
-		if (isRun(turn.getFrom(), turn.getTo())) {
-			return run("transport.click-up.sections.", turn.getFrom(), turn.getTo(), messages);
+	// a step's sections from one to the other: one by its place ("line 3", "measure 2 beat 3"), a run by the places of
+	// its first and last ("lines 2–3")
+	private static String sections(TGPracticeUnit from, TGPracticeUnit to, Messages messages) {
+		if (isRun(from, to)) {
+			return run("transport.click-up.sections.", from, to, messages);
 		}
-		return messages.get("transport.click-up.section." + turn.getFrom().getKind().getName(), place(turn.getFrom()));
+		return messages.get("transport.click-up.section." + from.getKind().getName(), place(from));
 	}
 
 	// a run by the places of its first and last unit, in the key of the prefix and their kind

@@ -189,16 +189,25 @@ public class TestPracticeWording {
 				+ TGPracticeWording.section(plan(line(4), line(5)), MESSAGES) + " | " + TGPracticeWording.section(plan(lick(2)), MESSAGES));
 	}
 
-	// "Turn 3 of 12: Line 5 · last: Line 2 82"; a step names its last section as a turn does; none scored: the turn alone
+	// "Turn 3 of 12: Line 5 · last: Line 2 82"; a step names its last section as a step names its own ("line 2"); none
+	// scored: the turn alone
 	@Test
 	public void aTurnSaysTheLastPasssSectionAndScore() {
 		Optional<TGPassScore> last = Optional.of(new TGPassScore(plan(line(2)), 82));
 		assertEquals("transport.practice.last(transport.practice.turn(3, 12, transport.practice.turn.line(), 5), transport.practice.section(transport.practice.turn.line(), 2), 82) | "
 			+ "transport.practice.last(transport.click-up.step(5, 11, transport.click-up.section.line(2), transport.click-up.tempo.percent(70)), "
-			+ "transport.practice.section(transport.practice.turn.line(), 2), 82) | transport.practice.turn(3, 12, transport.practice.turn.line(), 5)",
+			+ "transport.click-up.section.line(2), 82) | transport.practice.turn(3, 12, transport.practice.turn.line(), 5)",
 			TGPracticeWording.turn(new TGPracticeTurn(3, 12, plan(line(5))), last, MESSAGES) + " | "
 				+ TGPracticeWording.turn(new TGPracticeTurn(5, 11, stepPlan(line(2), 70)), last, MESSAGES) + " | "
 				+ TGPracticeWording.turn(new TGPracticeTurn(3, 12, plan(line(5))), Optional.empty(), MESSAGES));
+	}
+
+	// a step names a last section of more than one unit as a step names a run of its own: "lines 2–3"
+	@Test
+	public void aStepSaysTheLastPasssRunAsAStepNamesARun() {
+		Optional<TGPassScore> last = Optional.of(new TGPassScore(plan(line(2), line(3)), 82));
+		assertEquals("transport.practice.last(transport.click-up.step(5, 11, transport.click-up.section.line(4), transport.click-up.tempo.percent(70)), "
+			+ "transport.click-up.sections.line(2, 3), 82)", TGPracticeWording.turn(new TGPracticeTurn(5, 11, stepPlan(line(4), 70)), last, MESSAGES));
 	}
 
 	// the rest over the window: "Rest", its time left, what comes next, and, once a pass is scored, its score
