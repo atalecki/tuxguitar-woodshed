@@ -101,6 +101,7 @@ public class TGPractiseAction extends TGPlayAction {
 
 	// played as recording plays, then its passes recorded and scored, and the best kept once scored
 	private void record(TGActionContext context, TGPracticeCourse course, TGSong song, List<TGTrack> armed, TGSessionRecording recording) {
+		recording.follows(course);
 		this.practise(context, course, song);
 		TGRender render = context.getAttribute(ATTRIBUTE_RENDER);
 		recording.record(TGAudioSession.getInstance(getContext()), armed, render.getTimeline(), render.getLatency());

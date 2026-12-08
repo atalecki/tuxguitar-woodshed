@@ -9,8 +9,8 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * The practice session under way in a context: the course that began playing last, until it ends (TGPracticeCourse.end:
  * after its last turn, or as Stop, moving the position or an edit ends it). An edit made meanwhile asks it (see
  * editor-utils' TGPracticeEdits): the course checks a flag, mute, solo and markers keep it, and any other edit ends it.
- * A session that records tells it the score of each pass as it is scored: the app shows the last one (none until the
- * session under way scores one).
+ * A session that records tells it the score of each pass as it is scored, with its course: the app shows the last one
+ * of the session begun last (none until it scores one; a late score of a session before it is not its own).
  */
 public final class TGPracticeUnderWay {
 
@@ -32,9 +32,12 @@ public final class TGPracticeUnderWay {
 		this.course = course;
 	}
 
-	// the score of the pass scored last
-	public void setLastScore(TGPassScore score) {
-		this.lastScore = score;
+	// the score of the pass of the course scored last: kept while that course is the one begun last (a pass of a
+	// session before it, scored late, is not its own)
+	public void setLastScore(TGPracticeCourse of, TGPassScore score) {
+		if (of == this.course) {
+			this.lastScore = score;
+		}
 	}
 
 	// the score of the pass scored last in the session begun last; none before it scores one

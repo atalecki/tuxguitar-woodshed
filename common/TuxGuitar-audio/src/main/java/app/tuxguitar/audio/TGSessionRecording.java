@@ -12,6 +12,7 @@ import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.practice.TGPassScore;
+import app.tuxguitar.practice.TGPracticeCourse;
 import app.tuxguitar.practice.TGPracticeUnderWay;
 import app.tuxguitar.practice.history.TGPracticeHistory;
 import app.tuxguitar.practice.history.TGPracticeJournal;
@@ -27,7 +28,7 @@ import app.tuxguitar.util.log.TGLog;
  * (refusal), and scores against the tab track asked once at Start. The passes it plays are recorded into the session's
  * takes (TGSessionTakes, apart from the song: practising makes no undo step), each prepared as it is made and scored by
  * the scoring queue, its scored measures going into the practice history and its result into the session's takes, its
- * score told the app as the last (TGPracticeUnderWay); when the session ends, once every pass is scored, the song keeps
+ * score told the app as the last of the session it follows (TGPracticeUnderWay); when the session ends, once every pass is scored, the song keeps
  * the best take of each section, as one undo step (TGKeepSessionTakesAction), and the session's summary is shown
  * (TGScoringQueue.setSessionShown). Offline it records what the session played once it has played; live
  * (TGLiveSessionRecording) each pass is handed over as it is recorded. One per session, used where the song is edited.
@@ -45,6 +46,8 @@ public final class TGSessionRecording {
 	private final TGSong song;
 	private final TGTrack tab;
 	private final TGSessionTakes takes = new TGSessionTakes();
+	// the course of the session it records, once told (on the thread that starts the session)
+	private volatile TGPracticeCourse course;
 
 	// the session of the song, scored against the tab track
 	public TGSessionRecording(TGContext context, TGSongManager songManager, TGSong song, TGTrack tab) {
@@ -52,6 +55,11 @@ public final class TGSessionRecording {
 		this.songManager = songManager;
 		this.song = song;
 		this.tab = tab;
+	}
+
+	// the session it records is played by the course: its passes' scores are told the app as that session's
+	public void follows(TGPracticeCourse course) {
+		this.course = course;
 	}
 
 	// why a session of the mode (its name) that records cannot start: the note detector is not installed, or not
@@ -107,9 +115,10 @@ public final class TGSessionRecording {
 		}
 	}
 
-	// the session tells the app the score of the pass scored last
+	// the session tells the app the score of the pass scored last, as its own (TGPracticeUnderWay: not once another
+	// session has begun)
 	private void lastScored(TGSessionTake take) {
-		TGPracticeUnderWay.getInstance(this.context).setLastScore(new TGPassScore(take.getPlan(), (int) Math.round(take.score())));
+		TGPracticeUnderWay.getInstance(this.context).setLastScore(this.course, new TGPassScore(take.getPlan(), (int) Math.round(take.score())));
 	}
 
 	// the session has ended: once every pass given is scored, the song keeps the best take of each section

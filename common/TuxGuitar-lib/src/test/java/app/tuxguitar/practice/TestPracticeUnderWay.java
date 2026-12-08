@@ -10,7 +10,8 @@ import app.tuxguitar.util.TGContext;
 
 /**
  * The session under way in a context (TGPracticeUnderWay): the course that began playing last, until it ends, and the
- * score of the pass it scored last (none until it scores one, and none again once another session begins).
+ * score of the pass it scored last (none until it scores one, and none again once another session begins: a score of a
+ * session before it is not its own).
  */
 public class TestPracticeUnderWay {
 
@@ -41,13 +42,33 @@ public class TestPracticeUnderWay {
 	@Test
 	public void theLastScoreIsTheOneToldLastUntilAnotherSessionBegins() throws TGPracticeRefusal {
 		TGPracticeUnderWay underWay = TGPracticeUnderWay.getInstance(context);
+		TGPracticeCourse course = course();
+		underWay.begin(course);
+		String before = last(underWay);
+		underWay.setLastScore(course, new TGPassScore(plan(2), 75));
+		underWay.setLastScore(course, new TGPassScore(plan(3), 82));
+		String told = last(underWay);
 		underWay.begin(course());
-		String before = underWay.getLastScore().map(TestPracticeUnderWay::read).orElse("none");
-		underWay.setLastScore(new TGPassScore(plan(2), 75));
-		underWay.setLastScore(new TGPassScore(plan(3), 82));
-		String told = underWay.getLastScore().map(TestPracticeUnderWay::read).orElse("none");
+		assertEquals("none | 3: 82 | none", before + " | " + told + " | " + last(underWay));
+	}
+
+	// the session that ended still says its last score (its last pass is scored after it ends); a score of a session
+	// before the one begun last (scored late) is not the last one's
+	@Test
+	public void aScoreOfASessionBeforeTheOneBegunLastIsNotItsLastScore() throws TGPracticeRefusal {
+		TGPracticeUnderWay underWay = TGPracticeUnderWay.getInstance(context);
+		TGPracticeCourse first = course();
+		underWay.begin(first);
+		first.end();
+		underWay.setLastScore(first, new TGPassScore(plan(2), 75));
+		String ended = last(underWay);
 		underWay.begin(course());
-		assertEquals("none | 3: 82 | none", before + " | " + told + " | " + underWay.getLastScore().map(TestPracticeUnderWay::read).orElse("none"));
+		underWay.setLastScore(first, new TGPassScore(plan(3), 82));
+		assertEquals("2: 75 | none", ended + " | " + last(underWay));
+	}
+
+	private static String last(TGPracticeUnderWay underWay) {
+		return underWay.getLastScore().map(TestPracticeUnderWay::read).orElse("none");
 	}
 
 	// a turn of the measure (from 1)

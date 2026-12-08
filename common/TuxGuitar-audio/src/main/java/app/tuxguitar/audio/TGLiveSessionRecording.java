@@ -55,9 +55,10 @@ public final class TGLiveSessionRecording implements TGLiveDevice.Listener {
 		return live;
 	}
 
-	// the session it records has started, played by the course
+	// the session it records has started, played by the course (the session's recording follows it too)
 	public void follows(TGPracticeCourse course) {
 		this.course = course;
+		this.recording.follows(course);
 	}
 
 	// the session did not start: it stops listening, and nothing is recorded
