@@ -193,6 +193,19 @@ public class TestMidiPlayerAdaptiveClickUp {
 		assertEquals("| scoring step 1 try 1 true | " + step(first, 1), waiting + " | " + live.started());
 	}
 
+	// the gap a Play after a pause starts plays on at the tempo the step ended at: OVERDUE seconds from Play, not half
+	@Test
+	public void pausedInTheGapTheGapAfterPlayLastsItsSecondsAtTheStepsTempo() throws Exception {
+		practise();
+		live.blocks(IN_THE_GAP);
+		player.pause();
+		live.playAgain();
+		live.blocks((int) (MidiPractice.OVERDUE * 44100L / BLOCK) - 2);
+		String before = shown();
+		live.blocks(300);
+		assertEquals("scoring step 1 try 1 | step 2 try 1", before + " | " + shown());
+	}
+
 	@Test
 	public void pausedInTheGapOnceDecidedPlayPlaysTheDecidedStepFromItsCountInAtOnce() throws Exception {
 		practise();

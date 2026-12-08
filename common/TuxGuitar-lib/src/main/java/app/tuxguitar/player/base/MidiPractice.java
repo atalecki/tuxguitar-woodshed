@@ -42,7 +42,11 @@ final class MidiPractice {
 		// the pass added to the sequence; true for the first laid into it
 		void lay(MidiPracticeTurn pass, boolean first);
 
-		// the sequence goes on, silent, at least to the tick (the gap)
+		// the sequence goes on, silent, after the pass at least to the tick (the gap), at the tempo the pass ends at
+		default void holdAfter(MidiPracticeTurn pass, long tick) {
+		}
+
+		// the sequence held goes on, silent, at least to the tick
 		default void holdTo(long tick) {
 		}
 	}
@@ -193,7 +197,10 @@ final class MidiPractice {
 			return;
 		}
 		long ahead = played.ticksAfter(HOLD);
-		if (this.held < tick + ahead) {
+		if (this.held == 0) {
+			this.held = tick + 2 * ahead;
+			this.sequence.holdAfter(played, this.held);
+		} else if (this.held < tick + ahead) {
 			this.held = tick + 2 * ahead;
 			this.sequence.holdTo(this.held);
 		}
@@ -290,8 +297,9 @@ final class MidiPractice {
 		return this.plans.get(this.plans.size() - 1);
 	}
 
-	// the next turn, as the course plans it, laid from the tick
+	// the next turn, as the course plans it, laid from the tick (the gap after it not held yet)
 	private void add(long start) {
+		this.held = 0;
 		this.plan(start).forEach(this::lay);
 		this.publish();
 	}

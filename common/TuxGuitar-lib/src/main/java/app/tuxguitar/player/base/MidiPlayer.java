@@ -850,8 +850,12 @@ public class MidiPlayer{
 				parser.parseTurn(sequence, turn, setup);
 			}
 
+			public void holdAfter(MidiPracticeTurn pass, long tick) {
+				parser.parseHold(sequence, pass, tick);
+			}
+
 			public void holdTo(long tick) {
-				parser.parseHold(sequence, tick);
+				sequence.holdTo(tick);
 			}
 		});
 		return parser;

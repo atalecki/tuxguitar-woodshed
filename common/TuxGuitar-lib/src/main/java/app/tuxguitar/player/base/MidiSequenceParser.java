@@ -160,10 +160,13 @@ public class MidiSequenceParser {
 		sequence.notifyFinish();
 	}
 
-	// a practice session's sequence goes on, silent, at least to the tick (the gap while its course waits for scores): its
-	// info and Metronome tracks known, as when a turn is laid
-	public void parseHold(MidiSequenceHandler sequence, long tick) {
-		this.start(sequence, Optional.empty());
+	// a practice session's sequence goes on, silent, after the pass at least to the tick (the gap while its course waits
+	// for scores), at the tempo of the pass's last measure at its scale, set again where the pass ends (a sequence
+	// that starts in the gap has no other); its info and Metronome tracks known, as when a turn is laid
+	public void parseHold(MidiSequenceHandler sequence, MidiPracticeTurn after, long tick) {
+		MidiSequenceHelper helper = this.start(sequence, Optional.empty());
+		this.tempoScale = after.getScale();
+		this.addTempo(helper, after.getLast().getTempo(), getTick(after.getEnd()));
 		sequence.holdTo(tick);
 	}
 
