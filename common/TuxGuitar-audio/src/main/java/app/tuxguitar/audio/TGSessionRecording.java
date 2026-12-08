@@ -80,8 +80,14 @@ public final class TGSessionRecording {
 	// the passes the timeline played (the session's, as far as it played), recorded on the armed tracks from the
 	// session's audio device, what is heard delayed by the compensation; each pass made a take of is scored
 	public void record(TGAudioSession session, List<TGTrack> armed, TGTimeline played, int compensation) {
+		this.record(session, armed, played, compensation, 0);
+	}
+
+	// the same, the passes from the played measure given (by index) on: an adapting session offline records each try
+	// once it is played, before the next is decided
+	public void record(TGAudioSession session, List<TGTrack> armed, TGTimeline played, int compensation, int from) {
 		int before = this.takes.getTakes().size();
-		TGRecording.session(this.songManager, this.song, session, compensation, this.takes).takes(armed, played);
+		TGRecording.session(this.songManager, this.song, session, compensation, this.takes).takes(armed, played, from);
 		this.scoreFrom(before);
 	}
 

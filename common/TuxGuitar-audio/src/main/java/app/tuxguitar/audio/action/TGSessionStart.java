@@ -40,7 +40,8 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * it again, with the track chosen; declining starts nothing. Without a live audio device to record from (none open, or
  * one that is not live) the start is refused too, before the question. The start that runs with a tab track records the
  * armed tracks, as Start finds them, on the live audio device (TGLiveSessionRecording, from just before the session
- * plays), into the session's recording (TGSessionRecording); a start that fails records nothing. Without a track armed,
+ * plays), into the session's recording (TGSessionRecording), and tells the start how many tracks it records
+ * (TGTransportClickUpAction.ATTRIBUTE_RECORDING: a click-up adapting to my scores needs one); a start that fails records nothing. Without a track armed,
  * the start is as before. One per context, registered with its
  * action manager and events when installed (the app installs it at startup).
  */
@@ -128,6 +129,7 @@ public final class TGSessionStart implements TGActionInterceptor {
 		TGSong song = document.getSong();
 		List<TGTrack> armed = TGAudioSession.getInstance(this.context).getArmedTracks(song);
 		TGSessionRecording recording = new TGSessionRecording(this.context, songManager, song, tab);
+		context.setAttribute(TGTransportClickUpAction.ATTRIBUTE_RECORDING, armed.size());
 		context.setAttribute(ATTRIBUTE_RECORDING, TGLiveSessionRecording.start(this.context, device, recording, armed,
 			armed.stream().map(track -> songManager.getChannel(song, track.getChannelId()).getAudioInput()).collect(Collectors.toList())));
 	}
@@ -148,11 +150,12 @@ public final class TGSessionStart implements TGActionInterceptor {
 		}
 	}
 
-	// the start's live recording, taken from its context; none for another action
+	// the start's live recording, taken from its context with the tracks it records; none for another action
 	private TGLiveSessionRecording recording(TGEvent event) {
 		TGActionContext context = event.getAttribute(TGEvent.ATTRIBUTE_SOURCE_CONTEXT);
 		TGLiveSessionRecording recording = context.getAttribute(ATTRIBUTE_RECORDING);
 		context.removeAttribute(ATTRIBUTE_RECORDING);
+		context.removeAttribute(TGTransportClickUpAction.ATTRIBUTE_RECORDING);
 		return recording;
 	}
 }

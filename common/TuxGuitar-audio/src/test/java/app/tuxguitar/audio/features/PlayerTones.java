@@ -75,6 +75,11 @@ final class PlayerTones {
 		this.tones.add(tone);
 	}
 
+	// the other's tones played too
+	void addAll(PlayerTones other) {
+		this.tones.addAll(other.tones);
+	}
+
 	List<Tone> tones() {
 		return Collections.unmodifiableList(this.tones);
 	}

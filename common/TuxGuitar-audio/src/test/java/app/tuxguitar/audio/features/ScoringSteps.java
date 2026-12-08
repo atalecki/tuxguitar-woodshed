@@ -114,6 +114,11 @@ public class ScoringSteps {
 		}
 	}
 
+	// whether scoring left work for when it finishes
+	boolean isScoringLeft() {
+		return !waiting.isEmpty();
+	}
+
 	// each reading of the scoring progress as it changed, joined by ", "
 	@Then("the scoring progress read {string}")
 	public void progressRead(String readings) {

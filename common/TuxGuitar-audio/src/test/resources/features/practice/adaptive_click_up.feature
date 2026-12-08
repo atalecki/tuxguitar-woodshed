@@ -113,9 +113,9 @@ Feature: Adaptive click-up
     When I start interleaved click-up as set, my passes scoring "10, 20, 30"
     Then interleaved click-up's tries are "1@50%, 1@75%, 1@100%, 1-2@50%"
 
-  # Practising it: the gap after each step, the tries played, what TuxGuitar shows (engine and desktop slices)
+  # Practising it: the gap after each step, the tries played, what TuxGuitar shows. "The output holds 3 steps": the
+  # steps played, each try one; live, a step's score is in once the course has decided what follows it
 
-  @planned
   Scenario: after each step the player waits in silence until its score is in, then plays the next step after its Count In
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -123,10 +123,9 @@ Feature: Adaptive click-up
     And takes are scored in the background
     When I practise interleaved click-up live, scoring finishing 1 second after each step, while the player plays the notes of track 1
     Then nothing sounds between the end of step 1 and the Count In of step 2 but what rings on
-    And step 2's Count In starts in the block that step 1's score is in
-    And the player stopped by itself at the end of the block step 2's end is heard in
+    And step 2 starts with its Count In within 0.1 seconds of step 1's score being in
+    And the player stopped by itself once step 2's score was in
 
-  @planned
   Scenario: while the player waits for a step's score, TuxGuitar reports "Scoring…"
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -135,7 +134,6 @@ Feature: Adaptive click-up
     When I practise interleaved click-up live, scoring finishing 1 second after each step, while the player plays the notes of track 1
     Then TuxGuitar reported between step 1 and step 2 "Scoring…"
 
-  @planned
   Scenario: live, a step whose pass falls below the score to go on is played again after its Count In, and TuxGuitar says which try it is
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -146,7 +144,6 @@ Feature: Adaptive click-up
     And TuxGuitar reported during the second step "Step 1 of 2: measure 1 at 50% · try 2 · last: measure 1 75"
     And the practice history's scores read "m1: 100, 100, 75"
 
-  @planned
   Scenario: live, a slower try says so, at the tempo it plays
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -156,7 +153,6 @@ Feature: Adaptive click-up
     Then the output holds 4 steps, measures "1, 1, 1, 1" at 50%, 100%, 50% and 100%
     And TuxGuitar reported during the third step "Step 2 of 2: measure 1 at 100% · slower try at 50% · last: measure 1 75"
 
-  @planned
   Scenario: offline, the tries are played and scored one after the other, each decided on the step before
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -165,20 +161,18 @@ Feature: Adaptive click-up
     Then the output holds 3 steps, measures "1, 1, 1" at 50%, 50% and 100%
     And the practice history's scores read "m1: 100, 100, 75"
 
-  @planned
   Scenario Outline: practising an adaptive click-up with no track armed is refused at Start, saying why (<how>)
     Given I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
     And I have turned interleaved click-up's "Adapt to my scores" on
-    When I try to practise interleaved click-up<how>
+    When I try to practise interleaved click-up <how>
     Then starting is refused, saying "Adapt to my scores needs a track armed to record from."
     And interleaved click-up has not started
 
     Examples:
-      | how   |
-      |       |
-      | live  |
+      | how     |
+      | offline |
+      | live    |
 
-  @planned
   Scenario: Pause while the player waits for a score: Play plays the step decided from its Count In
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -187,7 +181,6 @@ Feature: Adaptive click-up
     When I practise interleaved click-up live, pausing while it waits for step 1's score and playing again once it is in, while the player plays the notes of track 1 without m1b1's note
     Then after Play, step 1 sounds again at 50% after a Count In of 4 beats 44100 samples apart
 
-  @planned
   Scenario: Stop while the player waits for a score ends the session, and the session's takes are kept
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -200,7 +193,6 @@ Feature: Adaptive click-up
 
   # Repeat step and Previous step move through the ladder, not through the tries, and the misses start again from 0;
   # the try under way when I choose one is neither scored nor decided on
-  @planned
   Scenario: Repeat step during a try plays its step again from its Count In as its first try
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -210,7 +202,6 @@ Feature: Adaptive click-up
     Then the steps the output holds started are 1, 1, 1, 2
     And TuxGuitar reported during the third step played "Step 1 of 2: measure 1 at 50% · last: measure 1 75"
 
-  @planned
   Scenario: Previous step during a try plays the step before it from its Count In, then the ladder goes on from there
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
@@ -219,7 +210,6 @@ Feature: Adaptive click-up
     When I practise interleaved click-up live, scoring finishing after each step, choosing Previous step during the third step played, while the player plays pass by pass: the notes of track 1; the notes of track 1 without m1b1's note; the notes of track 1
     Then the steps the output holds started are 1, 2, 2, 1, 2
 
-  @planned
   Scenario: the session's summary counts each try's passes
     Given I have armed track 2
     And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%

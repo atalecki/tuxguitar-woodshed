@@ -19,8 +19,9 @@ import app.tuxguitar.practice.TGPracticeUnderWay;
 /**
  * Interleaved click-up in a scenario: the settings as the steps set them, and the click-up started last, its steps
  * worked out and its course, recording the tracks armed (or why starting was refused); practising it plays it offline,
- * or live as the app starts it (the course the player plays is kept). Cucumber makes one per scenario and gives it to
- * every step class that takes it.
+ * or live as the app starts it (the course the player plays is kept). Adapting to my scores offline, the action works
+ * its course out (refused with no track armed) and tells the player playing along what plays as each try joins it.
+ * Cucumber makes one per scenario and gives it to every step class that takes it.
  */
 public class ClickUp {
 
@@ -77,9 +78,14 @@ public class ClickUp {
 	}
 
 	// as practise, the player playing along what it is about to play (along), the action run as run does (it may be
-	// refused: the world's attempt)
+	// refused: the world's attempt); adapting, along is told what plays each time a try joins it
 	void practise(Consumer<TGTimeline> along, Consumer<TGActionBase> run) {
-		along.accept(this.planned());
+		if (this.settings.isAdapting()) {
+			this.ladder = this.world.start(() -> TGClickUpLadder.of(this.settings, this.world.song()));
+			this.world.fixture().actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_ALONG, along);
+		} else {
+			along.accept(this.planned());
+		}
 		this.world.fixture().actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_CLICK_UP, this.ladder());
 		run.accept(new TGPractiseAction(this.world.fixture().context));
 	}
@@ -92,9 +98,14 @@ public class ClickUp {
 
 	// starts it live as the app does (TGTransportClickUpAction), keeping the course the player plays
 	void startLive() {
+		this.tryLive();
+		assertTrue(this.world.succeeded(), "interleaved click-up live was refused: " + this.world.refusal());
+	}
+
+	// as startLive, the start may be refused (the world's attempt)
+	void tryLive() {
 		this.world.fixture().actionContext.setAttribute(TGTransportClickUpAction.ATTRIBUTE_SETTINGS, this.settings);
-		this.world.execute(new TGTransportClickUpAction(this.world.fixture().context));
-		assertTrue(this.world.succeeded());
+		this.world.attempt(new TGTransportClickUpAction(this.world.fixture().context));
 		this.playing = TGPracticeUnderWay.getInstance(this.world.fixture().context).getCourse();
 	}
 

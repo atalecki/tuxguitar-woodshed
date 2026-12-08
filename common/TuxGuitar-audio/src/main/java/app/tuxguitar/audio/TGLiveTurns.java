@@ -17,13 +17,13 @@ import app.tuxguitar.song.models.TGSong;
  * quarter notes; a turn moves its measures there from where the song has them, so in its Count In the song's quarter
  * note runs back from its first measure, as the timeline tells it.
  */
-final class TGLiveTurns {
+public final class TGLiveTurns {
 
 	private TGLiveTurns() {
 	}
 
 	// the passes played, each at its tempo scale, from the timeline's sample 0
-	static TGTimeline timeline(TGSong song, List<MidiPracticeTurn> laid, int sampleRate) {
+	public static TGTimeline timeline(TGSong song, List<MidiPracticeTurn> laid, int sampleRate) {
 		List<TGTurn> turns = new ArrayList<TGTurn>();
 		for (int index = 0; index < laid.size(); index++) {
 			turns.add(pass(song, laid, index, sampleRate));

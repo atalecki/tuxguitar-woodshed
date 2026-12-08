@@ -73,9 +73,14 @@ public final class TGRecording {
 
 	// the takes alone (live, and offline when what played fed them already, the input meters follow the device); how many
 	public int takes(List<TGTrack> tracks, TGTimeline timeline) {
+		return this.takes(tracks, timeline, 0);
+	}
+
+	// the same, of the stretches from the played measure given (by index) on: what was played since that one was
+	public int takes(List<TGTrack> tracks, TGTimeline timeline, int from) {
 		int takes = 0;
 		for (int[] stretch : stretches(timeline)) {
-			takes += take(tracks, timeline, stretch[0], stretch[1]);
+			takes += (stretch[0] >= from ? take(tracks, timeline, stretch[0], stretch[1]) : 0);
 		}
 		return takes;
 	}

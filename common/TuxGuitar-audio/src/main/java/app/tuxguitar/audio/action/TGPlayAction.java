@@ -44,11 +44,21 @@ public class TGPlayAction extends TGActionBase {
 	}
 
 	protected void processAction(TGActionContext context) {
-		TGRender render = render(getContext(), context, getSongManager(context), this.timeline(context), this.mode(), this.recording(context));
+		TGRender render = this.render(context);
 		TGSong song = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
 		TGAudioSession.getInstance(getContext()).meterPlayed(getSongManager(context), song, render.getTimeline(), render.getLatency());
 		context.setAttribute(ATTRIBUTE_RENDER, render);
 		context.setAttribute(ATTRIBUTE_SUCCESS, Boolean.TRUE);
+	}
+
+	// what playing sounds: what plays, up to the context's stop sample
+	protected TGRender render(TGActionContext context) {
+		return this.render(context, this.timeline(context));
+	}
+
+	// what the timeline sounds up to the context's stop sample, played as this action plays
+	TGRender render(TGActionContext context, TGTimeline timeline) {
+		return render(getContext(), context, getSongManager(context), timeline, this.mode(), this.recording(context));
 	}
 
 	// what plays, before the stop sample: the song in song time from the context's positions

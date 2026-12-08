@@ -88,9 +88,17 @@ final class Performance {
 		return performance.tones;
 	}
 
+	// the tones of what the player plays over one turn of the timeline (by index), the timeline starting at the device's
+	// clock given: a pass played as it is laid
+	static PlayerTones playTurn(AudioWorld world, TGTimeline timeline, long clock, int turn, String text) {
+		Performance performance = new Performance(world, timeline, clock);
+		performance.stretch(timeline.firstOf(turn), timeline.firstOf(turn + 1) - 1, text);
+		return performance.tones;
+	}
+
 	// what is played on each pass: the same on all, on the first and on the others, or pass by pass (joined by "; "),
 	// the last on the passes after it
-	private static List<String> passes(String text) {
+	static List<String> passes(String text) {
 		Matcher passes = PASSES.matcher(text);
 		Matcher passByPass = PASS_BY_PASS.matcher(text);
 		if (passByPass.matches()) {

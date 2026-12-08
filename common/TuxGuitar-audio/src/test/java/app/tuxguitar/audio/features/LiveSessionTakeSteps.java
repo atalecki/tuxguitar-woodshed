@@ -51,13 +51,16 @@ public class LiveSessionTakeSteps {
 	private final ScoringSteps scoring;
 	private final RecordingSteps recording;
 	private final History history;
+	private final AdaptiveClickUpLiveSteps adaptive;
 	// after each block: TuxGuitar's turn ("" without one) and the rest of a break (none: "")
 	private final List<String> reported = new ArrayList<String>();
 	private final List<String> rests = new ArrayList<String>();
 	// the summary shown once the session's takes were kept (none until then)
 	private TGSessionSummary summary;
 
-	public LiveSessionTakeSteps(AudioWorld world, Practice practice, ClickUp clickUp, LivePractisingSteps live, ScoringSteps scoring, RecordingSteps recording, History history) {
+	public LiveSessionTakeSteps(AudioWorld world, Practice practice, ClickUp clickUp, LivePractisingSteps live, ScoringSteps scoring, RecordingSteps recording, History history,
+		AdaptiveClickUpLiveSteps adaptive) {
+		this.adaptive = adaptive;
 		this.world = world;
 		this.practice = practice;
 		this.clickUp = clickUp;
@@ -186,8 +189,13 @@ public class LiveSessionTakeSteps {
 			});
 	}
 
+	// adapting to my scores, the player plays along each pass as it is laid (AdaptiveClickUpLiveSteps)
 	@When("I practise interleaved click-up live, scoring finishing after each step, while the player plays {}")
 	public void practiseClickUpScoringEachStep(String played) throws TGAudioDeviceException, MidiPlayerException {
+		if (clickUp.settings().isAdapting()) {
+			adaptive.practise(played, 0, AdaptiveClickUpLiveSteps.NONE);
+			return;
+		}
 		this.practise(clickUp.planned(), clickUp::startLive, played, planned -> 0, () -> {
 		}, LivePractisingSteps.LONGEST, scoring::scoringFinishes);
 	}

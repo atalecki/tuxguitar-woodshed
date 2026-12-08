@@ -2,6 +2,7 @@ package app.tuxguitar.audio.action;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.action.TGActionException;
@@ -17,8 +18,10 @@ import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.player.base.MidiPlayerMode;
 import app.tuxguitar.practice.TGClickUpLadder;
+import app.tuxguitar.practice.TGPracticeAdapting;
 import app.tuxguitar.practice.TGPracticeCourse;
 import app.tuxguitar.practice.TGPracticePlan;
+import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.models.TGSong;
@@ -44,6 +47,14 @@ import app.tuxguitar.util.TGContext;
  * (declined: nothing plays). It plays as recording does, then records each whole pass on the armed tracks into the
  * session's takes, scores each, and once all are scored keeps the best of each section in the song, one undo step
  * (TGSessionRecording).
+ *
+ * Interleaved click-up adapting to my scores needs a track armed (refused, saying why, with none: TGClickUpLadder.course
+ * of the tracks recorded); it plays as live does, each try decided on the scores of the one before: it is planned,
+ * played up to the stop sample, recorded and scored, and the course decides the next, until the ladder is climbed, the
+ * stop sample is reached, a try is still undecided once played (its scores left for later: the session ends there, as
+ * Stop would), or MOST_TRIES tries have played. The plugin delay compensation its tries are recorded with is the first
+ * try's; the timeline is rendered once more as a whole. What plays is told, each time a try joins it, to
+ * ATTRIBUTE_ALONG, if given (a player playing along).
  */
 public class TGPractiseAction extends TGPlayAction {
 
@@ -54,11 +65,18 @@ public class TGPractiseAction extends TGPlayAction {
 	public static final String ATTRIBUTE_SEED = "seed";
 	// interleaved click-up as started (TGClickUpLadder), played instead of a session
 	public static final String ATTRIBUTE_CLICK_UP = "click-up";
+	// told what plays as an adapting click-up's tries join it (a Consumer<TGTimeline>); none: nothing told
+	public static final String ATTRIBUTE_ALONG = "practice along";
+	// the most tries an adapting click-up plays offline
+	static final int MOST_TRIES = 50;
 
 	// what this play plays, made as it starts
 	private static final String ATTRIBUTE_COURSE = "practice course";
 	// whether this play records (a track armed as it starts)
 	private static final String ATTRIBUTE_RECORDING = "practice recording";
+	// the session's recording and the tracks it records, while this play records
+	private static final String ATTRIBUTE_SESSION_RECORDING = "practice session recording";
+	private static final String ATTRIBUTE_ARMED = "practice armed";
 
 	public TGPractiseAction(TGContext context) {
 		super(context, NAME);
@@ -66,8 +84,8 @@ public class TGPractiseAction extends TGPlayAction {
 
 	protected void processAction(TGActionContext context) {
 		TGSong song = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
-		TGPracticeCourse course = course(getContext(), context);
 		List<TGTrack> armed = TGAudioSession.getInstance(getContext()).getArmedTracks(song);
+		TGPracticeCourse course = played(getContext(), context, armed.size());
 		context.setAttribute(ATTRIBUTE_COURSE, course);
 		context.setAttribute(ATTRIBUTE_RECORDING, !armed.isEmpty());
 		if (armed.isEmpty()) {
@@ -99,13 +117,87 @@ public class TGPractiseAction extends TGPlayAction {
 		}
 	}
 
-	// played as recording plays, then its passes recorded and scored, and the best kept once scored
+	// played as recording plays, then its passes recorded and scored (adapting, each try's as it is played), and the
+	// best kept once scored
 	private void record(TGActionContext context, TGPracticeCourse course, TGSong song, List<TGTrack> armed, TGSessionRecording recording) {
 		recording.follows(course);
+		context.setAttribute(ATTRIBUTE_SESSION_RECORDING, recording);
+		context.setAttribute(ATTRIBUTE_ARMED, armed);
 		this.practise(context, course, song);
-		TGRender render = context.getAttribute(ATTRIBUTE_RENDER);
-		recording.record(TGAudioSession.getInstance(getContext()), armed, render.getTimeline(), render.getLatency());
+		if (!course.getAdapting().isPresent()) {
+			TGRender render = context.getAttribute(ATTRIBUTE_RENDER);
+			recording.record(TGAudioSession.getInstance(getContext()), armed, render.getTimeline(), render.getLatency());
+		}
 		recording.end();
+	}
+
+	// adapting to my scores, the tries played, recorded and scored one by one (see the class); else what plays at once
+	protected TGRender render(TGActionContext context) {
+		TGPracticeCourse course = context.getAttribute(ATTRIBUTE_COURSE);
+		TGSessionRecording recording = context.getAttribute(ATTRIBUTE_SESSION_RECORDING);
+		if (recording == null || !course.getAdapting().isPresent()) {
+			return super.render(context);
+		}
+		return this.tries(context, course, course.getAdapting().get(), recording);
+	}
+
+	// the tries one by one, each recorded and scored, until the course has none decided to play, the stop sample is
+	// reached or MOST_TRIES have played (the first one rendered for the latency); then what they played as a whole
+	private TGRender tries(TGActionContext context, TGPracticeCourse course, TGPracticeAdapting adapting, TGSessionRecording recording) {
+		Long stop = context.getAttribute(ATTRIBUTE_STOP_SAMPLE);
+		Consumer<TGTimeline> along = context.getAttribute(ATTRIBUTE_ALONG);
+		Tries tries = new Tries(context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG), TGAudioSession.getInstance(getContext()).getDevice().getSampleRate(),
+			(stop != null ? stop : Long.MAX_VALUE), (along != null ? along : played -> {
+			}));
+		int latency = -1;
+		while (tries.goOn(adapting)) {
+			int from = tries.add(course);
+			latency = (latency < 0 ? this.render(context, tries.played()).getLatency() : latency);
+			recording.record(TGAudioSession.getInstance(getContext()), context.getAttribute(ATTRIBUTE_ARMED), tries.heard(), latency, from);
+		}
+		return this.render(context, tries.played());
+	}
+
+	/** An adapting click-up's tries played offline so far, one after the other, up to the stop sample. */
+	private static final class Tries {
+
+		private final TGSong song;
+		private final int sampleRate;
+		private final long stop;
+		private final Consumer<TGTimeline> along;
+		private final List<TGTurn> turns = new ArrayList<TGTurn>();
+		private TGTimeline played;
+
+		Tries(TGSong song, int sampleRate, long stop, Consumer<TGTimeline> along) {
+			this.song = song;
+			this.sampleRate = sampleRate;
+			this.stop = stop;
+			this.along = along;
+			this.played = TGTimeline.of(song, this.turns, sampleRate);
+		}
+
+		// whether the next try plays: one is decided, fewer than MOST_TRIES have, and the stop sample is not reached
+		boolean goOn(TGPracticeAdapting adapting) {
+			return this.turns.size() < MOST_TRIES && adapting.isDecided() && !adapting.isClimbed() && this.played.length() < this.stop;
+		}
+
+		// the next try added (along told): where its measures start among those played
+		int add(TGPracticeCourse course) {
+			int from = this.played.count();
+			this.turns.addAll(TGTurn.planned(this.song, course.next(), this.turns.size(), 0, course::clicks, this.sampleRate));
+			this.played = TGTimeline.of(this.song, this.turns, this.sampleRate);
+			this.along.accept(this.played);
+			return from;
+		}
+
+		TGTimeline played() {
+			return this.played;
+		}
+
+		// what played before the stop sample
+		TGTimeline heard() {
+			return this.played.until(this.stop);
+		}
 	}
 
 	// a session that records plays as recording does
@@ -113,13 +205,18 @@ public class TGPractiseAction extends TGPlayAction {
 		return Boolean.TRUE.equals(context.getAttribute(ATTRIBUTE_RECORDING));
 	}
 
-	// the click-up's course, if one is given; else the session's
-	private static TGPracticeCourse course(TGContext context, TGActionContext actionContext) {
+	// the click-up's course, recording so many tracks, if one is given (refused when it cannot adapt, saying why); else
+	// the session's
+	private static TGPracticeCourse played(TGContext context, TGActionContext actionContext, int recording) {
 		TGClickUpLadder clickUp = actionContext.getAttribute(ATTRIBUTE_CLICK_UP);
-		if (clickUp != null) {
-			return course(context, clickUp);
+		if (clickUp == null) {
+			return course(context, actionContext.getAttribute(ATTRIBUTE_SESSION), actionContext.getAttribute(ATTRIBUTE_SEED));
 		}
-		return course(context, actionContext.getAttribute(ATTRIBUTE_SESSION), actionContext.getAttribute(ATTRIBUTE_SEED));
+		try {
+			return clickUp.course(MidiPlayer.getInstance(context).getCountDown()::clicks, recording);
+		} catch (TGPracticeRefusal refusal) {
+			throw new TGActionException(refusal.getMessage());
+		}
 	}
 
 	// the session's course, with the turns the seed chooses, each turn's Count In as long as the player's Count In, on or
