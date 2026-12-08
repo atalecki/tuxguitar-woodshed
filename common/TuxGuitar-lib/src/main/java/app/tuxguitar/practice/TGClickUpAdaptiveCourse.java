@@ -9,8 +9,8 @@ import app.tuxguitar.song.models.TGMeasureHeader;
 
 /**
  * Interleaved click-up adapting to my scores (TGClickUpLadder.course of a play recording the armed tracks): a turn per
- * try, each decided on the results of the try before (TGPracticeAdapting), which the ladder words into the next try
- * (TGClickUpLadder.after). The first try, the first step's, is decided at once. A try makes it when every pass of it,
+ * try, each decided on the results of the try before (TGPracticeAdapting), which the ladder's tries turn into the
+ * next try (TGClickUpTries.after). The first try, the first step's, is decided at once. A try makes it when every pass of it,
  * on every track recorded, makes the score to go on or has nothing to score; one pass below it is a miss, decided at
  * once. No turn is the last as planned: it is decided that none follows once the last step is made. Repeat step and
  * Previous step plan the first try of the step chosen (the step of the turn's try, or the one before it) next, in place
@@ -19,6 +19,7 @@ import app.tuxguitar.song.models.TGMeasureHeader;
  */
 final class TGClickUpAdaptiveCourse extends TGClickUpCourse implements TGPracticeAdapting {
 
+	private final TGClickUpTries tries;
 	// the results a try is made on: a pass's on each track recorded
 	private final int results;
 	// the tries planned, by turn (turn 1 first)
@@ -33,13 +34,9 @@ final class TGClickUpAdaptiveCourse extends TGClickUpCourse implements TGPractic
 
 	TGClickUpAdaptiveCourse(TGClickUpLadder ladder, ToIntFunction<TGMeasureHeader> clicks, int recording) {
 		super(ladder, clicks);
+		this.tries = ladder.tries();
 		this.results = ladder.getPasses() * recording;
-		this.decide(this.first(1));
-	}
-
-	// the first try of the step (from 1)
-	private Optional<TGClickUpTry> first(int step) {
-		return Optional.of(new TGClickUpTry(this.ladder.getSteps().get(step - 1)));
+		this.decide(Optional.of(this.tries.first(1)));
 	}
 
 	private void decide(Optional<TGClickUpTry> next) {
@@ -78,9 +75,12 @@ final class TGClickUpAdaptiveCourse extends TGClickUpCourse implements TGPractic
 			return;
 		}
 		if (!made) {
-			this.decide(this.ladder.after(this.tried(), false));
-		} else if (++this.made == this.results) {
-			this.decide(this.ladder.after(this.tried(), true));
+			this.decide(this.tries.after(this.tried(), false));
+			return;
+		}
+		this.made++;
+		if (this.made == this.results) {
+			this.decide(this.tries.after(this.tried(), true));
 		}
 	}
 
@@ -109,7 +109,7 @@ final class TGClickUpAdaptiveCourse extends TGClickUpCourse implements TGPractic
 	private int replay(int turn, int step) {
 		this.planned.subList(turn - 1, this.planned.size()).clear();
 		this.plan = null;
-		this.decide(this.first(step));
+		this.decide(Optional.of(this.tries.first(step)));
 		return turn;
 	}
 }

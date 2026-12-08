@@ -1,6 +1,5 @@
 package app.tuxguitar.practice;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.function.ToIntFunction;
 
@@ -21,9 +20,8 @@ final class TGClickUpWrittenCourse extends TGClickUpCourse {
 	}
 
 	public TGPracticePlan ahead() {
-		List<TGClickUpStep> steps = this.ladder.getSteps();
-		TGClickUpStep step = steps.get(this.cursor++);
-		return this.plan(new TGClickUpTry(step), this.cursor == steps.size());
+		this.cursor++;
+		return this.plan(this.ladder.tries().first(this.cursor), this.cursor == this.ladder.getSteps().size());
 	}
 
 	public Optional<TGPracticeAdapting> getAdapting() {

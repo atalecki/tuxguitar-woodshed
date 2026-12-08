@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -46,98 +44,67 @@ public class TestClickUpAdaptiveCourse {
 		return course.getAdapting().get();
 	}
 
-	// a pass's results on the tracks recorded, one each: a score, or "-" for nothing to score
-	private static void pass(TGPracticeAdapting adapting, TGPracticePlan plan, String results) {
-		for (String result : results.split(" and ")) {
-			if ("-".equals(result)) {
-				adapting.unscored(plan);
-			} else {
-				adapting.scored(new TGPassScore(plan, Integer.parseInt(result)));
-			}
+	// nothing to score
+	private static final int NONE = -1;
+
+	// a pass's result on a track recorded: a score, or NONE
+	private static void result(TGPracticeAdapting adapting, TGPracticePlan plan, int result) {
+		if (result == NONE) {
+			adapting.unscored(plan);
+		} else {
+			adapting.scored(new TGPassScore(plan, result));
 		}
 	}
 
-	// the tries the course plans while it is told the passes' results, a pass's on each track ("95 and 80"), each try
-	// as many passes as the ladder's; the try after the last told is planned too, and " | climbed" once none follows
-	private String climb(int recording, String passes) throws TGPracticeRefusal {
+	// the tries the course plans while it is told the results, as many a pass as tracks recorded, as many passes a try
+	// as the ladder's; the try after the last told is planned too, and " | climbed" once none follows
+	private String climbOn(int recording, int... results) throws TGPracticeRefusal {
 		TGPracticeCourse course = course(recording);
-		Iterator<String> results = Arrays.asList(passes.split(", ")).iterator();
 		List<String> tries = new ArrayList<String>();
+		int told = 0;
 		while (!adapting(course).isClimbed()) {
 			TGPracticePlan plan = course.next();
 			tries.add(String.valueOf(plan.getTry().get()));
-			if (!results.hasNext()) {
+			if (told == results.length) {
 				return String.join(", ", tries);
 			}
-			for (int pass = 0; pass < plan.getPasses(); pass++) {
-				pass(adapting(course), plan, results.next());
+			for (int result = 0; result < plan.getPasses() * recording; result++) {
+				result(adapting(course), plan, results[told++]);
 			}
 		}
 		return String.join(", ", tries) + " | climbed";
 	}
 
-	private String climb(String passes) throws TGPracticeRefusal {
-		return climb(1, passes);
+	private String climb(int... results) throws TGPracticeRefusal {
+		return climbOn(1, results);
 	}
 
+	// each step made goes on up the ladder, until it is climbed; 89 misses and plays it again, 90 makes it; 2 misses in a
+	// row play it a rung slower, and making it there goes straight back up; step 3 at 100% goes to 75%, then 50%, then
+	// back; step 2's slower tries stay at 50%, the first rung, and step 1 at the first rung plays again at its own; a pass
+	// with nothing to score is made; the last step missed plays again rather than ending the climb; with 1 miss before a
+	// slower try, the first miss brings it
 	@Test
-	public void eachStepMadeGoesOnUpTheLadderAsWrittenUntilItIsClimbed() throws TGPracticeRefusal {
-		assertEquals("1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100% | climbed", climb("95, 90, 100, 92, 99, 90"));
-	}
-
-	// 90 makes it, 89 misses
-	@Test
-	public void aPassBelowTheScoreToGoOnPlaysItsStepAgainUntilItIsMade() throws TGPracticeRefusal {
-		assertEquals("1@50%, 1@75%, 1@75% try 2 | 1@50%, 1@75%, 1@75% try 2, 1@100%", climb("95, 89") + " | " + climb("95, 89, 90"));
-	}
-
-	@Test
-	public void twoMissesInARowPlayTheStepOneRungSlowerAndMakingItThereGoesStraightBackUp() throws TGPracticeRefusal {
-		assertEquals("1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%, 1@75% try 4, 1@100%", climb("95, 80, 80, 90, 95"));
-	}
-
-	// step 3 at 100% goes to 75%, then 50%, then straight back to 100%
-	@Test
-	public void eachTwoMissesMoreGoOneRungSlowerAgain() throws TGPracticeRefusal {
-		assertEquals("1@50%, 1@75%, 1@100%, 1@100% try 2, 1@100% slower at 75%, 1@100% slower at 75%, 1@100% slower at 50%, 1@100% try 6",
-			climb("95, 95, 80, 80, 80, 80, 95"));
-	}
-
-	// step 2's slower tries stay at 50%, the first rung; step 1 at the first rung plays again at its own
-	@Test
-	public void noTryIsSlowerThanTheFirstRung() throws TGPracticeRefusal {
-		assertEquals("1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%, 1@75% slower at 50%, 1@75% slower at 50% | 1@50%, 1@50% try 2, 1@50% try 3, 1@50% try 4, 1@75%",
-			climb("95, 80, 80, 80, 80") + " | " + climb("80, 80, 80, 95"));
-	}
-
-	// with 1 miss before a slower try, the first miss brings it
-	@Test
-	public void theMissesBeforeASlowerTryAreTheSettings() throws TGPracticeRefusal {
+	public void eachTryIsDecidedOnTheScoresOfTheTryBefore() throws TGPracticeRefusal {
+		String rules = String.join("\n", climb(95, 90, 100, 92, 99, 90), climb(95, 89), climb(95, 89, 90), climb(95, 80, 80, 90, 95),
+			climb(95, 95, 80, 80, 80, 80, 95), climb(95, 80, 80, 80, 80), climb(80, 80, 80, 95), climb(NONE, NONE, NONE, NONE, NONE, NONE),
+			climb(95, 95, 95, 95, 95, 80));
 		settings.setMisses(1);
-		assertEquals("1@50%, 1@75%, 1@75% slower at 50%, 1@75% try 3", climb("95, 80, 95"));
+		assertEquals(String.join("\n", "1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100% | climbed", "1@50%, 1@75%, 1@75% try 2", "1@50%, 1@75%, 1@75% try 2, 1@100%",
+			"1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%, 1@75% try 4, 1@100%",
+			"1@50%, 1@75%, 1@100%, 1@100% try 2, 1@100% slower at 75%, 1@100% slower at 75%, 1@100% slower at 50%, 1@100% try 6",
+			"1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%, 1@75% slower at 50%, 1@75% slower at 50%", "1@50%, 1@50% try 2, 1@50% try 3, 1@50% try 4, 1@75%",
+			"1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100% | climbed", "1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100%, 1-2@100% try 2",
+			"1@50%, 1@75%, 1@75% slower at 50%, 1@75% try 3"), rules + "\n" + climb(95, 80, 95));
 	}
 
+	// two tracks recorded: a pass makes it on both, or misses; two passes a step: both make it, or the try misses
 	@Test
-	public void aPassWithNothingToScoreCountsAsMade() throws TGPracticeRefusal {
-		assertEquals("1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100% | climbed", climb("-, -, -, -, -, -"));
-	}
-
-	@Test
-	public void theLastStepMissedIsPlayedAgainRatherThanEndingTheClimb() throws TGPracticeRefusal {
-		assertEquals("1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100%, 1-2@100% try 2", climb("95, 95, 95, 95, 95, 80"));
-	}
-
-	// two passes a step: both make it, or the try misses
-	@Test
-	public void aTryOfSeveralPassesIsMadeOnlyWhenEveryPassMakesIt() throws TGPracticeRefusal {
+	public void aTryIsMadeOnlyWhenEveryPassOnEveryTrackRecordedMakesIt() throws TGPracticeRefusal {
+		String tracks = String.join(" | ", climbOn(2, 95, 95, 95, 95), climbOn(2, 95, 95, 95, 80), climbOn(2, 95, 95, 80, 95));
 		settings.setPasses(2);
-		assertEquals("1@50%, 1@75% | 1@50%, 1@50% try 2 | 1@50%, 1@50% try 2", climb("95, 95") + " | " + climb("95, 80") + " | " + climb("80, 95"));
-	}
-
-	@Test
-	public void aPassIsMadeOnlyWhenItMakesItOnEveryTrackRecorded() throws TGPracticeRefusal {
-		assertEquals("1@50%, 1@75%, 1@100% | 1@50%, 1@75%, 1@75% try 2 | 1@50%, 1@75%, 1@75% try 2",
-			climb(2, "95 and 95, 95 and 95") + " | " + climb(2, "95 and 95, 95 and 80") + " | " + climb(2, "95 and 95, 80 and 95"));
+		assertEquals("1@50%, 1@75%, 1@100% | 1@50%, 1@75%, 1@75% try 2 | 1@50%, 1@75%, 1@75% try 2 || 1@50%, 1@75% | 1@50%, 1@50% try 2 | 1@50%, 1@50% try 2",
+			tracks + " || " + String.join(" | ", climb(95, 95), climb(95, 80), climb(80, 95)));
 	}
 
 	// the first try is decided at once; a try waits on its results, all of them made, or one missed
@@ -149,12 +116,12 @@ public class TestClickUpAdaptiveCourse {
 		boolean first = adapting.isDecided();
 		TGPracticePlan plan = course.next();
 		boolean planned = adapting.isDecided();
-		pass(adapting, plan, "95");
+		result(adapting, plan, 95);
 		boolean onePass = adapting.isDecided();
-		pass(adapting, plan, "95");
+		result(adapting, plan, 95);
 		boolean twoPasses = adapting.isDecided();
 		TGPracticePlan second = course.next();
-		pass(adapting, second, "80");
+		result(adapting, second, 80);
 		assertEquals("true false false true true", first + " " + planned + " " + onePass + " " + twoPasses + " " + adapting.isDecided());
 	}
 
@@ -164,12 +131,12 @@ public class TestClickUpAdaptiveCourse {
 		TGPracticeCourse course = course(1);
 		TGPracticeAdapting adapting = adapting(course);
 		TGPracticePlan first = course.next();
-		pass(adapting, first, "80");
-		pass(adapting, first, "95");
+		result(adapting, first, 80);
+		result(adapting, first, 95);
 		TGPracticePlan again = course.next();
-		pass(adapting, first, "95");
+		result(adapting, first, 95);
 		boolean late = adapting.isDecided();
-		pass(adapting, again, "95");
+		result(adapting, again, 95);
 		assertEquals("1@50% try 2 false 1@75%", again.getTry().get() + " " + late + " " + course.next().getTry().get());
 	}
 
@@ -181,7 +148,7 @@ public class TestClickUpAdaptiveCourse {
 		TGPracticeCourse course = course(1);
 		TGPracticePlan plan = course.next();
 		assertThrows(IllegalStateException.class, course::ahead);
-		pass(adapting(course), plan, "95");
+		result(adapting(course), plan, 95);
 		assertEquals("true", String.valueOf(adapting(course).isClimbed()));
 		assertThrows(IllegalStateException.class, course::next);
 	}
@@ -193,8 +160,8 @@ public class TestClickUpAdaptiveCourse {
 		settings.setMisses(1);
 		TGPracticeCourse course = course(1);
 		TGPracticePlan first = course.next();
-		pass(adapting(course), first, "95");
-		pass(adapting(course), course.next(), "80");
+		result(adapting(course), first, 95);
+		result(adapting(course), course.next(), 80);
 		TGPracticePlan slower = course.next();
 		assertEquals("1@75% slower at 50% 1/2 1-1 x1 false | 6 false true", slower.getTry().get() + " " + slower.getScale() + " " + slower.getFirstMeasure() + "-"
 			+ slower.getLastMeasure() + " x" + slower.getPasses() + " " + slower.isLast() + " | " + course.getTurns() + " " + course.isTimed() + " " + course.getSteps().isPresent());
@@ -209,8 +176,8 @@ public class TestClickUpAdaptiveCourse {
 		settings.setIncrement(30);
 		settings.setMisses(1);
 		TGPracticeCourse course = course(1);
-		pass(adapting(course), course.next(), "95");
-		pass(adapting(course), course.next(), "80");
+		result(adapting(course), course.next(), 95);
+		result(adapting(course), course.next(), 80);
 		TGPracticePlan slower = course.next();
 		assertEquals("1@90 bpm slower at 60 bpm 1/2", slower.getTry().get() + " " + slower.getScale());
 	}
@@ -220,15 +187,15 @@ public class TestClickUpAdaptiveCourse {
 	private String chosen(boolean repeat) throws TGPracticeRefusal {
 		TGPracticeCourse course = course(1);
 		TGPracticeAdapting adapting = adapting(course);
-		pass(adapting, course.next(), "95");
-		pass(adapting, course.next(), "80");
+		result(adapting, course.next(), 95);
+		result(adapting, course.next(), 80);
 		TGPracticePlan underWay = course.next();
 		TGPracticeSteps steps = course.getSteps().get();
 		int turn = (repeat ? steps.repeat(3) : steps.previous(3));
 		boolean decided = adapting.isDecided();
-		pass(adapting, underWay, "80");
+		result(adapting, underWay, 80);
 		TGPracticePlan chosen = course.next();
-		pass(adapting, chosen, "80");
+		result(adapting, chosen, 80);
 		String missed = String.valueOf(course.next().getTry().get());
 		return turn + " " + decided + " | " + chosen.getTry().get() + ", " + missed;
 	}

@@ -1,10 +1,8 @@
 package app.tuxguitar.practice;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.ToIntFunction;
 
 import app.tuxguitar.song.models.TGMeasureHeader;
@@ -16,8 +14,7 @@ import app.tuxguitar.song.models.TGSong;
  * P_N[i mod length], where P_1 = 1, P_2 = 1-2, 2, and P_N = 1-N, N, (N-1)-N, N, ..., 2-N, N: the newest alone every
  * other step, between runs that reach back one section further each time. When the rungs run out before the steps with
  * N in play have ended on all N, they go on at the goal until they have (the ladder's tail). Adapting to the scores
- * of the passes it records, it decides which try of which step follows a try (after): a try made goes on up the
- * ladder, one missed plays the step again, so many misses in a row a rung slower, and a slower try made goes back up.
+ * of the passes it records, its tries (TGClickUpTries) say which try of which step follows a try.
  */
 public final class TGClickUpLadder {
 
@@ -26,17 +23,15 @@ public final class TGClickUpLadder {
 	private final boolean countInEachStep;
 	private final boolean countInEveryPass;
 	private final int writtenBpm;
-	private final int[] rungs;
-	private final TGTempoMode tempoMode;
+	private final TGClickUpTries tries;
 	private final boolean adapting;
 	private final int bar;
 	private final int misses;
 
 	private TGClickUpLadder(List<TGClickUpStep> steps, int[] rungs, TGClickUpSettings settings, int writtenBpm) {
 		this.steps = Collections.unmodifiableList(steps);
-		this.rungs = rungs;
 		this.writtenBpm = writtenBpm;
-		this.tempoMode = settings.getTempoMode();
+		this.tries = new TGClickUpTries(this.steps, rungs, writtenBpm, settings.getMisses());
 		this.adapting = settings.isAdapting();
 		this.bar = settings.getBar();
 		this.misses = settings.getMisses();
@@ -131,37 +126,9 @@ public final class TGClickUpLadder {
 		return new TGClickUpAdaptiveCourse(this, clicks, recording);
 	}
 
-	// the try after the one given, decided on whether it made the score to go on: made, the next step's first try (none
-	// after the last step), or, made slower, the step again at its own rung; missed, the step again at the same rung, or,
-	// after the misses before a slower try in a row there, one rung lower, never below the first
-	Optional<TGClickUpTry> after(TGClickUpTry tried, boolean made) {
-		if (made) {
-			return this.made(tried);
-		}
-		int misses = tried.getMisses() + 1;
-		if (misses < this.misses) {
-			return Optional.of(this.again(tried, tried.getDown(), misses));
-		}
-		return Optional.of(this.again(tried, Math.min(tried.getDown() + 1, this.rungOf(tried.getStep())), 0));
-	}
-
-	private Optional<TGClickUpTry> made(TGClickUpTry tried) {
-		if (tried.isSlower()) {
-			return Optional.of(this.again(tried, 0, 0));
-		}
-		int next = tried.getStep().getNumber();
-		return (next < this.steps.size() ? Optional.of(new TGClickUpTry(this.steps.get(next))) : Optional.empty());
-	}
-
-	// the try after the one given at its step, so many rungs below the step's own, after so many misses in a row there
-	private TGClickUpTry again(TGClickUpTry tried, int down, int misses) {
-		int rung = this.rungs[this.rungOf(tried.getStep()) - down];
-		return new TGClickUpTry(tried.getStep(), tried.getAttempt() + 1, down, misses, rung, this.tempoMode.scale(rung, this.writtenBpm));
-	}
-
-	// the step's own rung, from 0
-	private int rungOf(TGClickUpStep step) {
-		return Arrays.binarySearch(this.rungs, step.getRung());
+	// which try follows which, adapting to the scores
+	TGClickUpTries tries() {
+		return this.tries;
 	}
 
 	// the written bpm of the passage's first measure, which a ladder in bpm is read against
