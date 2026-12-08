@@ -15,6 +15,7 @@ import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.editor.TuxGuitarMessages;
 import app.tuxguitar.editor.action.SongActionFixture;
+import app.tuxguitar.editor.action.transport.TGArmedTracks;
 import app.tuxguitar.editor.action.transport.TGTransportPractiseAction;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.player.impl.sequencer.MidiSequencerImpl;
@@ -98,6 +99,17 @@ public class TestSessionStart {
 		try (SessionStartDevices.Live live = SessionStartDevices.live(session)) {
 			assertEquals("started | false false [asked]", start(1, 2) + " " + asked);
 		}
+	}
+
+	// installed, it counts the armed tracks for the UI, which cannot ask the audio session (the Click-Up panel offers
+	// "Adapt to my scores" only with one)
+	@Test
+	public void theArmedTracksAreCountedForTheUi() {
+		TGArmedTracks armed = TGArmedTracks.getInstance(fixture.context);
+		int one = armed.count(fixture.song);
+		session.disarm(fixture.song.getTrack(1));
+
+		assertEquals("1 0", one + " " + armed.count(fixture.song));
 	}
 
 	// a start that fails once it records (a pool past the song) records nothing: the live recording is let go

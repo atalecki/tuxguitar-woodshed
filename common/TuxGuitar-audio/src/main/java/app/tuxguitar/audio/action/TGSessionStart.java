@@ -19,6 +19,7 @@ import app.tuxguitar.audio.TGSessionRecording;
 import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentManager;
+import app.tuxguitar.editor.action.transport.TGArmedTracks;
 import app.tuxguitar.editor.action.transport.TGTransportClickUpAction;
 import app.tuxguitar.editor.action.transport.TGTransportPractiseAction;
 import app.tuxguitar.event.TGEvent;
@@ -43,7 +44,8 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * plays), into the session's recording (TGSessionRecording), and tells the start how many tracks it records
  * (TGTransportClickUpAction.ATTRIBUTE_RECORDING: a click-up adapting to my scores needs one); a start that fails records nothing. Without a track armed,
  * the start is as before. One per context, registered with its
- * action manager and events when installed (the app installs it at startup).
+ * action manager and events when installed (the app installs it at startup); installed, it also counts the armed tracks
+ * for the UI (TGArmedTracks: the Click-Up panel offers "Adapt to my scores" only with one).
  */
 public final class TGSessionStart implements TGActionInterceptor {
 
@@ -74,6 +76,7 @@ public final class TGSessionStart implements TGActionInterceptor {
 		events.addListener(TGActionPreExecutionEvent.EVENT_TYPE, start::starting);
 		events.addListener(TGActionPostExecutionEvent.EVENT_TYPE, start::started);
 		events.addListener(TGActionErrorEvent.EVENT_TYPE, start::failed);
+		TGArmedTracks.getInstance(context).setCounter(song -> TGAudioSession.getInstance(context).getArmedTracks(song).size());
 		return start;
 	}
 
