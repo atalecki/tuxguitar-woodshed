@@ -140,20 +140,26 @@ public class TGPractiseAction extends TGPlayAction {
 	}
 
 	// the tries one by one, each recorded and scored, until the course has none decided to play, the stop sample is
-	// reached or TGPractisedTries.MOST have played (the first one rendered for the latency); then what they played as a whole
+	// reached or TGPractisedTries.MOST have played; the first (decided as the course starts) rendered for the plugin
+	// delay compensation; then what they played as a whole
 	private TGRender tries(TGActionContext context, TGPracticeCourse course, TGPracticeAdapting adapting, TGSessionRecording recording) {
 		Long stop = context.getAttribute(ATTRIBUTE_STOP_SAMPLE);
 		Consumer<TGTimeline> along = context.getAttribute(ATTRIBUTE_ALONG);
 		TGPractisedTries tries = new TGPractisedTries(context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG), TGAudioSession.getInstance(getContext()).getDevice().getSampleRate(),
 			(stop != null ? stop : Long.MAX_VALUE), (along != null ? along : played -> {
 			}));
-		int latency = -1;
+		int first = tries.add(course);
+		int latency = this.render(context, tries.played()).getLatency();
+		this.record(context, recording, tries, latency, first);
 		while (tries.goOn(adapting)) {
-			int from = tries.add(course);
-			latency = (latency < 0 ? this.render(context, tries.played()).getLatency() : latency);
-			recording.record(TGAudioSession.getInstance(getContext()), context.getAttribute(ATTRIBUTE_ARMED), tries.heard(), latency, from);
+			this.record(context, recording, tries, latency, tries.add(course));
 		}
 		return this.render(context, tries.played());
+	}
+
+	// what the tries played before the stop sample, from the played measure given (by index) on, recorded and scored
+	private void record(TGActionContext context, TGSessionRecording recording, TGPractisedTries tries, int latency, int from) {
+		recording.record(TGAudioSession.getInstance(getContext()), context.getAttribute(ATTRIBUTE_ARMED), tries.heard(), latency, from);
 	}
 
 	// a session that records plays as recording does

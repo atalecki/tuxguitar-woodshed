@@ -90,6 +90,17 @@ public class TestRecording {
 		assertEquals(List.of("m2 2000 at 100%"), practised);
 	}
 
+	// the takes of the stretches from a played measure on (an adapting session offline, try by try): one that starts
+	// before it makes none, though it reaches past it; one that starts there, one take per track
+	@Test
+	public void onlyTheStretchesFromTheMeasureGivenOnMakeTakes() {
+		TGTimeline timeline = new TGTimeline(song, TGSongTime.play(song, new MidiPlayerMode(), song.getMeasureHeader(0).getStart(), song.getMeasureHeader(0).getStart() + 2 * MEASURE, 1),
+			device.getSampleRate());
+		TGRecording recording = new TGRecording(songManager, song, session, compensation, (measure, tempoPercent, millis) -> {
+		});
+		assertEquals("0 1", recording.takes(List.of(track), timeline, 1) + " " + recording.takes(List.of(track), timeline, 0));
+	}
+
 	@Test
 	public void aRecordingThatMakesNoTakeTellsNothing() {
 		assertEquals(0, record(List.of(), 0, 2 * MEASURE, 100, null));

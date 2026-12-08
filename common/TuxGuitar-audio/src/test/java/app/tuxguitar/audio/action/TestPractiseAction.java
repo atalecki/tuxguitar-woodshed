@@ -15,6 +15,7 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
+import app.tuxguitar.action.TGActionException;
 import app.tuxguitar.audio.TGAudioDevice;
 import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.TGRender;
@@ -27,6 +28,7 @@ import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeUnitKind;
+import app.tuxguitar.song.models.TGAudioInput;
 
 /**
  * Practising offline, the player's Count In off: the session's turns, chosen from the seed, back to back, each after its
@@ -222,5 +224,23 @@ public class TestPractiseAction {
 		TestPractiseAction everyPass = new TestPractiseAction();
 
 		assertEquals(List.of(twoTimedTurns(" x29 4", 29), twoTimedTurns(" x15 60", 15)), List.of(practiseTimed(false), everyPass.practiseTimed(true)));
+	}
+
+	// a session plays as recording does (an armed track's takes silent, its input monitored) only with a track armed as
+	// it starts; armed, without a note detector it is refused, still as a recording
+	@Test
+	public void aSessionPlaysAsRecordingOnlyWithATrackArmed() {
+		TGPractiseAction action = new TGPractiseAction(fixture.context);
+		fixture.actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_SESSION, session);
+		fixture.actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_SEED, SEED);
+		fixture.execute(action);
+		String unarmed = String.valueOf(action.recording(fixture.actionContext));
+		TGAudioSession.getInstance(fixture.context).arm(fixture.songManager.addAudioTrack(fixture.song, TGAudioInput.mono(1)));
+		try {
+			fixture.execute(action);
+		} catch (TGActionException refused) {
+			// no note detector
+		}
+		assertEquals("false true", unarmed + " " + action.recording(fixture.actionContext));
 	}
 }
