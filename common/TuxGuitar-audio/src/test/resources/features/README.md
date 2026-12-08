@@ -267,6 +267,7 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `export/exporting_audio` | exporting audio |
 | `practice/interleaved_practice` | interleaved practice: measures, lines, pages or beats (each with its joint) in random turns, Count In per turn, difficulty flags, blocks of so many units in a row (implemented: choosing, flags, playing offline and live; the interval clock offline and live; beats with their joint offline and live; blocks, but for the desktop's field) |
 | `practice/interleaved_click_up` | interleaved click-up: sections (measures, lines, pages or beats) added one at a time up a tempo ladder, a Count In at each step's tempo, passes, Repeat step and Previous step, live and offline, takes |
+| `practice/adaptive_click_up` | adaptive click-up: with Adapt to my scores on and a track armed, a step played again until its passes make the score to go on, a slower try after so many misses, the gap in which the player waits for a step's score, what TuxGuitar shows (planned) |
 | `practice/automatic_weights` | automatic weights: a measure weighed in interleaved practice by the average of its last scores, the bands, the scores averaged, a flag set by hand, the weight rule (implemented: lib's `TGPracticeSession.start(settings, song, scores)` and `app.tuxguitar.practice.history`, a session started by the app takes the averages from `TGPracticeJournal.averages(song)`, which reads the song's history and the digests of its tab as it is, `TGTabDigest`; the steps put scores in the history through the journal, or a scored take does) |
 | `practice/practice_history` | the practice history: what a scored take and a practice session leave, what counts as practised, the song's id and where the history is found, Progress: the song map and the trend by day (implemented: lib's `TGPracticeJournal`, which a kept score (`TGKeepTakeScoresAction`), a session (`MidiPlayer.practise` live, `TGPractiseAction` offline) and a recording (`TGRecording`) add to and which keeps the song's history (`TGSongHistory`) in the log store `TGPracticeHistoryLog`, here in a temporary folder per scenario; `TGProgressIds`, `<progressId>` in the file, `TGPracticeHistory.days`; Progress is lib's `TGProgress`: its map `TGProgressMap`, a selection's trend `TGProgressTrend`) |
 | `practice/session_takes` | recording and scoring takes during interleaved practice and click-up: only with a track armed before Start, a take per pass scored into the practice history against the tab track asked once at Start, the best take of each section kept aside when the session ends as one undo step, refusals at Start; live, the turn's and the rest's last score and the session's summary (implemented offline: `TGPractiseAction` with a track armed asks `TGSessionRecording.refusal` and the tab track, plays as recording does (`TGPlayAction.recording`), then `TGSessionRecording` records the passes into the session's takes, `TGSessionTakes`, through `TGRecording.session` (a `TGTakeKeeper` of the session's, not `TGTakeKeeper.SONG`; whole passes only), prepares each against the tab track (`TGTakeScoring.prepare` of a `TGTakePlacement`), scores it on `TGScoringQueue.submit(tasks, scored)` into the practice history and the session's takes, and once all are scored (`TGScoringQueue.afterScoring`) keeps `TGSessionTakes.best` by `TGKeepSessionTakesAction`, undoable by `TGUndoableSessionTakesController`; a take kept aside is lib's `TGTake.aside`, which `TGTakePlayback` plays only where chosen; a section is a `TGPracticeSpan`, equal by value, named by its turn's plan, `TGTimeline.planOf`; live: the start actions, `TGTransportPractiseAction` and `TGTransportClickUpAction`, are checked by `TGSessionStart` (refusal, the tab track asked, then the start run again with `ATTRIBUTE_TAB_TRACK`), which records the session on the live device by `TGLiveSessionRecording`: it keeps the input, `TGKeptInput`, follows the session's timeline, `TGLiveTimeline.goesOn` telling a turn laid meanwhile from a new start, cuts each whole pass, `TGSessionPasses`, and hands it to `TGSessionRecording.recorded` where the song is edited (`TGScoringQueue.onSongThread`); the last score is lib's `TGPassScore` held by `TGPracticeUnderWay` and worded by `TGPracticeWording.turn(turn, last, messages)` and `rest`, the summary `TGSessionSummary`, shown by `TGScoringQueue.setSessionShown`; a take whose measure was removed is not kept, `TGSessionTake.keepIn`; the start check is installed by `TGLiveAudio.install`; the desktop maps the keep, words the Transport label and the rest overlay with the last score, laid by lib's `TGRestLayout`, and opens Score Results on the summary; UAT page `practice-session-takes`) |
@@ -1002,6 +1003,44 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   pass paused in and Play records it again, Stop (or the session ending some other way) keeps the passes before it,
   Repeat step and Previous step drop the step's pass under way. The keep waits for the last pass's input (a round trip
   after it) and its scoring.
+- **Adapt to my scores** (off until I turn it on): interleaved click-up climbs its ladder by my scores. It needs a
+  track armed before Start, whose passes the session records and scores (see Session takes); with none armed Start is
+  refused ("Adapt to my scores needs a track armed to record from.", `transport.click-up.refusal.adapt-unarmed`). Off,
+  interleaved click-up is as it was, a track armed or not. Each **try** of a step (see Try) is decided on the scores of
+  the step just played: one that **makes it** (see Made) goes on up the ladder as written, the Gebrian pattern
+  unchanged; one that **misses** is played again, the same sections at the same tempo; after the **misses before a
+  slower try** in a row, the next try is a **slower try**. Between steps comes **the gap**. The session ends after the
+  last step is made, or by Stop: never on its own while a step keeps missing. Repeat step and Previous step move
+  through the ladder's steps, not through the tries: the step they choose plays from its Count In as its first try,
+  at its own tempo, its misses counted from 0. The session's takes, its summary and the practice history are as for
+  any session that records: each try's passes are passes.
+- **Score to go on** (90 until I change it, from 50 to 100): the score a pass needs to make it, rounded as TuxGuitar
+  shows it (90 makes it, 89 misses). **Misses before a slower try** (3 until I change it, from 1 to 10): how many tries
+  in a row that miss bring a slower try. While Adapt to my scores is on, a click-up set to others is refused when it
+  starts ("The score to go on is between 50 and 100.", "Between 1 and 10 misses come before a slower try."); off, they
+  take no part. The dialog keeps them, and Adapt to my scores, as it keeps its other fields.
+- **Made**: a step's try makes it when every pass of it makes the score to go on on every armed track; a pass with no
+  expected notes to score counts as made. One pass that misses is a miss: the try is decided on it without waiting for
+  the scores of its other passes.
+- **Try**: one playing of a step, its passes and their Count Ins, at the step's own tempo or slower. The first try at a
+  step is try 1; each try after it at that step counts on (a slower try too), until the step is made or Repeat step or
+  Previous step chooses one. TuxGuitar reports a try after the first at the step's tempo as the step and the try
+  ("Step 5 of 23: measure 2 at 84% · try 2", `transport.click-up.try`), and a slower try as the step and the tempo it
+  plays at ("Step 5 of 23: measure 2 at 84% · slower try at 80%", `transport.click-up.slower-try`); "of 23" counts the
+  ladder's steps, not the tries; the last score follows as in Session takes.
+- **Slower try**: the step's sections one rung of the ladder below its own: the first after the misses before a slower
+  try in a row, and one rung lower again after as many more, never below the ladder's first rung (at the first rung a
+  miss plays the step again). Making it there goes straight back up to the step's own tempo, the misses counted from 0;
+  so does going one rung lower.
+- **The gap**: after each step the player waits in silence (but what rings on) until the step's try is decided, then
+  plays the next try from its Count In; TuxGuitar reports "Scoring…" (`transport.click-up.scoring`) meanwhile. Pause in
+  the gap: Play plays the try decided from its Count In, or waits on until it is. Stop in the gap ends the session as
+  Stop does (its takes are kept once scored).
+- **Tries reading** (`interleaved click-up's tries are "1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%"`): the tries
+  in the order they play, each its step (see Steps reading), then ` try <n>` for a try after the first at the step's
+  tempo, or ` slower at <rung>` for a slower try. **My passes scoring** (`my passes scoring "95, 80, -"`): what each
+  pass scores, in the order played (`-`: nothing to score; with two tracks armed `95 and 80`, track by track); starting
+  so works the tries out against them and plays nothing (lib's course alone), the try after the last decided included.
 
 ### Scoring
 
