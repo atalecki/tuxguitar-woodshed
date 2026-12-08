@@ -116,26 +116,25 @@ public class TestMidiPlayerAdaptiveClickUp {
 		assertEquals("960 1/2", player.getTickPosition() + " " + player.getHeardScale());
 	}
 
-	@Test
-	public void aStepMadeLaysTheNextFromItsCountInAsSoonAsDecided() throws Exception {
-		practise();
-		live.blocks(IN_THE_GAP);
-		scores(95);
+	// the try just played scoring so in the gap (now): the try decided is laid within the lead, what it plays (step 1's
+	// or 2's clicks and note from where it starts) and the turn shown so many blocks on
+	private String decidedInTheGap(int score, int blocks) {
+		long decided = live.blocksPlayed() * BLOCK;
+		scores(score);
 		live.received.clear();
-		live.blocks(300);
-		long first = laidWithinTheLead(IN_THE_GAP * (long) BLOCK);
-		assertEquals(step(first, 2) + " | step 2 try 1", live.started() + " | " + shown());
+		live.blocks(blocks);
+		long first = laidWithinTheLead(decided);
+		return live.started().replace(step(first, 1), "step 1").replace(step(first, 2), "step 2") + ", " + shown();
 	}
 
+	// step 1 missed in the gap is laid again (try 2), which made in the gap after it lays step 2
 	@Test
-	public void aStepMissedIsLaidAgainAsItsNextTry() throws Exception {
+	public void theTryDecidedInTheGapIsLaidFromItsCountInAsSoonAsDecided() throws Exception {
 		practise();
 		live.blocks(IN_THE_GAP);
-		scores(80);
-		live.received.clear();
-		live.blocks(600);
-		long first = laidWithinTheLead(IN_THE_GAP * (long) BLOCK);
-		assertEquals(step(first, 1) + " | step 1 try 2", live.started() + " | " + shown());
+		String missed = decidedInTheGap(80, 600);
+		live.blocks(180);
+		assertEquals("step 1, step 1 try 2 | scoring step 1 try 2 | step 2, step 2 try 1", missed + " | " + shown() + " | " + decidedInTheGap(95, 300));
 	}
 
 	// a step decided before its end (a miss decides at once) is followed by the next try right after it, with no gap

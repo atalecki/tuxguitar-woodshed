@@ -95,18 +95,15 @@ public class TestSessionRecording {
 		recording.record(session, List.of(audio), TGTimeline.of(fixture.song, TGTurn.planned(fixture.song, plan, 0, 0, header -> 0, 44100), 44100), 0);
 		String before = String.valueOf(course.getAdapting().get().isDecided());
 		scoring.forEach(Runnable::run);
+		scoring.clear();
 		return before + " " + course.next().getTry().get() + " " + underWay.getLastScore().map(score -> score.isScored() ? String.valueOf(score.getScore()) : "not scored").orElse("none");
 	}
 
+	// measure 1's pass scored 0: the step again; measure 2 expects no note: its pass cannot be prepared, and counts as
+	// made at once (section 1 of the passage, at 100%)
 	@Test
-	public void aPassScoredReachesItsAdaptiveCourseWhereTheSongIsEdited() throws TGPracticeRefusal {
-		assertEquals("false 1@50% try 2 0", adaptive(1));
-	}
-
-	// measure 2 expects no note: its pass cannot be prepared, and counts as made (section 1 of the passage, at 100%)
-	@Test
-	public void aPassWithNothingToScoreCountsAsMadeInItsAdaptiveCourse() throws TGPracticeRefusal {
-		assertEquals("true 1@100% none", adaptive(2));
+	public void aPassScoredOrWithNothingToScoreReachesItsAdaptiveCourse() throws TGPracticeRefusal {
+		assertEquals("false 1@50% try 2 0 | true 1@100% none", adaptive(1) + " | " + adaptive(2));
 	}
 
 	// the note detector failing: the pass counts as made, and the last score reads not scored
