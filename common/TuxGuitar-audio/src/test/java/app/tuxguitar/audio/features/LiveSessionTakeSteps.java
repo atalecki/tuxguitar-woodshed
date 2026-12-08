@@ -186,7 +186,13 @@ public class LiveSessionTakeSteps {
 			});
 	}
 
-	// the passes the session's player has laid, one after the other, each its Count In
+	@When("I practise interleaved click-up live, scoring finishing after each step, while the player plays {}")
+	public void practiseClickUpScoringEachStep(String played) throws TGAudioDeviceException, MidiPlayerException {
+		this.practise(clickUp.planned(), clickUp::startLive, played, planned -> 0, () -> {
+		}, LivePractisingSteps.LONGEST, scoring::scoringFinishes);
+	}
+
+		// the passes the session's player has laid, one after the other, each its Count In
 	private TGTimeline laid() {
 		List<MidiPracticeTurn> laid = live.player().getPracticeTurns();
 		int rate = world.device().getSampleRate();
@@ -204,7 +210,15 @@ public class LiveSessionTakeSteps {
 		}, true);
 	}
 
-	@Then("interleaved practice has not started")
+	// as the app starts it, with no audio device open (the native library did not load, or the devices did not open)
+	@When("I try to practise {int} turn(s) with no audio device open")
+	public void tryToPractiseWithNoDevice(int turns) {
+		practice.setTurns(turns);
+		world.session().setDevice(null);
+		this.start(true);
+	}
+
+		@Then("interleaved practice has not started")
 	public void hasNotStarted() {
 		assertEquals("false []", world.succeeded() + " " + reported.stream().filter(turn -> !turn.isEmpty()).collect(Collectors.toList()));
 	}
@@ -218,7 +232,13 @@ public class LiveSessionTakeSteps {
 		assertEquals(report, reported.get((int) ((planned.start(measure) + planned.end(measure)) / 2 / LivePractisingSteps.BLOCK)));
 	}
 
-	// half a second into the break
+	// a click-up's step, as its turn
+	@Then("TuxGuitar reported during step {int} {string}")
+	public void reportedDuringStep(int step, String report) {
+		this.reportedDuring(step, report);
+	}
+
+		// half a second into the break
 	@Then("during the break before turn {int} the rest reads {string}")
 	public void restReads(int turn, String reading) {
 		TGTimeline planned = live.planned();

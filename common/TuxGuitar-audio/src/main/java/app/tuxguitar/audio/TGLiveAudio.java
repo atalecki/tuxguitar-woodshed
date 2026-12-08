@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import app.tuxguitar.audio.action.TGRecordingVeto;
+import app.tuxguitar.audio.action.TGSessionStart;
 import app.tuxguitar.audio.device.TGAudioBackend;
 import app.tuxguitar.audio.device.TGAudioDeviceException;
 import app.tuxguitar.audio.device.TGAudioDeviceInfo;
@@ -75,7 +76,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 	// the live device and runs VST3 effects and instruments (TGVst3Processors), the app's audio export writes through
 	// TGAudioExport, Play stopping its wait for a plugin still loading gives a hint (TGLoadingHint), and a channel without
 	// an instrument of its own plays the default instrument of its kind (TGDefaultInstrumentSource: none until the app
-	// gives the defaults of its settings)
+	// gives the defaults of its settings), and the start of a practice session with a track armed is checked, the
+	// session recorded (TGSessionStart)
 	public static synchronized TGLiveAudio install(TGContext context, Predicate<String> refused) {
 		TGLiveAudio audio = getInstance(context);
 		if (!audio.installed) {
@@ -88,6 +90,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 			TGVst3Processors.install(context);
 			TGLoadingHint.install(context);
 			TGDefaultInstrumentSource.install(context);
+			TGSessionStart.install(context);
 			audio.installed = true;
 		}
 		return audio;

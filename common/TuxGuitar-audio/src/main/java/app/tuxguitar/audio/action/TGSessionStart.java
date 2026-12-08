@@ -12,7 +12,6 @@ import app.tuxguitar.action.TGActionInterceptor;
 import app.tuxguitar.action.TGActionManager;
 import app.tuxguitar.action.TGActionPostExecutionEvent;
 import app.tuxguitar.action.TGActionPreExecutionEvent;
-import app.tuxguitar.audio.TGAudioDevice;
 import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.TGLiveDevice;
 import app.tuxguitar.audio.TGLiveSessionRecording;
@@ -30,7 +29,6 @@ import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.TGMessagesManager;
-import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
@@ -39,20 +37,21 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * why, without a note detector (TGSessionRecording.refusal) or a tab track (a TGActionException, the app's error
  * message); else, unless the start names the tab track to score against (ATTRIBUTE_TAB_TRACK), TuxGuitar asks which,
  * once (TGTakeScoring.chooseTabTrack: no question with one tab track) and the start does not run now: the answer runs
- * it again, with the track chosen; declining starts nothing. The start that runs with a tab track records the armed
- * tracks, as Start finds them, on the live audio device (TGLiveSessionRecording, from just before the session plays),
- * into the session's recording (TGSessionRecording); a start that fails records nothing. Without a live device the
- * session plays without recording. Without a track armed, the start is as before. One per context, registered with its
+ * it again, with the track chosen; declining starts nothing. Without a live audio device to record from (none open, or
+ * one that is not live) the start is refused too, before the question. The start that runs with a tab track records the
+ * armed tracks, as Start finds them, on the live audio device (TGLiveSessionRecording, from just before the session
+ * plays), into the session's recording (TGSessionRecording); a start that fails records nothing. Without a track armed,
+ * the start is as before. One per context, registered with its
  * action manager and events when installed (the app installs it at startup).
  */
 public final class TGSessionStart implements TGActionInterceptor {
-
-	private static final TGLog LOG = TGLog.get(TGSessionStart.class);
 
 	// the tab track to score the session's passes against (a TGTrack); none: asked
 	public static final String ATTRIBUTE_TAB_TRACK = "session tab track";
 	// the session's live recording, from the start until it has run
 	private static final String ATTRIBUTE_RECORDING = "session live recording";
+	// {0} the practice mode's name
+	private static final String NO_DEVICE = "audio.session.refusal.no-device";
 
 	// the starts, each with the message of its practice mode's name
 	private static final Map<String, String> STARTS = Map.of(TGTransportPractiseAction.NAME, "transport.practice.mode", TGTransportClickUpAction.NAME, "transport.click-up.mode");
@@ -77,17 +76,21 @@ public final class TGSessionStart implements TGActionInterceptor {
 		return start;
 	}
 
-	// a start with a track armed: refused without a note detector or a tab track; asked which tab track unless it names
-	// one (then it runs now)
+	// a start with a track armed: refused without a note detector, a live audio device or a tab track; asked which tab
+	// track unless it names one (then it runs now)
 	public boolean intercept(String id, TGActionContext context) throws TGActionException {
 		TGSong song = TGDocumentManager.getInstance(this.context).getSong();
 		if (!STARTS.containsKey(id) || TGAudioSession.getInstance(this.context).getArmedTracks(song).isEmpty()) {
 			return false;
 		}
 		TGTakeScoring scoring = TGTakeScoring.getInstance(this.context);
-		String refusal = TGSessionRecording.refusal(scoring, TGMessagesManager.getProperty(STARTS.get(id)));
+		String mode = TGMessagesManager.getProperty(STARTS.get(id));
+		String refusal = TGSessionRecording.refusal(scoring, mode);
 		if (refusal != null) {
 			throw new TGActionException(refusal);
+		}
+		if (!(TGAudioSession.getInstance(this.context).getDevice() instanceof TGLiveDevice)) {
+			throw new TGActionException(TGMessagesManager.getProperty(NO_DEVICE, new Object[] {mode}));
 		}
 		boolean asks = (context.getAttribute(ATTRIBUTE_TAB_TRACK) == null);
 		if (asks) {
@@ -119,17 +122,13 @@ public final class TGSessionStart implements TGActionInterceptor {
 	}
 
 	private void record(TGActionContext context, TGTrack tab) {
-		TGAudioDevice device = TGAudioSession.getInstance(this.context).getDevice();
-		if (!(device instanceof TGLiveDevice)) {
-			LOG.warn("the session is not recorded: no live audio device");
-			return;
-		}
+		TGLiveDevice device = (TGLiveDevice) TGAudioSession.getInstance(this.context).getDevice();
 		TGDocumentManager document = TGDocumentManager.getInstance(this.context);
 		TGSongManager songManager = document.getSongManager();
 		TGSong song = document.getSong();
 		List<TGTrack> armed = TGAudioSession.getInstance(this.context).getArmedTracks(song);
 		TGSessionRecording recording = new TGSessionRecording(this.context, songManager, song, tab);
-		context.setAttribute(ATTRIBUTE_RECORDING, TGLiveSessionRecording.start(this.context, (TGLiveDevice) device, recording, armed,
+		context.setAttribute(ATTRIBUTE_RECORDING, TGLiveSessionRecording.start(this.context, device, recording, armed,
 			armed.stream().map(track -> songManager.getChannel(song, track.getChannelId()).getAudioInput()).collect(Collectors.toList())));
 	}
 

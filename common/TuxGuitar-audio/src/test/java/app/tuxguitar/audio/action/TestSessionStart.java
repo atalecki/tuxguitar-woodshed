@@ -36,6 +36,8 @@ public class TestSessionStart {
 	private final TGAudioSession session = TGAudioSession.getInstance(fixture.context);
 	private final List<String> asked = new ArrayList<String>();
 
+	private static final String NO_DEVICE = "Interleaved practice records the armed tracks, but there is no audio device to record from: choose one in Tools > Audio Device, or disarm the tracks.";
+
 	public TestSessionStart() {
 		TuxGuitarMessages.speak(Map.of());
 		fixture.measureCount(4);
@@ -69,27 +71,33 @@ public class TestSessionStart {
 		return outcome + " | " + player.isPractising() + " " + session.isPracticeRecording();
 	}
 
-	// the only tab track is the song's guitar track: no question
+	// a session that records needs the live audio device to record from: with none (the native library did not load,
+	// or the devices did not open), or one that is not live, the start is refused before any question
 	@Test
-	public void onAnAudioDeviceThatIsNotLiveTheSessionPlaysWithoutRecording() {
+	public void withoutALiveAudioDeviceTheStartIsRefused() {
+		String none = start(1, 2);
 		session.setDevice(new SessionStartDevices.Silent());
 
-		assertEquals("started | true false []", start(1, 2) + " " + asked);
+		assertEquals(NO_DEVICE + " | false false / " + NO_DEVICE + " | false false []", none + " / " + start(1, 2) + " " + asked);
 	}
 
 	@Test
-	public void withNoTabTrackTheStartIsRefused() {
+	public void withNoTabTrackTheStartIsRefused() throws Exception {
 		fixture.songManager.getChannel(fixture.song, fixture.song.getTrack(0).getChannelId()).setBank(TGChannel.DEFAULT_PERCUSSION_BANK);
 
-		assertEquals("There is no tab track to score against. | false false", start(1, 2));
+		try (SessionStartDevices.Live live = SessionStartDevices.live(session)) {
+			assertEquals("There is no tab track to score against. | false false", start(1, 2));
+		}
 	}
 
 	// with two tab tracks the question is asked, and the start waits for the answer (here none)
 	@Test
-	public void withTwoTabTracksTheStartWaitsForTheAnswer() {
+	public void withTwoTabTracksTheStartWaitsForTheAnswer() throws Exception {
 		fixture.songManager.addTrack(fixture.song);
 
-		assertEquals("started | false false [asked]", start(1, 2) + " " + asked);
+		try (SessionStartDevices.Live live = SessionStartDevices.live(session)) {
+			assertEquals("started | false false [asked]", start(1, 2) + " " + asked);
+		}
 	}
 
 	// a start that fails once it records (a pool past the song) records nothing: the live recording is let go

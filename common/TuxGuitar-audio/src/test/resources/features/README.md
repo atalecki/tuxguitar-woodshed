@@ -962,8 +962,9 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   my takes is on: a session that records always scores. Its scored measures go into the practice history as the pass
   is scored. The session holds its takes, not the song, so practising makes no undo step and ends nothing; a pass cut
   short (Stop; live, Pause or the session ending) is neither scored nor kept, and Play after Pause records the pass
-  played again. The punch range takes no part. Monitoring, input channels and the round trip are as for any
-  recording. The measures played count as practised once, as the session's (not again as a recording's). A pass with
+  played again. The punch range takes no part, in what is recorded and in what is monitored: live, an armed track
+  monitored `Auto` sounds its input in every measure the session plays (`TGTrackSource`). Monitoring, input channels
+  and the round trip are otherwise as for any recording. The measures played count as practised once, as the session's (not again as a recording's). A pass with
   no expected notes against the tab track is not scored, and so never kept.
 - **Section** (of a session's takes): what one turn plays, its span (`TGPracticeSpan`): a unit or a block, a measure,
   a line, a marked section, measures 3-4, a beat and its joint. The same block chosen in another turn is the same
@@ -983,20 +984,24 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   on Score my takes in the Recording window to download it, or disarm the tracks.",
   `audio.session.refusal.detector-missing`, `{0}` the mode) or is not available on this computer ("... but the note
   detector is not available on this computer: disarm the tracks to practise.", `audio.session.refusal.detector-unsupported`),
-  and when the song has no tab track ("There is no tab track to score against."). Nothing is offered or downloaded at
-  Start. Without a track armed a session needs no note detector.
+  when no audio device is open to record from ("Interleaved practice records the armed tracks, but there is no audio
+  device to record from: choose one in Tools > Audio Device, or disarm the tracks.", `audio.session.refusal.no-device`;
+  checked after the note detector, before the question which tab track), and when the song has no tab track ("There
+  is no tab track to score against."). Nothing is offered or downloaded at Start. Without a track armed a session
+  needs no note detector.
 - **Pass by pass** (`the player plays pass by pass: <a>; <b>; <c>`): what the player plays on the session's first
   pass, its second, and so on (see Played notes), the last named on every pass after it.
 - **The last score**: live, while a session records, TuxGuitar's turn reads the last scored pass's section (named as
-  a turn names it) and its score, rounded, after the turn ("Turn 5 of 20: Lick #3 · last: Lick #7 82"), and the rest of
+  the turn names its own: a turn of interleaved practice "Measure 1", a click-up step "measure 1") and its score, rounded, after the turn ("Turn 5 of 20: Lick #3 · last: Lick #7 82"), and the rest of
   an interval clock's break a line of it ("Last: 82"); nothing pops up. With several tracks armed, the last is the last
-  armed track's. **The session's summary**, which Score Results opens on when the session's takes are kept: a row per
+  armed track's. It is the session's own: a pass of a session before it scored late is not its last score
+  (`TGPracticeUnderWay.setLastScore(course, score)`). **The session's summary**, which Score Results opens on when the session's takes are kept: a row per
   section, in the order first played, `<section>: <n> passes, average <a>, best <b>` (the passes of the section
   scored, of every armed track, their average and the best, rounded; `1 pass`), joined by ` | `.
 - **Live session takes**: live, each pass is recorded as it plays and scored while the next plays; Pause drops the
   pass paused in and Play records it again, Stop (or the session ending some other way) keeps the passes before it,
   Repeat step and Previous step drop the step's pass under way. The keep waits for the last pass's input (a round trip
-  after it) and its scoring. Without a live audio device the session plays without recording.
+  after it) and its scoring.
 
 ### Scoring
 

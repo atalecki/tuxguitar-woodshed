@@ -309,6 +309,13 @@ Feature: Recording and scoring takes during practice sessions
     Then TuxGuitar reported during turn 2 "Turn 2 of 3: Measure 1 · last: Measure 2 75"
     And TuxGuitar reported during turn 3 "Turn 3 of 3: Measure 2 · last: Measure 1 100"
 
+  Scenario: live, a click-up step TuxGuitar reports names the last scored section as click-up names its own
+    Given I have armed track 2
+    And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
+    And takes are scored in the background
+    When I practise interleaved click-up live, scoring finishing after each step, while the player plays pass by pass: the notes of track 1 without m1b1's note; the notes of track 1
+    Then TuxGuitar reported during step 2 "Step 2 of 2: measure 1 at 100% · last: measure 1 75"
+
   Scenario: live, in a break the rest shows the last score
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
@@ -341,3 +348,12 @@ Feature: Recording and scoring takes during practice sessions
     And I have set interleaved practice to measures over measures 1 to 2
     When I try to practise 2 turns live
     Then starting is refused, saying "Interleaved practice records the armed tracks and scores every pass, but the note detector is not installed: turn on Score my takes in the Recording window to download it, or disarm the tracks."
+
+  # a session that records does not play without recording: with no audio device open (the native library did not load,
+  # or the devices did not open) it is refused at Start
+  Scenario: a session with a track armed is refused at Start when no audio device is open to record from
+    Given I have armed track 2
+    And I have set interleaved practice to measures over measures 1 to 2
+    When I try to practise 2 turns with no audio device open
+    Then starting is refused, saying "Interleaved practice records the armed tracks, but there is no audio device to record from: choose one in Tools > Audio Device, or disarm the tracks."
+    And interleaved practice has not started
