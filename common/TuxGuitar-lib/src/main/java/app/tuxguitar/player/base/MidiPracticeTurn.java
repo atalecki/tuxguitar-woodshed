@@ -140,6 +140,17 @@ public final class MidiPracticeTurn {
 		return new MidiPracticeTurn(this.span, tick, this.rest, this.clicks, this.turn, this.scale, this.plan);
 	}
 
+	// the same pass, ending on the tick (it started that much before)
+	MidiPracticeTurn endingAt(long tick) {
+		return this.from(tick - (this.getEnd() - this.start));
+	}
+
+	// the ticks so many microseconds last after its end: at its last measure's tempo, at its tempo scale (no tempo
+	// changes there), to the nearest
+	long ticksAfter(long micros) {
+		return Math.round(micros * (double) TGDuration.QUARTER_TIME / this.scale.usq(this.getLast().getTempo()));
+	}
+
 	// the same pass played again from the tick after a pause: no break, a Count In of so many clicks
 	MidiPracticeTurn again(long tick, int clicks) {
 		return new MidiPracticeTurn(this.span, tick, 0, clicks, this.turn, this.scale, this.plan);

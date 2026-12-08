@@ -19,7 +19,7 @@ import app.tuxguitar.util.TGMessagesManager;
  * (transport.click-up.step: the step's place in the ladder, of the ladder's steps), a try of it after the first at its
  * tempo "Step 7 of 23: lines 2-3 at 84 bpm · try 2" (transport.click-up.try), a slower try "... · slower try at 80 bpm"
  * (transport.click-up.slower-try), and the gap after it while the course waits for its scores, "Scoring…"
- * (transport.click-up.scoring); its sections one alone (transport.click-up.section.&lt;kind&gt;: "line 3", "measure 2 beat
+ * (transport.click-up.scoring); a pass not scored in place of its score "not scored" (transport.practice.not-scored); its sections one alone (transport.click-up.section.&lt;kind&gt;: "line 3", "measure 2 beat
  * 3") or a run (transport.click-up.sections.&lt;kind&gt;), its tempo by transport.click-up.tempo.&lt;mode&gt;. And the
  * label of the units per block by the kind (transport.practice.units-per-block.&lt;kind&gt;: "Measures per block"). And the parts of a refusal (TGPracticeRefusal):
  * a kind's noun for so many units (transport.practice.noun.&lt;kind&gt; for one, nouns for any other count: "measure",
@@ -54,8 +54,13 @@ public final class TGPracticeWording {
 	// 82" (transport.practice.last); the gap after a step says only that it is scoring
 	public static String turn(TGPracticeTurn turn, Optional<TGPassScore> last, Messages messages) {
 		String worded = turn(turn, messages);
-		return last.filter(score -> !turn.isScoring()).map(score -> messages.get("transport.practice.last", new String[] {worded, lastSection(turn, score.getPlan(), messages), String.valueOf(score.getScore())}))
+		return last.filter(score -> !turn.isScoring()).map(score -> messages.get("transport.practice.last", new String[] {worded, lastSection(turn, score.getPlan(), messages), score(score, messages)}))
 			.orElse(worded);
+	}
+
+	// a pass's score, or that it was not scored (transport.practice.not-scored)
+	private static String score(TGPassScore score, Messages messages) {
+		return (score.isScored() ? String.valueOf(score.getScore()) : messages.get("transport.practice.not-scored", NONE));
 	}
 
 	// the section of the plan named as the turn names its own
@@ -73,7 +78,7 @@ public final class TGPracticeWording {
 	// ("Next: Line 7"), then, once a pass of the session is scored, its score ("Last: 82", transport.practice.rest-last)
 	public static String[] rest(TGPracticeTurn rest, Optional<TGPassScore> last, Messages messages) {
 		Stream<String> lines = Stream.of(messages.get("transport.practice.rest", NONE), clock(rest.getSecondsLeft()), restNext(rest, messages));
-		Stream<String> scored = last.map(score -> messages.get("transport.practice.rest-last", new String[] {String.valueOf(score.getScore())})).stream();
+		Stream<String> scored = last.map(score -> messages.get("transport.practice.rest-last", new String[] {score(score, messages)})).stream();
 		return Stream.concat(lines, scored).toArray(String[]::new);
 	}
 

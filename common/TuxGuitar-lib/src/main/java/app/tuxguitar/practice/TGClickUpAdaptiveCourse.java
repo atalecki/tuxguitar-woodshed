@@ -69,6 +69,13 @@ final class TGClickUpAdaptiveCourse extends TGClickUpCourse implements TGPractic
 		this.result(plan, true);
 	}
 
+	// undecided, no pass of it missed: the results not told make it
+	public synchronized void overdue(TGPracticePlan plan) {
+		if (plan == this.plan && !this.decided) {
+			this.decide(this.tries.after(this.tried(), true));
+		}
+	}
+
 	// a result of a pass of the plan's turn: looked at only while the turn planned last waits on its results
 	private void result(TGPracticePlan of, boolean made) {
 		if (of != this.plan || this.decided) {

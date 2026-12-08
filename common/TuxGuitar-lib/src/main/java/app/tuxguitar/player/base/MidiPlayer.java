@@ -14,7 +14,9 @@ import java.util.function.ToIntBiFunction;
 import app.tuxguitar.document.TGDocumentManager;
 import app.tuxguitar.event.TGEventListener;
 import app.tuxguitar.event.TGEventManager;
+import app.tuxguitar.practice.TGPassScore;
 import app.tuxguitar.practice.TGPracticeCourse;
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSteps;
@@ -37,9 +39,12 @@ import app.tuxguitar.thread.TGThreadManager;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.TGLock;
 import app.tuxguitar.util.TGMessagesManager;
+import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 public class MidiPlayer{
+
+	private static final TGLog LOG = TGLog.get(MidiPlayer.class);
 
 	public static final int MAX_VOLUME = 10;
 	private static final long TIMER_DELAY = 10;
@@ -205,7 +210,7 @@ public class MidiPlayer{
 		}
 		this.runLocked(() -> {
 			this.stop();
-			this.practice = new MidiPractice(course, this.getSong(), TGPracticeJournal.getInstance(this.context).sink(this.getSong()));
+			this.practice = new MidiPractice(course, this.getSong(), TGPracticeJournal.getInstance(this.context).sink(this.getSong()), plan -> this.overdue(course, plan));
 			TGPracticeUnderWay.getInstance(this.context).begin(course);
 		});
 		this.play();
@@ -276,6 +281,13 @@ public class MidiPlayer{
 	public List<MidiPracticeTurn> getPracticeTurns() {
 		MidiPractice playing = this.practice;
 		return (playing != null ? playing.getLaid() : Collections.<MidiPracticeTurn>emptyList());
+	}
+
+	// a turn of the course still undecided long after its end sounded counts as made: the app shows its last score as not
+	// scored
+	private void overdue(TGPracticeCourse course, TGPracticePlan plan) {
+		LOG.warn("a pass of interleaved click-up was not scored in time: it counts as made");
+		TGPracticeUnderWay.getInstance(this.context).setLastScore(course, TGPassScore.notScored(plan));
 	}
 
 	// a pause keeps the session
@@ -469,13 +481,22 @@ public class MidiPlayer{
 
 	// a session that ended stops the player (an edit ends it); else the practice history is told the measures that
 	// have sounded (its journal's sink for the song, as the session started), and its next turn is added once the one
-	// before has started
+	// before has started; a session over (its course decided no turn follows, the last one sounded) finishes as at its
+	// sequence's end
 	private void followPractice() throws MidiPlayerException {
 		if( this.practice != null && this.practice.getCourse().isEnded() ){
 			this.stop();
 		} else if( this.practice != null ){
 			this.practice.sounded(this.tickPosition);
-			this.practice.follow(this.getSequencer().getScheduledTickPosition());
+			this.followPractice(this.practice);
+		}
+	}
+
+	private void followPractice(MidiPractice playing) throws MidiPlayerException {
+		if( playing.isOver(this.tickPosition) ){
+			this.finish();
+		} else {
+			playing.follow(this.getSequencer().getScheduledTickPosition());
 		}
 	}
 
@@ -824,7 +845,15 @@ public class MidiPlayer{
 	private MidiSequenceParser startPractice() throws MidiPlayerException {
 		MidiSequenceHandler sequence = getSequencer().createSequence(this.sequenceTracks());
 		MidiSequenceParser parser = this.parser();
-		this.practice.play(this.tickPosition, TGDuration.QUARTER_TIME, (turn, setup) -> parser.parseTurn(sequence, turn, setup));
+		this.practice.play(this.tickPosition, TGDuration.QUARTER_TIME, new MidiPractice.Sequence() {
+			public void lay(MidiPracticeTurn turn, boolean setup) {
+				parser.parseTurn(sequence, turn, setup);
+			}
+
+			public void holdTo(long tick) {
+				parser.parseHold(sequence, tick);
+			}
+		});
 		return parser;
 	}
 

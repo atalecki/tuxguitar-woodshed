@@ -17,6 +17,9 @@ public interface TGPracticeAdapting {
 	// a pass of the plan's turn on one track it records had nothing to score: it counts as made
 	void unscored(TGPracticePlan plan);
 
+	// the plan's turn waited too long for its results (the player's gap: README, The gap): those not told count as made
+	void overdue(TGPracticePlan plan);
+
 	// whether the turn after the one planned last is decided
 	boolean isDecided();
 

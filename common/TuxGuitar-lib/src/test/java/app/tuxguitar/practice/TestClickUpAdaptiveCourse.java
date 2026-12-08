@@ -232,4 +232,21 @@ public class TestClickUpAdaptiveCourse {
 		int turn = course.getSteps().get().previous(1);
 		assertEquals("1 1@50%", turn + " " + course.next().getTry().get());
 	}
+
+	// a try that waited too long (the player's gap) is made on the results not told: with 2 passes, one told made, the
+	// next step follows; told of another plan, or once decided, it changes nothing
+	@Test
+	public void aTryOverdueIsMadeOnTheResultsNotTold() throws TGPracticeRefusal {
+		settings.setPasses(2);
+		TGPracticeCourse course = course(1);
+		TGPracticePlan first = course.next();
+		adapting(course).scored(new TGPassScore(first, 95));
+		adapting(course).overdue(course(1).next());
+		String other = String.valueOf(adapting(course).isDecided());
+		adapting(course).overdue(first);
+		TGPracticePlan second = course.next();
+		adapting(course).scored(new TGPassScore(second, 80));
+		adapting(course).overdue(second);
+		assertEquals("false 1@75% 1@75% try 2", other + " " + second.getTry().get() + " " + course.next().getTry().get());
+	}
 }

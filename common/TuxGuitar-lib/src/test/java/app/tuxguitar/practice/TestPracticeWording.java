@@ -251,6 +251,16 @@ public class TestPracticeWording {
 			TGPracticeWording.turn(new TGPracticeTurn(5, 23, tryPlan(2, 0, 84)), last, MESSAGES));
 	}
 
+	// a pass not scored (scoring failed, or took too long) says so in place of its score, in the turn and the rest
+	@Test
+	public void aPassNotScoredSaysSoInPlaceOfItsScore() {
+		Optional<TGPassScore> last = Optional.of(TGPassScore.notScored(plan(line(2))));
+		TGPracticeTurn rest = TGPracticeTurn.inBreak(4, plan(line(7)), 12);
+		assertEquals("transport.practice.last(transport.click-up.try(" + STEP_5 + ", 2), transport.click-up.section.line(2), transport.practice.not-scored()) | "
+			+ "transport.practice.rest-last(transport.practice.not-scored())",
+			TGPracticeWording.turn(new TGPracticeTurn(5, 23, tryPlan(2, 0, 84)), last, MESSAGES) + " | " + TGPracticeWording.rest(rest, last, MESSAGES)[3]);
+	}
+
 	// in the gap after a step, while the course waits for its scores: "Scoring…", the last score or not
 	@Test
 	public void whileTheCourseWaitsForAStepsScoresTheTurnSaysScoring() {

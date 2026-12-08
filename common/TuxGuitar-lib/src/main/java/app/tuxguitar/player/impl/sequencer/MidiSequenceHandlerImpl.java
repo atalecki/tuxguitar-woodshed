@@ -1,6 +1,7 @@
 package app.tuxguitar.player.impl.sequencer;
 
 import java.util.function.Consumer;
+import java.util.function.LongConsumer;
 
 import app.tuxguitar.player.base.MidiSequenceHandler;
 import app.tuxguitar.song.models.TGTimeSignature;
@@ -10,21 +11,30 @@ public class MidiSequenceHandlerImpl extends MidiSequenceHandler{
 	// where the events go, and the time signatures
 	private final Consumer<MidiEvent> events;
 	private final Consumer<MidiEvent> signatures;
+	// how far the sequence goes on, silent
+	private final LongConsumer held;
 
 	public MidiSequenceHandlerImpl(MidiSequencerImpl seq,int tracks) {
-		this(tracks, seq::addEvent, seq::addTimeSignature);
+		this(tracks, seq::addEvent, seq::addTimeSignature, seq::holdTo);
 		seq.getMidiTrackController().init(getTracks());
 	}
 
-	private MidiSequenceHandlerImpl(int tracks, Consumer<MidiEvent> events, Consumer<MidiEvent> signatures) {
+	private MidiSequenceHandlerImpl(int tracks, Consumer<MidiEvent> events, Consumer<MidiEvent> signatures, LongConsumer held) {
 		super(tracks);
 		this.events = events;
 		this.signatures = signatures;
+		this.held = held;
 	}
 
-	// the events of the sequencer's next pass of a loop, time signatures among them (its tracks stay as they are)
+	// the events of the sequencer's next pass of a loop, time signatures among them (its tracks stay as they are; a loop
+	// is not held)
 	static MidiSequenceHandlerImpl nextPass(MidiSequencerImpl seq, int tracks) {
-		return new MidiSequenceHandlerImpl(tracks, seq::addNextPassEvent, seq::addNextPassEvent);
+		return new MidiSequenceHandlerImpl(tracks, seq::addNextPassEvent, seq::addNextPassEvent, tick -> {
+		});
+	}
+
+	public void holdTo(long tick) {
+		this.held.accept(tick);
 	}
 
 	public void addControlChange(long tick,int track,int channel, int controller, int value) {

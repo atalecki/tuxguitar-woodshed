@@ -44,4 +44,9 @@ public abstract class MidiSequenceHandler {
 	public abstract void addTimeSignature(long tick, int track, TGTimeSignature ts);
 
 	public abstract void notifyFinish();
+
+	// the sequence goes on, silent, at least to the tick (a practice session's gap while it waits for its scores); a
+	// handler whose sequence has a length of its own leaves it
+	public void holdTo(long tick) {
+	}
 }
