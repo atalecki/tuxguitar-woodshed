@@ -4,25 +4,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.function.Consumer;
 
+import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.TGTimeline;
 import app.tuxguitar.audio.action.TGPractiseAction;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.editor.action.transport.TGTransportClickUpAction;
+import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.practice.TGClickUpLadder;
 import app.tuxguitar.practice.TGClickUpSettings;
 import app.tuxguitar.practice.TGPracticeCourse;
+import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeUnderWay;
 
 /**
  * Interleaved click-up in a scenario: the settings as the steps set them, and the click-up started last, its steps
- * worked out (or why starting was refused); practising it plays it offline, or live as the app starts it (the course
- * the player plays is kept). Cucumber makes one per scenario and gives it to every step class that takes it.
+ * worked out and its course, recording the tracks armed (or why starting was refused); practising it plays it offline,
+ * or live as the app starts it (the course the player plays is kept). Cucumber makes one per scenario and gives it to
+ * every step class that takes it.
  */
 public class ClickUp {
 
 	private final AudioWorld world;
 	private final TGClickUpSettings settings = new TGClickUpSettings();
 	private TGClickUpLadder ladder;
+	// the course of the click-up started last, as its play would record the tracks armed
+	private TGPracticeCourse course;
 	// the course the player plays live (null: none started live)
 	private TGPracticeCourse playing;
 
@@ -34,9 +40,23 @@ public class ClickUp {
 		return this.settings;
 	}
 
-	// starting interleaved click-up as set: its steps, or the reason it is refused, as the world's refusal (no playback)
+	// starting interleaved click-up as set: its steps and its course, or the reason it is refused, as the world's refusal
+	// (no playback)
 	void start() {
-		this.ladder = this.world.start(() -> TGClickUpLadder.of(this.settings, this.world.song()));
+		this.ladder = this.world.start(() -> this.withCourse(TGClickUpLadder.of(this.settings, this.world.song())));
+	}
+
+	// the ladder, once its course recording the tracks armed is made (adapting, refused with none)
+	private TGClickUpLadder withCourse(TGClickUpLadder ladder) throws TGPracticeRefusal {
+		int armed = TGAudioSession.getInstance(this.world.fixture().context).getArmedTracks(this.world.song()).size();
+		this.course = ladder.course(MidiPlayer.getInstance(this.world.fixture().context).getCountDown()::clicks, armed);
+		return ladder;
+	}
+
+	// the course of the click-up started last, which must have been accepted
+	TGPracticeCourse course() {
+		this.world.accepted(this.ladder, "interleaved click-up");
+		return this.course;
 	}
 
 	// whether starting was accepted

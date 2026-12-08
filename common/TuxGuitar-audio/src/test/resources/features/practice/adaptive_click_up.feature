@@ -1,4 +1,4 @@
-@planned @practice-workflow @click-up @adaptive-click-up
+@practice-workflow @click-up @adaptive-click-up
 Feature: Adaptive click-up
   To climb the tempo ladder no faster than I can play it, I want interleaved click-up to listen to my takes. With "Adapt
   to my scores" on and a track armed before Start, every pass is scored as in any session that records, and a step

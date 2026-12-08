@@ -28,11 +28,12 @@ public class ClickUpSteps {
 
 	private static final String EACH_STEP = "Count In before each step";
 	private static final String EVERY_PASS = "Count In before every pass";
+	private static final String ADAPT = "Adapt to my scores";
 	// the click-up's options, by name, as the settings set and read them (PracticeSteps turns and reads them)
 	static final Map<String, BiConsumer<TGClickUpSettings, Boolean>> SET = Map.of(EACH_STEP, TGClickUpSettings::setCountInEachStep, EVERY_PASS,
-		TGClickUpSettings::setCountInEveryPass);
+		TGClickUpSettings::setCountInEveryPass, ADAPT, TGClickUpSettings::setAdapting);
 	static final Map<String, Predicate<TGClickUpSettings>> IS = Map.of(EACH_STEP, TGClickUpSettings::isCountInEachStep, EVERY_PASS,
-		TGClickUpSettings::isCountInEveryPass);
+		TGClickUpSettings::isCountInEveryPass, ADAPT, TGClickUpSettings::isAdapting);
 
 	private final ClickUp clickUp;
 
