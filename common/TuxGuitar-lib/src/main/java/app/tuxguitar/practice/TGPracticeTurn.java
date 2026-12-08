@@ -5,22 +5,28 @@ import java.util.Optional;
 /**
  * A turn of an interleaved practice session as the app shows it: its number in the session (from 1) and the units its
  * plan plays, from one to another (their kind and numbers; the same unit, when it plays one), and the interleaved
- * click-up step it plays, if any, and which of its plays (passes) sounds, of how many; without the interval clock, the session's number of turns; with it (timed), whether it is
- * the break before the turn, and the seconds left to the turn's end or in the break, rounded up. The app words it in its
- * own language. Immutable.
+ * click-up step it plays, if any (the try of it), and which of its plays (passes) sounds, of how many; without the
+ * interval clock, the session's number of turns; with it (timed), whether it is the break before the turn, and the
+ * seconds left to the turn's end or in the break, rounded up; or the gap after a click-up step whose course waits for
+ * its scores (adapting to them). The app words it in its own language. Immutable.
  */
 public final class TGPracticeTurn {
 
 	// a timed session does not know its number of turns
 	private static final int TIMED = 0;
 
+	// what sounds: the turn, the break before it, or nothing while the course waits for its scores
+	private enum Phase {
+		TURN, BREAK, SCORING
+	}
+
 	private final int turn;
 	private final int turns;
 	private final TGPracticeUnit from;
 	private final TGPracticeUnit to;
-	private final boolean inBreak;
+	private final Phase phase;
 	private final int secondsLeft;
-	private final Optional<TGClickUpStep> step;
+	private final Optional<TGClickUpTry> tried;
 	private final int play;
 	private final int plays;
 
@@ -31,29 +37,34 @@ public final class TGPracticeTurn {
 
 	// a turn of a session of so many turns, as planned, during its play given (from 1)
 	public TGPracticeTurn(int turn, int turns, TGPracticePlan plan, int play) {
-		this(turn, turns, plan, false, 0, play);
+		this(turn, turns, plan, Phase.TURN, 0, play);
 	}
 
-	private TGPracticeTurn(int turn, int turns, TGPracticePlan plan, boolean inBreak, int secondsLeft, int play) {
+	private TGPracticeTurn(int turn, int turns, TGPracticePlan plan, Phase phase, int secondsLeft, int play) {
 		this.turn = turn;
 		this.turns = turns;
 		this.from = plan.getFrom();
 		this.to = plan.getTo();
-		this.inBreak = inBreak;
+		this.phase = phase;
 		this.secondsLeft = secondsLeft;
-		this.step = plan.getStep();
+		this.tried = plan.getTry();
 		this.play = play;
 		this.plays = plan.getPasses();
 	}
 
 	// a turn of a timed session, as planned, so many seconds before its end
 	public static TGPracticeTurn timed(int turn, TGPracticePlan plan, int secondsLeft) {
-		return new TGPracticeTurn(turn, TIMED, plan, false, secondsLeft, 1);
+		return new TGPracticeTurn(turn, TIMED, plan, Phase.TURN, secondsLeft, 1);
 	}
 
 	// the break before a turn of a timed session, as planned, so many seconds before its end
 	public static TGPracticeTurn inBreak(int turn, TGPracticePlan plan, int secondsLeft) {
-		return new TGPracticeTurn(turn, TIMED, plan, true, secondsLeft, 1);
+		return new TGPracticeTurn(turn, TIMED, plan, Phase.BREAK, secondsLeft, 1);
+	}
+
+	// the gap after a turn of a session of so many turns, as planned, while its course waits for the turn's scores
+	public static TGPracticeTurn scoring(int turn, int turns, TGPracticePlan plan) {
+		return new TGPracticeTurn(turn, turns, plan, Phase.SCORING, 0, plan.getPasses());
 	}
 
 	// which of its plays sounds, from 1
@@ -92,7 +103,12 @@ public final class TGPracticeTurn {
 
 	// whether it is the break before the turn (timed only)
 	public boolean isBreak() {
-		return this.inBreak;
+		return this.phase == Phase.BREAK;
+	}
+
+	// whether it is the gap after the turn, its course waiting for its scores
+	public boolean isScoring() {
+		return this.phase == Phase.SCORING;
 	}
 
 	// the seconds left to the turn's end, or in the break before it, rounded up (timed only; else 0)
@@ -102,6 +118,12 @@ public final class TGPracticeTurn {
 
 	// the interleaved click-up step it plays (the app shows its tempo); none for interleaved practice's turns
 	public Optional<TGClickUpStep> getStep() {
-		return this.step;
+		return this.tried.map(TGClickUpTry::getStep);
+	}
+
+	// the try of the interleaved click-up step it plays (the app shows which, or its slower tempo); none for interleaved
+	// practice's turns
+	public Optional<TGClickUpTry> getTry() {
+		return this.tried;
 	}
 }

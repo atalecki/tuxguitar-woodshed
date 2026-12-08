@@ -1,12 +1,14 @@
 package app.tuxguitar.practice;
 
 /**
- * A step of interleaved click-up: with so many sections in play, it plays a run of them that ends with the newest
- * (first to last, numbered from 1 in the passage), the measures they hold (first to last, from 1), at a rung of the
- * tempo ladder, in the unit the ladder is given in, and the tempo scale that rung plays the song at.
+ * A step of interleaved click-up, its number in the ladder (from 1): with so many sections in play, it plays a run of
+ * them that ends with the newest (first to last, numbered from 1 in the passage), the measures they hold (first to last,
+ * from 1), at a rung of the tempo ladder, in the unit the ladder is given in, and the tempo scale that rung plays the
+ * song at.
  */
 public final class TGClickUpStep {
 
+	private final int number;
 	// the first and last section it plays, as units of the song
 	final TGPracticeUnit from;
 	final TGPracticeUnit to;
@@ -16,7 +18,8 @@ public final class TGClickUpStep {
 	private final TGTempoMode tempoMode;
 	private final TGTempoScale scale;
 
-	TGClickUpStep(TGPracticeUnit first, TGPracticeUnit last, int firstSection, int lastSection, int rung, TGTempoMode tempoMode, TGTempoScale scale) {
+	TGClickUpStep(int number, TGPracticeUnit first, TGPracticeUnit last, int firstSection, int lastSection, int rung, TGTempoMode tempoMode, TGTempoScale scale) {
+		this.number = number;
 		this.from = first;
 		this.to = last;
 		this.firstSection = firstSection;
@@ -24,6 +27,11 @@ public final class TGClickUpStep {
 		this.rung = rung;
 		this.tempoMode = tempoMode;
 		this.scale = scale;
+	}
+
+	// its number in the ladder, from 1: "Step 5"
+	public int getNumber() {
+		return this.number;
 	}
 
 	// the sections in play: the newest is the step's last section

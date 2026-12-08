@@ -16,7 +16,10 @@ import app.tuxguitar.util.TGMessagesManager;
  * the run by transport.practice.block.&lt;kind&gt;: "Lines 4–5", "Measure 3 beat 4 to measure 4 beat 1"), a marked
  * section by its marker's title alone, in a block's keys, "Turn 3 of 12: Lick 14" (a run of them "Lick 14 to Lick 15"); a click-up
  * step, "Step 7 of 23: lines 2-3 at 84 bpm"
- * (transport.click-up.step), its sections one alone (transport.click-up.section.&lt;kind&gt;: "line 3", "measure 2 beat
+ * (transport.click-up.step: the step's place in the ladder, of the ladder's steps), a try of it after the first at its
+ * tempo "Step 7 of 23: lines 2-3 at 84 bpm · try 2" (transport.click-up.try), a slower try "... · slower try at 80 bpm"
+ * (transport.click-up.slower-try), and the gap after it while the course waits for its scores, "Scoring…"
+ * (transport.click-up.scoring); its sections one alone (transport.click-up.section.&lt;kind&gt;: "line 3", "measure 2 beat
  * 3") or a run (transport.click-up.sections.&lt;kind&gt;), its tempo by transport.click-up.tempo.&lt;mode&gt;. And the
  * label of the units per block by the kind (transport.practice.units-per-block.&lt;kind&gt;: "Measures per block"). And the parts of a refusal (TGPracticeRefusal):
  * a kind's noun for so many units (transport.practice.noun.&lt;kind&gt; for one, nouns for any other count: "measure",
@@ -40,15 +43,18 @@ public final class TGPracticeWording {
 	}
 
 	public static String turn(TGPracticeTurn turn, Messages messages) {
-		return turn.getStep().map(step -> step(turn, step, messages)).orElseGet(() -> practice(turn, messages));
+		if (turn.isScoring()) {
+			return messages.get("transport.click-up.scoring", NONE);
+		}
+		return turn.getTry().map(tried -> tried(tried, turn.getTurns(), messages)).orElseGet(() -> practice(turn, messages));
 	}
 
 	// the turn, and once a pass of the session is scored, that pass's section (named as the turn names its own: a turn of
 	// interleaved practice "Lick 7", a click-up step "measures 2–3") and its score: "Turn 5 of 20: Lick 3 · last: Lick 7
-	// 82" (transport.practice.last)
+	// 82" (transport.practice.last); the gap after a step says only that it is scoring
 	public static String turn(TGPracticeTurn turn, Optional<TGPassScore> last, Messages messages) {
 		String worded = turn(turn, messages);
-		return last.map(score -> messages.get("transport.practice.last", new String[] {worded, lastSection(turn, score.getPlan(), messages), String.valueOf(score.getScore())}))
+		return last.filter(score -> !turn.isScoring()).map(score -> messages.get("transport.practice.last", new String[] {worded, lastSection(turn, score.getPlan(), messages), String.valueOf(score.getScore())}))
 			.orElse(worded);
 	}
 
@@ -105,9 +111,24 @@ public final class TGPracticeWording {
 		return messages.get("transport.click-up.tempo." + mode.getName(), new String[] {String.valueOf(value)});
 	}
 
-	private static String step(TGPracticeTurn turn, TGClickUpStep step, Messages messages) {
+	// a try of a step of the ladder of so many: the step, then which try it is after the first at its tempo, or the tempo
+	// a slower try plays at
+	private static String tried(TGClickUpTry tried, int steps, Messages messages) {
+		TGClickUpStep step = tried.getStep();
+		String worded = step(step, steps, messages);
+		if (tried.isSlower()) {
+			return messages.get("transport.click-up.slower-try", new String[] {worded, tempo(step.getTempoMode(), tried.getRung(), messages)});
+		}
+		if (tried.getAttempt() > 1) {
+			return messages.get("transport.click-up.try", new String[] {worded, String.valueOf(tried.getAttempt())});
+		}
+		return worded;
+	}
+
+	// the step by its place in the ladder of so many steps, its sections and its own tempo
+	private static String step(TGClickUpStep step, int steps, Messages messages) {
 		String tempo = tempo(step.getTempoMode(), step.getRung(), messages);
-		return messages.get("transport.click-up.step", new String[] {String.valueOf(turn.getTurn()), String.valueOf(turn.getTurns()), sections(turn.getFrom(), turn.getTo(), messages), tempo});
+		return messages.get("transport.click-up.step", new String[] {String.valueOf(step.getNumber()), String.valueOf(steps), sections(step.from, step.to, messages), tempo});
 	}
 
 	// a step's sections from one to the other: one by its place ("line 3", "measure 2 beat 3"), a run by the places of

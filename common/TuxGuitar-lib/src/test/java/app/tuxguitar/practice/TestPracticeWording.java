@@ -47,8 +47,8 @@ public class TestPracticeWording {
 
 	// step 5 of 11 of from to, at that rung of the tempo mode
 	private static String step(TGPracticeUnit from, TGPracticeUnit to, int rung, TGTempoMode mode) {
-		TGClickUpStep step = new TGClickUpStep(from, to, 1, 2, rung, mode, TGTempoScale.percent(100));
-		return turn(new TGPracticeTurn(5, 11, new TGPracticePlan(step, 1, false, false)));
+		TGClickUpStep step = new TGClickUpStep(5, from, to, 1, 2, rung, mode, TGTempoScale.percent(100));
+		return turn(new TGPracticeTurn(5, 11, new TGPracticePlan(new TGClickUpTry(step), 1, false, false)));
 	}
 
 	// the sections of step 5 of 11 of from to at 70%: "line(2)", "beat(9, 2)", "sections.line(2, 3)"
@@ -220,8 +220,54 @@ public class TestPracticeWording {
 				+ String.join(", ", TGPracticeWording.rest(rest, Optional.empty(), MESSAGES)));
 	}
 
+	// a try of step 5 of line 2 at 84%: the try at the step (from 1), so many rungs down at the rung given
+	private TGPracticePlan tryPlan(int attempt, int down, int rung) {
+		TGClickUpStep step = new TGClickUpStep(5, line(2), line(2), 1, 2, 84, TGTempoMode.PERCENT, TGTempoScale.percent(84));
+		return new TGPracticePlan(new TGClickUpTry(step, attempt, down, 0, rung, TGTempoScale.percent(rung)), 1, false, false);
+	}
+
+	private static final String STEP_5 = "transport.click-up.step(5, 23, transport.click-up.section.line(2), transport.click-up.tempo.percent(84))";
+
+	// "Step 5 of 23: line 2 at 84%" for its first try, "· try 2" after it at its tempo, "· slower try at 80%" for a slower
+	// try, which names the rung it plays at
+	@Test
+	public void aTryAfterTheFirstSaysWhichTryItIsAndASlowerTryTheTempoItPlaysAt() {
+		assertEquals(STEP_5 + " | transport.click-up.try(" + STEP_5 + ", 2) | transport.click-up.slower-try(" + STEP_5 + ", transport.click-up.tempo.percent(80))",
+			turn(new TGPracticeTurn(5, 23, tryPlan(1, 0, 84))) + " | " + turn(new TGPracticeTurn(5, 23, tryPlan(2, 0, 84))) + " | "
+				+ turn(new TGPracticeTurn(5, 23, tryPlan(3, 1, 80))));
+	}
+
+	// the turn a try plays as counts the tries; "Step 5" is the step's place in the ladder, "of 23" the ladder's steps
+	@Test
+	public void aStepIsNumberedByItsPlaceInTheLadderWhateverTheTurn() {
+		assertEquals(STEP_5, turn(new TGPracticeTurn(9, 23, tryPlan(1, 0, 84))));
+	}
+
+	// the last score follows the try
+	@Test
+	public void theLastScoreFollowsTheTry() {
+		Optional<TGPassScore> last = Optional.of(new TGPassScore(plan(line(2)), 75));
+		assertEquals("transport.practice.last(transport.click-up.try(" + STEP_5 + ", 2), transport.click-up.section.line(2), 75)",
+			TGPracticeWording.turn(new TGPracticeTurn(5, 23, tryPlan(2, 0, 84)), last, MESSAGES));
+	}
+
+	// in the gap after a step, while the course waits for its scores: "Scoring…", the last score or not
+	@Test
+	public void whileTheCourseWaitsForAStepsScoresTheTurnSaysScoring() {
+		TGPracticeTurn gap = TGPracticeTurn.scoring(5, 23, tryPlan(1, 0, 84));
+		assertEquals("transport.click-up.scoring() transport.click-up.scoring() true", turn(gap) + " "
+			+ TGPracticeWording.turn(gap, Optional.of(new TGPassScore(plan(line(2)), 75)), MESSAGES) + " " + gap.isScoring());
+	}
+
+	// a turn, a break and a step are no gap
+	@Test
+	public void onlyTheGapIsScoring() {
+		assertEquals("false false false", new TGPracticeTurn(3, 12, plan(line(5))).isScoring() + " " + TGPracticeTurn.inBreak(4, plan(line(7)), 12).isScoring() + " "
+			+ new TGPracticeTurn(5, 23, tryPlan(2, 0, 84)).isScoring());
+	}
+
 	// a click-up step's plan: the units from and to at the percent
 	private static TGPracticePlan stepPlan(TGPracticeUnit unit, int percent) {
-		return new TGPracticePlan(new TGClickUpStep(unit, unit, 1, 2, percent, TGTempoMode.PERCENT, TGTempoScale.percent(percent)), 1, false, false);
+		return new TGPracticePlan(new TGClickUpTry(new TGClickUpStep(5, unit, unit, 1, 2, percent, TGTempoMode.PERCENT, TGTempoScale.percent(percent))), 1, false, false);
 	}
 }

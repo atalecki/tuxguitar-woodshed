@@ -8,7 +8,8 @@ import app.tuxguitar.song.models.TGSong;
  * A turn as its session's schedule plans it: what it plays (its units, from one to another: the measures from the
  * first's first to the last's last), the tempo scale it plays at, how many passes of them it plays, whether a Count In comes before
  * every pass or only the first (when Count In is on), and whether it is the session's last turn or, if not, how many
- * seconds of break come before the next; and the interleaved click-up step it plays, if it plays one. Immutable.
+ * seconds of break come before the next; and the try of an interleaved click-up step it plays, if it plays one (its
+ * tempo scale the try's). Immutable.
  */
 public final class TGPracticePlan {
 
@@ -20,20 +21,20 @@ public final class TGPracticePlan {
 	private final int breakSeconds;
 	private final boolean last;
 	// null: no click-up step (a turn of interleaved practice)
-	private final TGClickUpStep step;
+	private final TGClickUpTry tried;
 
 	TGPracticePlan(TGPracticeUnit from, TGPracticeUnit to, TGTempoScale scale, int passes, boolean countInEveryPass, int breakSeconds, boolean last) {
 		this(from, to, scale, passes, countInEveryPass, breakSeconds, last, null);
 	}
 
-	// the click-up step's turn: its sections at its tempo scale, so many passes, no break
-	TGPracticePlan(TGClickUpStep step, int passes, boolean countInEveryPass, boolean last) {
-		this(step.from, step.to, step.getScale(), passes, countInEveryPass, 0, last, step);
+	// the turn of a try of a click-up step: the step's sections at the try's tempo scale, so many passes, no break
+	TGPracticePlan(TGClickUpTry tried, int passes, boolean countInEveryPass, boolean last) {
+		this(tried.getStep().from, tried.getStep().to, tried.getScale(), passes, countInEveryPass, 0, last, tried);
 	}
 
 	private TGPracticePlan(TGPracticeUnit from, TGPracticeUnit to, TGTempoScale scale, int passes, boolean countInEveryPass, int breakSeconds, boolean last,
-		TGClickUpStep step) {
-		this.step = step;
+		TGClickUpTry tried) {
+		this.tried = tried;
 		this.from = from;
 		this.to = to;
 		this.scale = scale;
@@ -91,6 +92,11 @@ public final class TGPracticePlan {
 
 	// the click-up step it plays; none for a turn of interleaved practice
 	public Optional<TGClickUpStep> getStep() {
-		return Optional.ofNullable(this.step);
+		return this.getTry().map(TGClickUpTry::getStep);
+	}
+
+	// the try of the click-up step it plays; none for a turn of interleaved practice
+	public Optional<TGClickUpTry> getTry() {
+		return Optional.ofNullable(this.tried);
 	}
 }
