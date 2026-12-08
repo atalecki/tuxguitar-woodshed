@@ -64,7 +64,7 @@ public final class TGPracticeTurn {
 
 	// the gap after a turn of a session of so many turns, as planned, while its course waits for the turn's scores
 	public static TGPracticeTurn scoring(int turn, int turns, TGPracticePlan plan) {
-		return new TGPracticeTurn(turn, turns, plan, Phase.SCORING, 0, plan.getPasses());
+		return new TGPracticeTurn(turn, turns, plan, Phase.SCORING, 0, 1);
 	}
 
 	// which of its plays sounds, from 1

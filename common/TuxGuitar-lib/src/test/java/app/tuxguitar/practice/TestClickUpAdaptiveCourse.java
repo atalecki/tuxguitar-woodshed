@@ -82,19 +82,20 @@ public class TestClickUpAdaptiveCourse {
 	// each step made goes on up the ladder, until it is climbed; 89 misses and plays it again, 90 makes it; 2 misses in a
 	// row play it a rung slower, and making it there goes straight back up; step 3 at 100% goes to 75%, then 50%, then
 	// back; step 2's slower tries stay at 50%, the first rung, and step 1 at the first rung plays again at its own; a pass
-	// with nothing to score is made; the last step missed plays again rather than ending the climb; with 1 miss before a
-	// slower try, the first miss brings it
+	// with nothing to score is made; the last step missed plays again rather than ending the climb; back up, the misses
+	// count from 0 again; with 1 miss before a slower try, the first miss brings it
 	@Test
 	public void eachTryIsDecidedOnTheScoresOfTheTryBefore() throws TGPracticeRefusal {
 		String rules = String.join("\n", climb(95, 90, 100, 92, 99, 90), climb(95, 89), climb(95, 89, 90), climb(95, 80, 80, 90, 95),
 			climb(95, 95, 80, 80, 80, 80, 95), climb(95, 80, 80, 80, 80), climb(80, 80, 80, 95), climb(NONE, NONE, NONE, NONE, NONE, NONE),
-			climb(95, 95, 95, 95, 95, 80));
+			climb(95, 95, 95, 95, 95, 80), climb(95, 80, 80, 90, 80));
 		settings.setMisses(1);
 		assertEquals(String.join("\n", "1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100% | climbed", "1@50%, 1@75%, 1@75% try 2", "1@50%, 1@75%, 1@75% try 2, 1@100%",
 			"1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%, 1@75% try 4, 1@100%",
 			"1@50%, 1@75%, 1@100%, 1@100% try 2, 1@100% slower at 75%, 1@100% slower at 75%, 1@100% slower at 50%, 1@100% try 6",
 			"1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%, 1@75% slower at 50%, 1@75% slower at 50%", "1@50%, 1@50% try 2, 1@50% try 3, 1@50% try 4, 1@75%",
 			"1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100% | climbed", "1@50%, 1@75%, 1@100%, 1-2@50%, 2@75%, 1-2@100%, 1-2@100% try 2",
+			"1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%, 1@75% try 4, 1@75% try 5",
 			"1@50%, 1@75%, 1@75% slower at 50%, 1@75% try 3"), rules + "\n" + climb(95, 80, 95));
 	}
 
@@ -205,6 +206,22 @@ public class TestClickUpAdaptiveCourse {
 	@Test
 	public void repeatStepAndPreviousStepPlanTheFirstTryOfTheStepChosenInPlaceOfTheTurn() throws TGPracticeRefusal {
 		assertEquals("3 true | 1@75%, 1@75% try 2 || 3 true | 1@50%, 1@50% try 2", chosen(true) + " || " + chosen(false));
+	}
+
+	// the turn a step chosen plays as takes the place of the turn it was chosen during: Previous step during the turn after
+	// it (turn 4, step 3) goes back to step 2
+	@Test
+	public void theStepChosenTakesThePlaceOfTheTurnItWasChosenDuring() throws TGPracticeRefusal {
+		TGPracticeCourse course = course(1);
+		TGPracticeAdapting adapting = adapting(course);
+		result(adapting, course.next(), 95);
+		result(adapting, course.next(), 80);
+		course.next();
+		course.getSteps().get().repeat(3);
+		result(adapting, course.next(), 95);
+		course.next();
+		int turn = course.getSteps().get().previous(4);
+		assertEquals("4 1@75%", turn + " " + course.next().getTry().get());
 	}
 
 	// during step 1, Previous step plans step 1 again

@@ -259,6 +259,14 @@ public class TestPracticeWording {
 			+ TGPracticeWording.turn(gap, Optional.of(new TGPassScore(plan(line(2)), 75)), MESSAGES) + " " + gap.isScoring());
 	}
 
+	// a timed turn, a break and the gap name no play but the first; the gap has no time left
+	@Test
+	public void aTimedTurnABreakAndTheGapSayNoPlayButTheFirst() {
+		TGPracticeTurn gap = TGPracticeTurn.scoring(5, 23, tryPlan(1, 0, 84));
+		assertEquals("1 1 1 0", TGPracticeTurn.timed(3, plan(line(5)), 60).getPlay() + " " + TGPracticeTurn.inBreak(4, plan(line(7)), 12).getPlay() + " "
+			+ gap.getPlay() + " " + gap.getSecondsLeft());
+	}
+
 	// a turn, a break and a step are no gap
 	@Test
 	public void onlyTheGapIsScoring() {
