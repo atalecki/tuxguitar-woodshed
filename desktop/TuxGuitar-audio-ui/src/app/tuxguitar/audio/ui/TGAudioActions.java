@@ -20,6 +20,7 @@ import app.tuxguitar.audio.action.TGKeepDefaultInstrumentAction;
 import app.tuxguitar.audio.action.TGChooseVst3InstrumentAction;
 import app.tuxguitar.audio.action.TGDeleteTakeAction;
 import app.tuxguitar.audio.action.TGDisarmTrackAction;
+import app.tuxguitar.audio.action.TGKeepSessionTakesAction;
 import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
 import app.tuxguitar.audio.action.TGListenToTakeAction;
 import app.tuxguitar.audio.action.TGMoveEffectUpAction;
@@ -41,6 +42,7 @@ import app.tuxguitar.audio.undo.TGSoundChainUndo;
 import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
 import app.tuxguitar.audio.undo.TGUndoableRecordingController;
 import app.tuxguitar.audio.undo.TGUndoableScoreController;
+import app.tuxguitar.audio.undo.TGUndoableSessionTakesController;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.editor.action.note.TGChangeNoteAction;
 import app.tuxguitar.editor.action.note.TGSetNoteFretNumberAction;
@@ -79,14 +81,17 @@ final class TGAudioActions {
 	}
 
 	// scoring a take or a recording's takes asks (a dialog) and reads the song on the UI thread, changing nothing; the
-	// results are kept later, on the UI thread too, as an undo step of their own ("Score take"); deleting a take is one
-	// undo step of its track, only when it deleted one
+	// results are kept later, on the UI thread too, as an undo step of their own ("Score take"); a practice session that
+	// recorded keeps its best takes so too, once its last pass is scored, as one undo step; deleting a take is one undo
+	// step of its track, only when it deleted one
 	private static void mapScoring(TGContext context) {
 		map(context, new TGScoreTakeAction(context), new TGUpdateItemsController(), null);
 		map(context, new TGScoreRecordingAction(context), new TGUpdateItemsController(), null);
 		map(context, new TGKeepTakeScoresAction(context), new TGUpdateSongController(), new TGUndoableScoreController());
+		map(context, new TGKeepSessionTakesAction(context), new TGUpdateSongController(), new TGUndoableSessionTakesController());
 		map(context, new TGDeleteTakeAction(context), new TGUpdateSongController(), new TGUndoableOnSuccess(new TGUndoableTrackGenericController()));
-		Arrays.asList(TGScoreTakeAction.NAME, TGScoreRecordingAction.NAME, TGKeepTakeScoresAction.NAME).forEach(TGActionAdapterManager.getInstance(context).getSyncThreadInterceptor()::addActionId);
+		Arrays.asList(TGScoreTakeAction.NAME, TGScoreRecordingAction.NAME, TGKeepTakeScoresAction.NAME, TGKeepSessionTakesAction.NAME)
+			.forEach(TGActionAdapterManager.getInstance(context).getSyncThreadInterceptor()::addActionId);
 	}
 
 	// the Takes window's: using a take is one undo step of its track, only when it chose one; listening and stopping it

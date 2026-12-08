@@ -11,6 +11,7 @@ import app.tuxguitar.app.action.impl.caret.TGMoveToAction;
 import app.tuxguitar.app.view.component.tab.TablatureEditor;
 import app.tuxguitar.app.view.main.TGWindow;
 import app.tuxguitar.app.view.util.TGDialogUtil;
+import app.tuxguitar.audio.TGSessionSummary;
 import app.tuxguitar.audio.action.TGChooseTakeAction;
 import app.tuxguitar.audio.action.TGScoreTakeAction;
 import app.tuxguitar.audio.scoring.TGScoreReadings;
@@ -38,8 +39,10 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * sub-scores, tuning, counts, a row per measure: choosing one takes the caret there; the verdict of the note at the
  * caret; when the tab has changed since scoring, saying so with Score Again, which scores the take again through the
  * question which tab track). While it is open the tab's notes are in their verdict's colour (green, amber, red); closing
- * it clears them. Listen opens the Takes window on that take. Read again each time the song or the caret changes. Glue only: what it shows is decided in
- * common/TuxGuitar-audio.
+ * it clears them. Listen opens the Takes window on that take. Read again each time the song or the caret changes. When a
+ * practice session that recorded has kept its best takes it opens on the session's summary instead (TGSessionSummary:
+ * a row per section, its passes, average and best; choosing one takes the caret to the section's first measure in the
+ * tab track scored against), until a take is shown again. Glue only: what it shows is decided in common/TuxGuitar-audio.
  */
 public class TGScoreResultsWindow extends TGTakeWindow {
 
@@ -50,12 +53,15 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 	private UILabel counts;
 	private UILabel changed;
 	private UIButton again;
+	private UILabel rowsHeading;
 	private UIListBoxSelect<Integer> measures;
 	private UILabel caret;
 	private UIButton listen;
 	private final Map<TGVerdictColour, UIColor> colours = new EnumMap<TGVerdictColour, UIColor>(TGVerdictColour.class);
-	// the take's result as read last (none: gone)
+	// the take's result as read last (none: gone, or a session shown)
 	private TGScoreResult result;
+	// the summary of the practice session shown; none: a take is shown
+	private TGSessionSummary session;
 
 	private TGScoreResultsWindow(TGContext context) {
 		super(context);
@@ -63,6 +69,18 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 
 	public static TGScoreResultsWindow getInstance(TGContext context) {
 		return TGSingletonUtil.getInstance(context, TGScoreResultsWindow.class.getName(), TGScoreResultsWindow::new);
+	}
+
+	// the take of the audio track (by numbers), no session's summary
+	public void show(int track, int take) {
+		this.session = null;
+		super.show(track, take);
+	}
+
+	// the summary of a practice session that recorded, once its takes are kept
+	public void showSession(TGSessionSummary summary) {
+		this.session = summary;
+		super.show(0, 0);
 	}
 
 	// the latest result of the song (none: says so)
@@ -84,7 +102,7 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 		this.changed = this.factory.createLabel(this.window);
 		layout.set(this.changed, 6, 1, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, true, false);
 		this.again = TGDialogParts.button(this.factory, this.window, 6, 2, "audio.scoring.results.score-again", this::scoreAgain);
-		this.label(7).setText(TuxGuitar.getProperty("audio.scoring.results.measures"));
+		this.rowsHeading = this.label(7);
 		this.measures = this.factory.createListBoxSelect(this.window);
 		this.measures.addSelectionListener(event -> this.goTo(this.measures.getSelectedValue()));
 		layout.set(this.measures, 8, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 2, 320f, 160f, null);
@@ -119,9 +137,16 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 	}
 
 	protected void refresh() {
-		this.result = TGScoreResult.of(this.song(), this.track, this.take);
-		Optional.ofNullable(this.result).ifPresentOrElse(this::showResult, this::showNone);
+		this.result = (this.session == null ? TGScoreResult.of(this.song(), this.track, this.take) : null);
+		Optional.ofNullable(this.session).ifPresentOrElse(this::showSummary, () -> Optional.ofNullable(this.result).ifPresentOrElse(this::showResult, this::showNone));
 		this.window.layout();
+	}
+
+	// the session's rows, the other lines empty, no colours
+	private void showSummary(TGSessionSummary summary) {
+		this.clear("audio.scoring.results.session");
+		this.rowsHeading.setText(TuxGuitar.getProperty("audio.scoring.results.sections"));
+		summary.getRows().forEach(row -> this.measures.addItem(new UISelectItem<Integer>(row.read(TuxGuitar::getProperty), row.getPlan().getFirstMeasure())));
 	}
 
 	private void showResult(TGScoreResult result) {
@@ -135,6 +160,7 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 		this.changed.setText(result.hasChanged() ? TuxGuitar.getProperty("audio.scoring.results.changed") : "");
 		this.again.setVisible(result.hasChanged());
 		this.listen.setVisible(true);
+		this.rowsHeading.setText(TuxGuitar.getProperty("audio.scoring.results.measures"));
 		this.measures.removeItems();
 		result.rows().forEach(row -> this.measures.addItem(new UISelectItem<Integer>(TuxGuitar.getProperty("audio.scoring.results.measure", new String[] {String.valueOf(row.getMeasure()), row.getReading()}), row.getMeasure())));
 		this.caret.setText(this.atTheCaret(result.shown(TablatureEditor.getInstance(this.context).getTablature().getCaret().getSelectedNote())));
@@ -147,7 +173,13 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 
 	// no take shown (nothing scored yet), or its result gone: said, every other line empty, no colours
 	private void showNone() {
-		this.takeLine.setText(TuxGuitar.getProperty(this.take == 0 ? "audio.scoring.results.none" : "audio.scoring.results.gone"));
+		this.clear(this.take == 0 ? "audio.scoring.results.none" : "audio.scoring.results.gone");
+		this.rowsHeading.setText(TuxGuitar.getProperty("audio.scoring.results.measures"));
+	}
+
+	// the first line said by the message, every other line and the rows empty, no colours
+	private void clear(String said) {
+		this.takeLine.setText(TuxGuitar.getProperty(said));
 		java.util.Arrays.asList(this.score, this.subScores, this.tuning, this.counts, this.changed, this.caret).forEach(line -> line.setText(""));
 		this.again.setVisible(false);
 		this.listen.setVisible(false);
@@ -168,9 +200,17 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 		return this.track(number).map(TGTrack::getName).orElse(String.valueOf(number));
 	}
 
-	// the caret at the measure's first beat in the result's tab track
+	// the caret at the measure's first beat in the tab track of the result, or of the session, shown
 	private void goTo(Integer measure) {
-		Optional.ofNullable(this.result).flatMap(shown -> this.track(shown.getTabTrack())).ifPresent(tab -> this.moveTo(tab, tab.getMeasure(measure - 1)));
+		this.tabTrack().flatMap(this::track).ifPresent(tab -> this.moveTo(tab, tab.getMeasure(measure - 1)));
+	}
+
+	// the number of the tab track scored against; none with nothing shown
+	private Optional<Integer> tabTrack() {
+		if (this.session != null) {
+			return Optional.of(this.session.getTabTrack());
+		}
+		return Optional.ofNullable(this.result).map(TGScoreResult::getTabTrack);
 	}
 
 	private void moveTo(TGTrack tab, TGMeasure measure) {

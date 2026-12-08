@@ -10,8 +10,10 @@ import app.tuxguitar.editor.util.TGSyncProcessLocked;
 import app.tuxguitar.event.TGEvent;
 import app.tuxguitar.event.TGEventListener;
 import app.tuxguitar.player.base.MidiPlayer;
-import app.tuxguitar.practice.TGPracticeTurn;
+import app.tuxguitar.practice.TGPassScore;
+import app.tuxguitar.practice.TGPracticeUnderWay;
 import app.tuxguitar.practice.TGPracticeWording;
+import app.tuxguitar.practice.TGRestLayout;
 import app.tuxguitar.ui.UIFactory;
 import app.tuxguitar.ui.resource.UIColor;
 import app.tuxguitar.ui.resource.UIFont;
@@ -25,15 +27,13 @@ import app.tuxguitar.util.TGContext;
 
 /**
  * Over the main window's content, in a break of an interleaved practice session timed by the interval clock (see
- * MidiPlayer.getRest): "Rest", the break's time left large ("0:12") and what comes next ("Next: Line 7"), so that the
- * score is out of sight while the player rests. It is there only while the break counts down: Pause or Stop lifts it.
+ * MidiPlayer.getRest): "Rest", the break's time left large ("0:12"), what comes next ("Next: Line 7") and, while a
+ * session that records has scored a pass, its score ("Last: 82"), so that the score is out of sight while the player
+ * rests; the lines as TGPracticeWording.rest words them, laid as TGRestLayout says. It is there only while the break counts down: Pause or Stop lifts it.
  * Clicks on it do nothing; the app's key bindings still work on it. Shown again on each redraw, update and player event,
  * until the window goes.
  */
 public class TGRestOverlay implements TGEventListener {
-
-	// the lines' font heights, in points, as shares of the overlay's unit (its height, or half its width if less)
-	private static final float[] SHARES = {0.08f, 0.3f, 0.05f};
 
 	private final TGContext context;
 	private final UIFactory factory;
@@ -41,9 +41,9 @@ public class TGRestOverlay implements TGEventListener {
 	private final UICanvas canvas;
 	private final UIColor background;
 	private final UIColor[] colors;
-	private final UIFont[] fonts = new UIFont[SHARES.length];
+	private final UIFont[] fonts = new UIFont[TGRestLayout.lines()];
 	private final TGSyncProcessLocked show;
-	// the lines shown, "Rest", the time left and what comes next; none while hidden
+	// the lines shown, "Rest", the time left, what comes next and the last score; none while hidden
 	private String[] lines;
 	// the unit the fonts were made for
 	private float unit;
@@ -54,7 +54,7 @@ public class TGRestOverlay implements TGEventListener {
 		this.window = window;
 		this.canvas = factory.createCanvas(window, false);
 		this.background = factory.createColor(24, 24, 28);
-		this.colors = new UIColor[] {factory.createColor(200, 200, 205), factory.createColor(245, 245, 245), factory.createColor(200, 200, 205)};
+		this.colors = new UIColor[] {factory.createColor(200, 200, 205), factory.createColor(245, 245, 245), factory.createColor(200, 200, 205), factory.createColor(200, 200, 205)};
 		this.show = new TGSyncProcessLocked(context, this::show);
 	}
 
@@ -95,13 +95,9 @@ public class TGRestOverlay implements TGEventListener {
 
 	private void show() {
 		if (!this.canvas.isDisposed()) {
-			this.show(MidiPlayer.getInstance(this.context).getRest().map(TGRestOverlay::lines).orElse(null));
+			Optional<TGPassScore> last = TGPracticeUnderWay.getInstance(this.context).getLastScore();
+			this.show(MidiPlayer.getInstance(this.context).getRest().map(rest -> TGPracticeWording.rest(rest, last, TuxGuitar::getProperty)).orElse(null));
 		}
-	}
-
-	// the lines of the rest before the turn: "Rest", its time left, what comes next
-	private static String[] lines(TGPracticeTurn rest) {
-		return new String[] {TuxGuitar.getProperty("transport.practice.rest"), TGPracticeWording.clock(rest.getSecondsLeft()), TGPracticeWording.restNext(rest, TuxGuitar::getProperty)};
 	}
 
 	// other lines redraw it; lines after none, or none after lines, show or hide it and lay the window out again
@@ -133,9 +129,7 @@ public class TGRestOverlay implements TGEventListener {
 	// the lines centred across, one under another, the time left centred down
 	private void paint(UIPainter painter, String[] lines, UISize size) {
 		this.loadFonts(Math.min(size.getHeight(), size.getWidth() / 2f));
-		float[] heights = this.heights(painter);
-		float middle = size.getHeight() / 2f;
-		float[] middles = {middle - (heights[1] + heights[0]) / 2f, middle, middle + (heights[1] + heights[2]) / 2f};
+		float[] middles = TGRestLayout.middles(size.getHeight() / 2f, this.heights(painter, lines.length));
 		for (int line = 0; line < lines.length; line++) {
 			painter.setFont(this.fonts[line]);
 			painter.setForeground(this.colors[line]);
@@ -154,15 +148,15 @@ public class TGRestOverlay implements TGEventListener {
 
 	// each line's font, its share of the unit, the time left's bold
 	private void makeFonts(float unit) {
-		for (int line = 0; line < SHARES.length; line++) {
-			this.fonts[line] = this.factory.createFont(UIFontModel.DEFAULT_NAME, Math.max(1f, unit * SHARES[line]), line == 1, false);
+		for (int line = 0; line < this.fonts.length; line++) {
+			this.fonts[line] = this.factory.createFont(UIFontModel.DEFAULT_NAME, Math.max(1f, unit * TGRestLayout.share(line)), line == 1, false);
 		}
 	}
 
-	// each line's height in its font
-	private float[] heights(UIPainter painter) {
-		float[] heights = new float[SHARES.length];
-		for (int line = 0; line < SHARES.length; line++) {
+	// the height of each of the first lines in its font
+	private float[] heights(UIPainter painter, int count) {
+		float[] heights = new float[count];
+		for (int line = 0; line < count; line++) {
 			painter.setFont(this.fonts[line]);
 			heights[line] = painter.getFMHeight();
 		}
