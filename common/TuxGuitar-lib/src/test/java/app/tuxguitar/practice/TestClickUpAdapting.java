@@ -83,6 +83,12 @@ public class TestClickUpAdapting {
 		assertEquals("Adapt to my scores needs a track armed to record from. | accepted | accepted", course(0) + " | " + course(1) + " | " + course(2));
 	}
 
+	// what the Click-Up panel asks before it offers "Adapt to my scores": the course's own rule
+	@Test
+	public void onlyAPlayRecordingATrackCanAdapt() {
+		assertEquals("false true true", TGClickUpLadder.canAdapt(0) + " " + TGClickUpLadder.canAdapt(1) + " " + TGClickUpLadder.canAdapt(2));
+	}
+
 	@Test
 	public void theRefusalIsSaidAsTheLanguageSaysIt() {
 		settings.setAdapting(true);

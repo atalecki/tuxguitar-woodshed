@@ -114,13 +114,19 @@ public final class TGClickUpLadder {
 		return new TGClickUpWrittenCourse(this, clicks);
 	}
 
+	// whether a play recording so many tracks (0: none) can adapt to my scores: with one or more (the Click-Up panel
+	// offers "Adapt to my scores" so; course refuses adapting without)
+	public static boolean canAdapt(int recording) {
+		return recording >= 1;
+	}
+
 	// a play of it recording the armed tracks, so many (0: none): adapting, the course its scores decide (see
 	// TGPracticeAdapting), refused with none armed; not adapting, its steps as written, as above
 	public TGPracticeCourse course(ToIntFunction<TGMeasureHeader> clicks, int recording) throws TGPracticeRefusal {
 		if (!this.adapting) {
 			return this.course(clicks);
 		}
-		if (recording < 1) {
+		if (!canAdapt(recording)) {
 			throw new TGPracticeRefusal("transport.click-up.refusal.adapt-unarmed");
 		}
 		return new TGClickUpAdaptiveCourse(this, clicks, recording);

@@ -99,6 +99,7 @@ public class TestMidiPlayerAdaptiveClickUp {
 		return first;
 	}
 
+	// running, the app's Transport line keeps being redrawn through the gap; no rest overlay covers the window in it
 	@Test
 	public void afterAStepThePlayerHoldsInSilenceShowingScoringUntilTheCourseDecides() throws Exception {
 		practise();
@@ -106,7 +107,8 @@ public class TestMidiPlayerAdaptiveClickUp {
 		String during = shown();
 		live.received.clear();
 		live.blocks(IN_THE_GAP - IN_STEP_1);
-		assertEquals("step 1 try 1 |  | true true scoring step 1 try 1", during + " | " + live.started() + " | " + player.isRunning() + " " + player.isPractising() + " " + shown());
+		assertEquals("step 1 try 1 |  | true true scoring step 1 try 1 | rest false", during + " | " + live.started() + " | " + player.isRunning() + " " + player.isPractising() + " "
+			+ shown() + " | rest " + player.getRest().isPresent());
 	}
 
 	@Test
