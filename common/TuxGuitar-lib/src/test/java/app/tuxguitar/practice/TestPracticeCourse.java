@@ -74,10 +74,13 @@ public class TestPracticeCourse {
 		return TGPracticeSession.start(settings, song).course(SEED, header -> header.getNumber() + 2).clicks(song.getMeasureHeader(2));
 	}
 
-	// a turn chosen at random is no step to go back to: Repeat step and Previous step have nothing to go back over
+	// a turn chosen at random is no step to go back to: Repeat step and Previous step have nothing to go back over; the
+	// turns are chosen whatever the scores
 	@Test
-	public void aCourseOfRandomTurnsHasNoSteps() throws TGPracticeRefusal {
-		assertEquals("no steps", course().getSteps().map(steps -> "steps").orElse("no steps"));
+	public void aCourseOfRandomTurnsHasNoStepsAndDoesNotAdapt() throws TGPracticeRefusal {
+		TGPracticeCourse course = course();
+		assertEquals("no steps, not adapting", course.getSteps().map(steps -> "steps").orElse("no steps") + ", "
+			+ course.getAdapting().map(adapting -> "adapting").orElse("not adapting"));
 	}
 
 	@Test

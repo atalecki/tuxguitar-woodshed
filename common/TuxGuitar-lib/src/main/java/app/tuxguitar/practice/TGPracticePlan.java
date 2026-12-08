@@ -90,11 +90,6 @@ public final class TGPracticePlan {
 		return this.last;
 	}
 
-	// the click-up step it plays; none for a turn of interleaved practice
-	public Optional<TGClickUpStep> getStep() {
-		return this.getTry().map(TGClickUpTry::getStep);
-	}
-
 	// the try of the click-up step it plays; none for a turn of interleaved practice
 	public Optional<TGClickUpTry> getTry() {
 		return Optional.ofNullable(this.tried);
