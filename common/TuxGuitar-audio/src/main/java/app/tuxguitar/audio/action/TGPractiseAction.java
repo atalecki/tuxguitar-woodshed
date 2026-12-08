@@ -52,7 +52,7 @@ import app.tuxguitar.util.TGContext;
  * of the tracks recorded); it plays as live does, each try decided on the scores of the one before: it is planned,
  * played up to the stop sample, recorded and scored, and the course decides the next, until the ladder is climbed, the
  * stop sample is reached, a try is still undecided once played (its scores left for later: the session ends there, as
- * Stop would), or MOST_TRIES tries have played. The plugin delay compensation its tries are recorded with is the first
+ * Stop would), or TGPractisedTries.MOST tries have played. The plugin delay compensation its tries are recorded with is the first
  * try's; the timeline is rendered once more as a whole. What plays is told, each time a try joins it, to
  * ATTRIBUTE_ALONG, if given (a player playing along).
  */
@@ -67,8 +67,6 @@ public class TGPractiseAction extends TGPlayAction {
 	public static final String ATTRIBUTE_CLICK_UP = "click-up";
 	// told what plays as an adapting click-up's tries join it (a Consumer<TGTimeline>); none: nothing told
 	public static final String ATTRIBUTE_ALONG = "practice along";
-	// the most tries an adapting click-up plays offline
-	static final int MOST_TRIES = 50;
 
 	// what this play plays, made as it starts
 	private static final String ATTRIBUTE_COURSE = "practice course";
@@ -142,11 +140,11 @@ public class TGPractiseAction extends TGPlayAction {
 	}
 
 	// the tries one by one, each recorded and scored, until the course has none decided to play, the stop sample is
-	// reached or MOST_TRIES have played (the first one rendered for the latency); then what they played as a whole
+	// reached or TGPractisedTries.MOST have played (the first one rendered for the latency); then what they played as a whole
 	private TGRender tries(TGActionContext context, TGPracticeCourse course, TGPracticeAdapting adapting, TGSessionRecording recording) {
 		Long stop = context.getAttribute(ATTRIBUTE_STOP_SAMPLE);
 		Consumer<TGTimeline> along = context.getAttribute(ATTRIBUTE_ALONG);
-		Tries tries = new Tries(context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG), TGAudioSession.getInstance(getContext()).getDevice().getSampleRate(),
+		TGPractisedTries tries = new TGPractisedTries(context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG), TGAudioSession.getInstance(getContext()).getDevice().getSampleRate(),
 			(stop != null ? stop : Long.MAX_VALUE), (along != null ? along : played -> {
 			}));
 		int latency = -1;
@@ -156,48 +154,6 @@ public class TGPractiseAction extends TGPlayAction {
 			recording.record(TGAudioSession.getInstance(getContext()), context.getAttribute(ATTRIBUTE_ARMED), tries.heard(), latency, from);
 		}
 		return this.render(context, tries.played());
-	}
-
-	/** An adapting click-up's tries played offline so far, one after the other, up to the stop sample. */
-	private static final class Tries {
-
-		private final TGSong song;
-		private final int sampleRate;
-		private final long stop;
-		private final Consumer<TGTimeline> along;
-		private final List<TGTurn> turns = new ArrayList<TGTurn>();
-		private TGTimeline played;
-
-		Tries(TGSong song, int sampleRate, long stop, Consumer<TGTimeline> along) {
-			this.song = song;
-			this.sampleRate = sampleRate;
-			this.stop = stop;
-			this.along = along;
-			this.played = TGTimeline.of(song, this.turns, sampleRate);
-		}
-
-		// whether the next try plays: one is decided, fewer than MOST_TRIES have, and the stop sample is not reached
-		boolean goOn(TGPracticeAdapting adapting) {
-			return this.turns.size() < MOST_TRIES && adapting.isDecided() && !adapting.isClimbed() && this.played.length() < this.stop;
-		}
-
-		// the next try added (along told): where its measures start among those played
-		int add(TGPracticeCourse course) {
-			int from = this.played.count();
-			this.turns.addAll(TGTurn.planned(this.song, course.next(), this.turns.size(), 0, course::clicks, this.sampleRate));
-			this.played = TGTimeline.of(this.song, this.turns, this.sampleRate);
-			this.along.accept(this.played);
-			return from;
-		}
-
-		TGTimeline played() {
-			return this.played;
-		}
-
-		// what played before the stop sample
-		TGTimeline heard() {
-			return this.played.until(this.stop);
-		}
 	}
 
 	// a session that records plays as recording does
