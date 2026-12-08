@@ -15,19 +15,23 @@ import app.tuxguitar.practice.TGPracticeWording;
  * The summary of a practice session that recorded (README, The session's summary), which Score Results opens on once
  * its takes are kept: a row per section, in the order first played, each the passes of it scored (of every armed
  * track), their average and the best, rounded, the section named as its turn names it (TGPracticeWording.section):
- * "Lick 3: 6 passes, average 88, best 100" (audio.session.summary.passes; of one pass, audio.session.summary.pass).
+ * "Lick 3: 6 passes, average 88, best 100" (audio.session.summary.passes; of one pass, audio.session.summary.pass),
+ * and the tab track they were scored against.
  * Made where the song is edited, read where it is shown.
  */
 public final class TGSessionSummary {
 
 	private final Map<TGPracticeSpan, Row> rows = new LinkedHashMap<TGPracticeSpan, Row>();
+	// the number of the tab track the passes were scored against
+	private final int tabTrack;
 
-	TGSessionSummary() {
+	TGSessionSummary(int tabTrack) {
+		this.tabTrack = tabTrack;
 	}
 
-	// of the session's takes, those scored
-	public static TGSessionSummary of(List<TGSessionTake> takes) {
-		TGSessionSummary summary = new TGSessionSummary();
+	// of the session's takes, those scored against the tab track (its number)
+	public static TGSessionSummary of(List<TGSessionTake> takes, int tabTrack) {
+		TGSessionSummary summary = new TGSessionSummary(tabTrack);
 		takes.stream().filter(take -> take.getScored() != null).forEach(take -> summary.add(take.getSection(), take.getPlan(), take.score()));
 		return summary;
 	}
@@ -35,6 +39,11 @@ public final class TGSessionSummary {
 	// a pass of the section (its turn planned so) scored so, unrounded
 	void add(TGPracticeSpan section, TGPracticePlan plan, double score) {
 		this.rows.computeIfAbsent(section, unused -> new Row(plan)).scores.add(score);
+	}
+
+	// the number of the tab track the passes were scored against (where a row's section is shown)
+	public int getTabTrack() {
+		return this.tabTrack;
 	}
 
 	// whether no pass was scored

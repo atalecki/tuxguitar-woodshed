@@ -18,7 +18,7 @@ import app.tuxguitar.song.models.TGSong;
 /**
  * The summary of a practice session that recorded (TGSessionSummary), which Score Results opens on when its takes are
  * kept: a row per section, in the order first played, each the passes of it scored, their average and the best, rounded
- * (half up), named as its turn names it. Here the messages read back as the key and its arguments; the song has 4
+ * (half up), named as its turn names it, and the tab track they were scored against. Here the messages read back as the key and its arguments; the song has 4
  * measures, its sections measures 1 and 2.
  */
 public class TestSessionSummary {
@@ -48,7 +48,7 @@ public class TestSessionSummary {
 
 	@Test
 	public void aRowPerSectionInTheOrderFirstPlayedWithItsPassesAverageAndBest() throws TGPracticeRefusal {
-		TGSessionSummary summary = new TGSessionSummary();
+		TGSessionSummary summary = new TGSessionSummary(1);
 		summary.add(section(2), plan(2), 74.5);
 		summary.add(section(1), plan(1), 75);
 		summary.add(section(2), plan(2), 99.6);
@@ -60,10 +60,16 @@ public class TestSessionSummary {
 				+ summary.getRows().get(0).getBest() + " " + summary.isEmpty() + " " + summary.getRows().get(0).getPlan().getFirstMeasure());
 	}
 
+	// the tab track the passes were scored against, by its number (a row's section is there in it)
+	@Test
+	public void itKnowsTheTabTrackItsPassesWereScoredAgainst() {
+		assertEquals(3, new TGSessionSummary(3).getTabTrack());
+	}
+
 	// one pass: "1 pass"; no pass scored: no row
 	@Test
 	public void aSectionOfOnePassSaysPassAndNoneScoredIsEmpty() throws TGPracticeRefusal {
-		TGSessionSummary summary = new TGSessionSummary();
+		TGSessionSummary summary = new TGSessionSummary(1);
 		boolean empty = summary.isEmpty();
 		summary.add(section(1), plan(1), 62.4);
 

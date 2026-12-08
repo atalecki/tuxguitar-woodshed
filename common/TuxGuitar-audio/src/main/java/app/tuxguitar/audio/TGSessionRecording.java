@@ -138,7 +138,7 @@ public final class TGSessionRecording {
 		} catch (TGActionException e) {
 			LOG.warn("session takes not kept: " + e.getMessage());
 		}
-		this.showSummary(TGSessionSummary.of(this.takes.getTakes()));
+		this.showSummary(TGSessionSummary.of(this.takes.getTakes(), this.tab.getNumber()));
 	}
 
 	// shown when a pass was scored
