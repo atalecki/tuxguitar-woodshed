@@ -126,17 +126,25 @@ public final class TGScoringQueue {
 
 	// the tasks heard and judged by the worker, then kept where the song is edited; a refusal is told as the progress
 	public void submit(List<TGScoringTask> tasks) {
-		this.worker.execute(() -> this.score(tasks, this::keep));
+		this.worker.execute(() -> this.score(tasks, this::keep, refused -> {
+		}));
 	}
 
 	// the tasks heard and judged by the worker, then their results given, where the song is edited, to what does with
 	// them (a practice session, which keeps them apart from the song until it ends); the progress then reads nothing. A
-	// refusal is told as the progress, and nothing is given
-	public void submit(List<TGScoringTask> tasks, Consumer<List<TGScoredTake>> scored) {
-		this.worker.execute(() -> this.score(tasks, results -> {
-			scored.accept(results);
-			this.tell(TGScoringProgress.NONE);
-		}));
+	// refusal is told as the progress; it, or any other failure while scoring, is told failed instead, where the song is
+	// edited, with its reason
+	public void submit(List<TGScoringTask> tasks, Consumer<List<TGScoredTake>> scored, Consumer<String> failed) {
+		this.worker.execute(() -> {
+			try {
+				this.score(tasks, results -> {
+					scored.accept(results);
+					this.tell(TGScoringProgress.NONE);
+				}, refused -> this.song.execute(() -> failed.accept(refused)));
+			} catch (RuntimeException broken) {
+				this.song.execute(() -> failed.accept(String.valueOf(broken)));
+			}
+		});
 	}
 
 	// runs where the song is edited once the worker has scored everything submitted before
@@ -144,12 +152,14 @@ public final class TGScoringQueue {
 		this.worker.execute(() -> this.song.execute(then));
 	}
 
-	private void score(List<TGScoringTask> tasks, Consumer<List<TGScoredTake>> then) {
+	// a refusal is told as the progress, and to the one given
+	private void score(List<TGScoringTask> tasks, Consumer<List<TGScoredTake>> then, Consumer<String> refusal) {
 		try {
 			List<TGScoredTake> scored = TGTakeScoring.getInstance(this.context).score(tasks, (take, share) -> this.tell(TGScoringProgress.scoring(take.getNumber(), share)));
 			this.song.execute(() -> then.accept(scored));
 		} catch (TGScoringRefusal refused) {
 			this.tell(TGScoringProgress.refused(refused.getMessage()));
+			refusal.accept(refused.getMessage());
 		}
 	}
 

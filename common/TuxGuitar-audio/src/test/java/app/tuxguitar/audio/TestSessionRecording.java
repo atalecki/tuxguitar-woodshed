@@ -10,7 +10,10 @@ import org.junit.jupiter.api.Test;
 import app.tuxguitar.audio.action.TGPractiseAction;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.editor.action.SongActionFixture;
+import app.tuxguitar.practice.TGClickUpLadder;
+import app.tuxguitar.practice.TGClickUpSettings;
 import app.tuxguitar.practice.TGPracticeCourse;
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
@@ -23,6 +26,10 @@ import app.tuxguitar.song.models.TGTrack;
  * its own, so a pass scored late, once another session has begun, is not that session's last score. Headless: the song
  * has 2 measures, a note in measure 1 of its guitar track (track 1, the tab track), an armed audio track on a silent
  * device; the note detector hears nothing (a pass scores 0); scoring waits until the test runs it.
+ *
+ * A click-up adapting to my scores (measure 1, from 50% to 100% by 50%, score to go on 90) is told each pass's result by
+ * the recording, where the song is edited: a score (0 misses: the step again), nothing to score (made: the next step),
+ * or a pass scoring failed (made, the last score reading not scored).
  */
 public class TestSessionRecording {
 
@@ -69,5 +76,45 @@ public class TestSessionRecording {
 	@Test
 	public void aPassScoredAfterAnotherSessionHasBegunIsNotItsLastScore() {
 		assertEquals("1: 0 / none", lastScore(false) + " / " + lastScore(true));
+	}
+
+	// the adaptive click-up's first try (of the measure, from 1) recorded and scored: the try decided after it, and the
+	// last score shown
+	private String adaptive(int measure) throws TGPracticeRefusal {
+		TGClickUpSettings settings = new TGClickUpSettings();
+		settings.setPassageFrom(measure);
+		settings.setPassageTo(measure);
+		settings.setStart(50);
+		settings.setIncrement(50);
+		settings.setAdapting(true);
+		TGPracticeCourse course = TGClickUpLadder.of(settings, fixture.song).course(header -> 0, 1);
+		underWay.begin(course);
+		TGPracticePlan plan = course.next();
+		TGSessionRecording recording = new TGSessionRecording(fixture.context, fixture.songManager, fixture.song, fixture.song.getTrack(0));
+		recording.follows(course);
+		recording.record(session, List.of(audio), TGTimeline.of(fixture.song, TGTurn.planned(fixture.song, plan, 0, 0, header -> 0, 44100), 44100), 0);
+		String before = String.valueOf(course.getAdapting().get().isDecided());
+		scoring.forEach(Runnable::run);
+		return before + " " + course.next().getTry().get() + " " + underWay.getLastScore().map(score -> score.isScored() ? String.valueOf(score.getScore()) : "not scored").orElse("none");
+	}
+
+	@Test
+	public void aPassScoredReachesItsAdaptiveCourseWhereTheSongIsEdited() throws TGPracticeRefusal {
+		assertEquals("false 1@50% try 2 0", adaptive(1));
+	}
+
+	// measure 2 expects no note: its pass cannot be prepared, and counts as made (section 1 of the passage, at 100%)
+	@Test
+	public void aPassWithNothingToScoreCountsAsMadeInItsAdaptiveCourse() throws TGPracticeRefusal {
+		assertEquals("true 1@100% none", adaptive(2));
+	}
+
+	// the note detector failing: the pass counts as made, and the last score reads not scored
+	@Test
+	public void aPassWhoseScoringFailsCountsAsMadeAndIsNotScored() throws TGPracticeRefusal {
+		TGTakeScoring.getInstance(fixture.context).setDetector((samples, sampleRate) -> {
+			throw new IllegalStateException("the detector broke");
+		});
+		assertEquals("false 1@100% not scored", adaptive(1));
 	}
 }

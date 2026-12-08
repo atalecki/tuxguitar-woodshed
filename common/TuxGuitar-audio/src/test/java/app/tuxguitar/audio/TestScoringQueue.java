@@ -99,6 +99,19 @@ public class TestScoringQueue {
 		assertEquals(new ArrayList<Runnable>(), songThread);
 	}
 
+	// a session's job: a refusal while hearing reads in the progress and is told failed where the song is edited, with
+	// its reason; nothing is given
+	@Test
+	public void aSessionsJobRefusedIsToldFailedWhereTheSongIsEdited() {
+		scoring.setDetector(null);
+		scoring.setComputer(new TGComputer("Mac OS X", "x86_64"));
+		queue.submit(new ArrayList<>(), results -> told.add("scored"), told::add);
+		String before = String.valueOf(told);
+		runTheSongThread();
+		assertEquals("[] [The note detector is not available on this computer.] Not scored: The note detector is not available on this computer.",
+			before + " " + told + " " + queue.getProgress());
+	}
+
 	@Test
 	public void theTakeKeptLastIsShownAndReadsInTheProgress() throws Exception {
 		TGTrack audio = fixture.songManager.addAudioTrack(fixture.song, TGAudioInput.mono(0));

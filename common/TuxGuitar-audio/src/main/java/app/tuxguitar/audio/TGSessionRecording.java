@@ -2,6 +2,7 @@ package app.tuxguitar.audio;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.action.TGActionException;
@@ -12,6 +13,7 @@ import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.practice.TGPassScore;
+import app.tuxguitar.practice.TGPracticeAdapting;
 import app.tuxguitar.practice.TGPracticeCourse;
 import app.tuxguitar.practice.TGPracticeUnderWay;
 import app.tuxguitar.practice.history.TGPracticeHistory;
@@ -32,6 +34,9 @@ import app.tuxguitar.util.log.TGLog;
  * the best take of each section, as one undo step (TGKeepSessionTakesAction), and the session's summary is shown
  * (TGScoringQueue.setSessionShown). Offline it records what the session played once it has played; live
  * (TGLiveSessionRecording) each pass is handed over as it is recorded. One per session, used where the song is edited.
+ * A course that adapts to the scores (TGPracticeCourse.getAdapting) is told each pass's result there: its score; that
+ * it had nothing to score (made); or, scoring it failed (logged), that it counts as made, its last score then reading
+ * not scored.
  */
 public final class TGSessionRecording {
 
@@ -96,14 +101,28 @@ public final class TGSessionRecording {
 	}
 
 	// prepared now, heard and judged by the scoring queue; a pass that cannot be prepared (no expected note there) is
-	// left unscored
+	// left unscored, and one whose scoring fails is not scored
 	private void score(TGSessionTake take) {
 		try {
 			TGScoringQueue.getInstance(this.context).submit(List.of(TGTakeScoring.getInstance(this.context).prepare(take.getTrack(), take.getTake(), take.getPlacement(), this.tab)),
-				this::scored);
+				this::scored, reason -> this.failed(take, reason));
 		} catch (TGScoringRefusal refused) {
 			LOG.info("pass " + take.getTake().getNumber() + " not scored: " + refused.getMessage());
+			this.adapting().ifPresent(adapting -> adapting.unscored(take.getPlan()));
 		}
+	}
+
+	// scoring the pass failed: it counts as made, and the app shows it not scored
+	private void failed(TGSessionTake take, String reason) {
+		LOG.warn("pass " + take.getTake().getNumber() + " could not be scored: " + reason);
+		this.adapting().ifPresent(adapting -> adapting.unscored(take.getPlan()));
+		TGPracticeUnderWay.getInstance(this.context).setLastScore(this.course, TGPassScore.notScored(take.getPlan()));
+	}
+
+	// what decides the course's turns on the scores, if it adapts to them
+	private Optional<TGPracticeAdapting> adapting() {
+		TGPracticeCourse followed = this.course;
+		return (followed != null ? followed.getAdapting() : Optional.empty());
 	}
 
 	// where the song is edited: each result's scored measures go into the practice history, and the result to its take
@@ -118,7 +137,9 @@ public final class TGSessionRecording {
 	// the session tells the app the score of the pass scored last, as its own (TGPracticeUnderWay: not once another
 	// session has begun)
 	private void lastScored(TGSessionTake take) {
-		TGPracticeUnderWay.getInstance(this.context).setLastScore(this.course, new TGPassScore(take.getPlan(), (int) Math.round(take.score())));
+		TGPassScore score = new TGPassScore(take.getPlan(), (int) Math.round(take.score()));
+		TGPracticeUnderWay.getInstance(this.context).setLastScore(this.course, score);
+		this.adapting().ifPresent(adapting -> adapting.scored(score));
 	}
 
 	// the session has ended: once every pass given is scored, the song keeps the best take of each section
