@@ -127,6 +127,30 @@ public class TestMidiSongReader {
 	}
 
 	@Test
+	public void continuesNoteStartedAgainWithoutNoteOff() throws Exception {
+		TGSong song = read(unquantized(), track(on(0, 0, 60), on(2 * Q, 0, 60), off(2 * Q, 0, 60)));
+
+		assertEquals(Arrays.asList("0:2 [60]", "1920:2 [60~]"), beats(song, 0, 0));
+	}
+
+	// looks wrong: a pitch already sounding on one channel is not started on another, so the note of channel 1
+	// ends with the note of channel 0
+	@Test
+	public void mergesSamePitchOfTwoChannels() throws Exception {
+		TGSong song = read(unquantized(), track(on(0, 0, 60), on(0, 1, 60), off(2 * Q, 0, 60), off(2 * Q, 1, 60)));
+
+		assertEquals(Arrays.asList("0:2 [60]", "1920:2 rest"), beats(song, 0, 0));
+	}
+
+	// looks wrong: key 0 is a valid MIDI note, but it is dropped
+	@Test
+	public void ignoresKeyZero() throws Exception {
+		TGSong song = read(unquantized(), track(on(0, 0, 60), on(Q, 0, 0), off(3 * Q, 0, 60), off(0, 0, 0)));
+
+		assertEquals(Arrays.asList("0:1 [60]"), beats(song, 0, 0));
+	}
+
+	@Test
 	public void transposesNotes() throws Exception {
 		MidiSettings settings = unquantized();
 		settings.setTranspose(12);
@@ -279,6 +303,23 @@ public class TestMidiSongReader {
 	}
 
 	@Test
+	public void keepsTheLastOfTwoVolumesAtTheSameTick() throws Exception {
+		TGSong song = read(unquantized(), track(
+				control(0, 0, VOLUME, 100), control(0, 0, VOLUME, 0), on(0, 0, 60), off(Q, 0, 60)));
+
+		assertEquals(Arrays.asList("1 '#1' program 0 volume 0 balance 64 bank 0 gm 0/0"), channels(song));
+	}
+
+	// MIDI channel 1 is used first, so the route starts on it
+	@Test
+	public void routesChannelsInTheOrderTheyAreFirstUsed() throws Exception {
+		TGSong song = read(unquantized(), track(
+				on(0, 1, 64), program(0, 0, 25), on(0, 0, 60), off(Q, 1, 64), off(0, 0, 60)));
+
+		assertEquals(Arrays.asList("1 '#1' program 0 volume 127 balance 64 bank 0 gm 1/0"), channels(song));
+	}
+
+	@Test
 	public void ignoresChannelWithoutNotes() throws Exception {
 		TGSong song = read(unquantized(), track(program(0, 5, 25), on(0, 0, 60), off(Q, 0, 60)));
 
@@ -338,6 +379,16 @@ public class TestMidiSongReader {
 				tuning("six strings spread over a narrow range", 10, 70, 35, 30, 25, 20, 15, 10),
 				// (100 - 25 - 10) / 6 is over 5: 7 strings (100 - 25 - 10) / 7 = 9 semitones apart
 				tuning("seven strings spread over a wide range", 10, 100, 64, 55, 46, 37, 28, 19, 10));
+	}
+
+	@Test
+	public void tunesTrackFromItsTransposedNotes() throws Exception {
+		MidiSettings settings = unquantized();
+		settings.setTranspose(-12);
+		TGSong song = read(tunings(), settings, track(on(0, 0, 45), off(Q, 0, 45)));
+
+		// key 33 is below the guitar's lowest string: the bass covers it
+		assertEquals(Arrays.asList(43, 38, 33, 28), strings(song.getTrack(0)));
 	}
 
 	private DynamicTest tuning(String name, int lowest, int highest, Integer... strings) {
