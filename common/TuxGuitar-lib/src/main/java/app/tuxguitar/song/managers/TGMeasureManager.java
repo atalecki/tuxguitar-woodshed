@@ -672,31 +672,29 @@ public class TGMeasureManager {
 
 	public void moveOutOfBoundsBeatsToNewMeasure(TGMeasure measure, boolean newMeasureAlsoForRestBeats ){
 		List<TGBeat> beats = new ArrayList<TGBeat>();
-		long mStart = measure.getStart();
-		long mLength = measure.getLength();
-		for( int i = 0; i < measure.countBeats() ; i ++ ){
-			TGBeat beat = measure.getBeat( i );
-			if( beat.getStart() < mStart || beat.getStart() >= mStart + mLength ){
+		for( TGBeat beat : measure.getBeats() ){
+			if( isOutOfBounds(measure, beat) ){
 				beats.add( beat );
 			}
-			else{
-				long bStart = beat.getStart();
-				for( int v = 0 ; v < beat.countVoices() ; v ++ ){
-					TGVoice voice = beat.getVoice( v );
-					long vDuration = voice.getDuration().getTime();
-					if(!voice.isEmpty() && (bStart + vDuration) > (mStart + mLength) ){
-						beats.add( beat );
-					}
-				}
+		}
+		for( TGBeat beat : beats ){
+			this.locateBeat(beat, measure.getTrack(), newMeasureAlsoForRestBeats);
+		}
+	}
+
+	// whether the beat starts out of the measure, or one of its voices lasts past the measure end
+	private boolean isOutOfBounds(TGMeasure measure, TGBeat beat){
+		long mEnd = measure.getStart() + measure.getLength();
+		if( beat.getStart() < measure.getStart() || beat.getStart() >= mEnd ){
+			return true;
+		}
+		for( int v = 0 ; v < beat.countVoices() ; v ++ ){
+			TGVoice voice = beat.getVoice( v );
+			if( !voice.isEmpty() && (beat.getStart() + voice.getDuration().getTime()) > mEnd ){
+				return true;
 			}
 		}
-		while( !beats.isEmpty() ){
-			TGBeat beat = beats.get( 0 );
-			this.detachBeat(beat);
-			this.locateBeat(beat, measure.getTrack(), newMeasureAlsoForRestBeats);
-
-			beats.remove(0);
-		}
+		return false;
 	}
 
 	public boolean moveBeatsInMeasurePrecise(TGMeasure measure,long preciseStart,long thePreciseMove, TGDuration fillDuration){
