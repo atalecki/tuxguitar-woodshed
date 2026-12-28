@@ -66,4 +66,12 @@ public class TestRecordingVeto {
 
 		assertEquals(List.of("edit.a", TGSetPunchRangeAction.NAME, "edit.b"), refused("edit.a", TGSetPunchRangeAction.NAME, "view.c", "edit.b"));
 	}
+
+	@Test
+	public void duringARecordingNoTrackIsAddedToRecord() throws Exception {
+		TGRecordingVeto.getInstance(context);
+		TGAudioSession.getInstance(context).setRecording(true);
+
+		assertEquals(List.of(TGAddRecordTrackAction.NAME), refused(TGAddRecordTrackAction.NAME));
+	}
 }

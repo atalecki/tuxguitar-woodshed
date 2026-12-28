@@ -20,7 +20,7 @@ import app.tuxguitar.editor.TuxGuitarMessages;
 class TestStatusHint {
 
 	private static final String PRACTICE = "Interleaved practice";
-	private static final TGRecordConditions NOTHING = new TGRecordConditions(PRACTICE, false, false, false);
+	private static final TGRecordConditions NOTHING = new TGRecordConditions(PRACTICE, false, false, false, true);
 
 	private long now = 1000;
 	private TGRecordConditions conditions = NOTHING;
@@ -78,21 +78,29 @@ class TestStatusHint {
 	// as soon as its cause no longer holds, though another refusal does
 	@Test
 	void aRefusalIsToldUntilItsCauseNoLongerHolds() {
-		String ended = this.refusedThen(TGRecordRefusal.PRACTICE, new TGRecordConditions(null, false, false, false));
-		String armed = this.refusedThen(TGRecordRefusal.NO_ARMED_TRACK, new TGRecordConditions(PRACTICE, true, false, false));
-		String port = this.refusedThen(TGRecordRefusal.MIDI_PORT, new TGRecordConditions(PRACTICE, true, true, false));
-		String device = this.refusedThen(TGRecordRefusal.NO_DEVICE, new TGRecordConditions(PRACTICE, false, false, true));
+		String ended = this.refusedThen(TGRecordRefusal.PRACTICE, new TGRecordConditions(null, false, false, false, true));
+		String armed = this.refusedThen(TGRecordRefusal.NO_ARMED_TRACK, new TGRecordConditions(PRACTICE, true, false, false, true));
+		String port = this.refusedThen(TGRecordRefusal.MIDI_PORT, new TGRecordConditions(PRACTICE, true, true, false, true));
+		String device = this.refusedThen(TGRecordRefusal.NO_DEVICE, new TGRecordConditions(PRACTICE, false, false, true, true));
 		assertEquals("Interleaved practice is under way: stop it to record. | Woodshed Guitar is still loading Clean.nam"
 			+ " | Arm a track to record | Woodshed Guitar is still loading Clean.nam"
 			+ " | Choose the TuxGuitar Synthesizer as the MIDI Port to record | Woodshed Guitar is still loading Clean.nam"
 			+ " | Choose an audio device to record | Woodshed Guitar is still loading Clean.nam", String.join(" | ", ended, armed, port, device));
 	}
 
+	// a device without an input to record from is told apart from no device
+	@Test
+	void aDeviceWithoutAnInputIsToldUntilItHasOne() {
+		this.conditions = new TGRecordConditions(null, true, true, true, false);
+		assertEquals("Choose an input device to record from | Woodshed Guitar is still loading Clean.nam",
+			this.refusedThen(TGRecordRefusal.NO_INPUT, new TGRecordConditions(null, true, true, true, true)));
+	}
+
 	// while its cause holds, though another no longer does
 	@Test
 	void aRefusalWhoseCauseHoldsIsToldOn() {
 		assertEquals("Choose the TuxGuitar Synthesizer as the MIDI Port to record | Choose the TuxGuitar Synthesizer as the MIDI Port to record",
-			this.refusedThen(TGRecordRefusal.MIDI_PORT, new TGRecordConditions(null, true, false, true)));
+			this.refusedThen(TGRecordRefusal.MIDI_PORT, new TGRecordConditions(null, true, false, true, true)));
 	}
 
 	// a default instrument that did not play is told before the loading hint, a refusal before both

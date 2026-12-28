@@ -61,9 +61,9 @@ class TestAudioStatus {
 	}
 
 	@Test
-	void withoutAnArmedTrackItCannotRecord() {
+	void withoutAnArmedTrackItCanRecordAsRecordArmsOne() {
 		device();
-		assertEquals("audio.status.not-recording", status());
+		assertEquals("audio.status.not-recording record", status());
 	}
 
 	// the MIDI Port does not grey Record out: with a device and an armed track it can record while the TuxGuitar
