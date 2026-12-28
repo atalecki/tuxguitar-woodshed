@@ -12,6 +12,7 @@ import app.tuxguitar.app.action.listener.cache.controller.TGUpdateItemsControlle
 import app.tuxguitar.app.action.listener.cache.controller.TGUpdateMeasureController;
 import app.tuxguitar.app.action.listener.cache.controller.TGUpdateSongController;
 import app.tuxguitar.audio.action.TGAddAudioTrackAction;
+import app.tuxguitar.audio.action.TGAddRecordTrackAction;
 import app.tuxguitar.audio.action.TGAddVst3EffectAction;
 import app.tuxguitar.audio.action.TGArmTrackAction;
 import app.tuxguitar.audio.action.TGChooseGeneralMidiAction;
@@ -68,6 +69,8 @@ final class TGAudioActions {
 		TGUndoableActionController channel = new TGUndoableOnSuccess(new TGUndoableModifyChannelController());
 		map(context, new TGRecordAction(context), new TGUpdateSongController(), new TGUndoableRecordingController());
 		map(context, new TGAddAudioTrackAction(context), new TGUpdateAddedTrackController(), new TGUndoableAddTrackController());
+		// the caret stays on the tab being played
+		map(context, new TGAddRecordTrackAction(context), new TGUpdateSongController(), new TGUndoableAddTrackController());
 		map(context, new TGSetInputChannelsAction(context), new TGUpdateItemsController(), channel);
 		map(context, new TGSetPluginStateAction(context), new TGUpdateItemsController(), TGSoundChainUndo.controller(TGSetPluginStateAction.NAME));
 		map(context, new TGArmTrackAction(context), new TGUpdateItemsController(), null);

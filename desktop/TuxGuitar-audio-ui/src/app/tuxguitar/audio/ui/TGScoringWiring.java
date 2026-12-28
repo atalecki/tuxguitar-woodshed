@@ -5,7 +5,6 @@ import app.tuxguitar.audio.scoring.TGScoringSettings;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.TGSynchronizer;
-import app.tuxguitar.util.configuration.TGConfigManager;
 
 /**
  * Scoring on the desktop, set up at startup: takes are heard and judged on a thread of their own, one job after
@@ -28,14 +27,8 @@ final class TGScoringWiring {
 		TGTakeScoring scoring = TGTakeScoring.getInstance(context);
 		scoring.setQuestion(new TGScoringQuestionDialog(context));
 		scoring.setOffer(new TGDetectorDownloadDialog(context));
-		TGConfigManager config = TGAudioPlugin.config(context);
-		scoring.setRemembered(settings -> remember(config, settings));
-		queue.start(TGScoringSettings.read(config), () -> {
+		scoring.setRemembered(settings -> TGAudioPlugin.keep(context, settings::write));
+		queue.start(TGScoringSettings.read(TGAudioPlugin.config(context)), () -> {
 		});
-	}
-
-	private static void remember(TGConfigManager config, TGScoringSettings settings) {
-		settings.write(config);
-		config.save();
 	}
 }

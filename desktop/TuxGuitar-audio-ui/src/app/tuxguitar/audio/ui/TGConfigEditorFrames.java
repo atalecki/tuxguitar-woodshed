@@ -22,6 +22,8 @@ final class TGConfigEditorFrames implements TGEditorFrames {
 	}
 
 	public void put(String classId, String frame) {
+		// the module's other settings may have been kept since
+		this.config.load();
 		this.config.setValue(KEY + classId, frame);
 		this.config.save();
 	}

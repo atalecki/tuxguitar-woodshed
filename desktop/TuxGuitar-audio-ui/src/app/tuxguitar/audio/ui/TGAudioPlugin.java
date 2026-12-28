@@ -3,6 +3,7 @@ package app.tuxguitar.audio.ui;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import app.tuxguitar.app.TuxGuitar;
@@ -62,6 +63,7 @@ public class TGAudioPlugin implements TGPlugin {
 		TGLiveAudio audio = TGLiveAudio.install(context, TGActionAdapterManager.getInstance(context).getDisableOnPlayInterceptor()::containsActionId);
 		TGAudioActions.map(context);
 		TGScoringWiring.install(context);
+		TGRecordWiring.install(context);
 		audio.load(TGLiveAudio.nativeFolder(System.getProperties()));
 		open(context, TGAudioSettings.read(config(context)));
 		TGDefaultInstrumentSource.install(context).use(TGDefaultInstruments.read(config(context)));
@@ -86,6 +88,13 @@ public class TGAudioPlugin implements TGPlugin {
 
 	static TGConfigManager config(TGContext context) {
 		return new TGConfigManager(context, MODULE_ID);
+	}
+
+	// settings of the module kept at once: read again first, as its others may have been kept since startup
+	static void keep(TGContext context, Consumer<TGConfigManager> written) {
+		TGConfigManager config = config(context);
+		written.accept(config);
+		config.save();
 	}
 
 	// the devices of the settings; the log says why there is none

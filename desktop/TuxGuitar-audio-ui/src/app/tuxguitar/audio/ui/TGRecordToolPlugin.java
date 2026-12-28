@@ -1,19 +1,17 @@
 package app.tuxguitar.audio.ui;
 
-import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.app.TuxGuitar;
+import app.tuxguitar.app.action.impl.transport.TGTransportStopAction;
+import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.TGAudioStatus;
-import app.tuxguitar.audio.action.TGRecordAction;
-import app.tuxguitar.audio.action.TGScoreRecordingAction;
+import app.tuxguitar.audio.TGRecordStart;
 import app.tuxguitar.editor.action.TGActionProcessor;
-import app.tuxguitar.thread.TGThreadManager;
 import app.tuxguitar.util.TGContext;
 
 /**
- * Tools > Record: records the armed tracks from the caret, on a thread of its own (the action waits until the
- * recording ends: Stop, the end of the song or of the last loop pass, or the audio device stopping); then, its undo
- * step kept, scores the takes it made (TGScoreRecordingAction, on the UI thread: it does nothing with scoring my takes
- * off).
+ * Tools > Record, the tool bar's Record button and the Recording window's: records from the caret, setting up a track
+ * when none is armed, until Stop, the end of the song or of the last loop pass, or the audio device stopping
+ * (TGRecordStart); run while it records, it stops.
  */
 public class TGRecordToolPlugin extends TGAudioToolPlugin {
 
@@ -21,28 +19,25 @@ public class TGRecordToolPlugin extends TGAudioToolPlugin {
 		super("audio.record");
 	}
 
-	// greyed unless a recording can start (a device, an armed track, none under way)
+	// greyed unless a recording can start (a device, none under way, no practice session)
 	protected boolean isEnabled(TGContext context) {
 		return TGAudioStatus.of(context).canRecord();
+	}
+
+	protected boolean isActive(TGContext context) {
+		return TGAudioSession.getInstance(context).isRecording();
 	}
 
 	protected void doAction(TGContext context) {
 		record(context);
 	}
 
-	// what Record does, from this item and the Recording window
+	// what Record does, from this item, the tool bar's button and the Recording window
 	static void record(TGContext context) {
-		TGActionProcessor processor = new TGActionProcessor(context, TGRecordAction.NAME);
-		processor.setAttribute(TGRecordAction.ATTRIBUTE_START, TuxGuitar.getInstance().getTablatureEditor().getTablature().getCaret().getPosition());
-		TGActionContext recording = processor.createActionContext();
-		processor.setOnFinish(() -> score(context, recording));
-		TGThreadManager.getInstance(context).start(() -> processor.processOnCurrentThread(recording));
-	}
-
-	// the takes the recording made, scored (the action runs on the UI thread)
-	private static void score(TGContext context, TGActionContext recording) {
-		TGActionProcessor scoring = new TGActionProcessor(context, TGScoreRecordingAction.NAME);
-		scoring.setAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES, recording.getAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES));
-		scoring.processOnCurrentThread();
+		if (TGAudioSession.getInstance(context).isRecording()) {
+			new TGActionProcessor(context, TGTransportStopAction.NAME).process();
+		} else {
+			TGRecordStart.getInstance(context).press(TuxGuitar.getInstance().getTablatureEditor().getTablature().getCaret().getPosition());
+		}
 	}
 }
