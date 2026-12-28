@@ -127,6 +127,20 @@ public class TestMidiSongReader {
 	}
 
 	@Test
+	public void restartsNoteEndedByANoteOnWithoutVelocityAtTheSameTick() throws Exception {
+		TGSong song = read(unquantized(), track(on(0, 0, 60), on(Q, 0, 60), noteOn(0, 0, 60, 0), off(Q, 0, 60)));
+
+		assertEquals(Arrays.asList("0:4 [60]", "960:4 [60]", "1920:2 rest"), beats(song, 0, 0));
+	}
+
+	@Test
+	public void readsTheSoftestNote() throws Exception {
+		TGSong song = read(unquantized(), track(noteOn(0, 0, 60, 1), off(4 * Q, 0, 60)));
+
+		assertEquals(Arrays.asList("0:1 [60]"), beats(song, 0, 0));
+	}
+
+	@Test
 	public void continuesNoteStartedAgainWithoutNoteOff() throws Exception {
 		TGSong song = read(unquantized(), track(on(0, 0, 60), on(2 * Q, 0, 60), off(2 * Q, 0, 60)));
 
@@ -140,6 +154,13 @@ public class TestMidiSongReader {
 		TGSong song = read(unquantized(), track(on(0, 0, 60), on(0, 1, 60), off(2 * Q, 0, 60), off(2 * Q, 1, 60)));
 
 		assertEquals(Arrays.asList("0:2 [60]", "1920:2 rest"), beats(song, 0, 0));
+	}
+
+	@Test
+	public void readsKeyOne() throws Exception {
+		TGSong song = read(unquantized(), track(on(0, 0, 1), off(4 * Q, 0, 1)));
+
+		assertEquals(Arrays.asList("0:1 [1]"), beats(song, 0, 0));
 	}
 
 	// looks wrong: key 0 is a valid MIDI note, but it is dropped
