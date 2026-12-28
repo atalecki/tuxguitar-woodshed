@@ -31,34 +31,36 @@ public class TGChangeTiedNoteAction extends TGActionBase {
 		TGMeasure measure = ((TGMeasure) context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_MEASURE));
 		TGString string = ((TGString) context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_STRING));
 		Integer velocity = ((Integer) context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_VELOCITY));
-		TGNote previousNoteForTie = null;
 
 		if( note != null ){
 			songManager.getMeasureManager().changeTieNote(note);
-			previousNoteForTie = songManager.getTrackManager().getPreviousNoteForTie(note);
-		} else {
-			// try to create a new note
-			boolean isValid = songManager.isFreeEditionMode(measure);
-			if (!isValid) {
-				// is there a note to be tied to?
-				isValid = (songManager.getTrackManager().getPreviousNoteForTie(voice, string.getNumber(), null) != null);
-			}
-			if (isValid) {
-				note = songManager.getFactory().newNote();
-				note.setValue(0);
-				note.setVelocity(velocity);
-				note.setString(string.getNumber());
-				note.setTiedNote(true);
-	
-				TGDuration noteDuration = songManager.getFactory().newDuration();
-				noteDuration.copyFrom(duration);
-	
-				previousNoteForTie = setTiedNoteValue(songManager, measure, beat, voice, note);
-	
-				songManager.getMeasureManager().addNote(beat, note, noteDuration, voice.getIndex());
-			}
+			copyHarmonic(songManager, songManager.getTrackManager().getPreviousNoteForTie(note), note);
+		} else if( canAddTiedNote(songManager, measure, voice, string) ){
+			note = songManager.getFactory().newNote();
+			note.setValue(0);
+			note.setVelocity(velocity);
+			note.setString(string.getNumber());
+			note.setTiedNote(true);
+
+			TGDuration noteDuration = songManager.getFactory().newDuration();
+			noteDuration.copyFrom(duration);
+
+			TGNote previousNoteForTie = setTiedNoteValue(songManager, measure, beat, voice, note);
+
+			songManager.getMeasureManager().addNote(beat, note, noteDuration, voice.getIndex());
+			copyHarmonic(songManager, previousNoteForTie, note);
 		}
-		if ((note != null) && !songManager.isFreeEditionMode(note.getVoice().getBeat().getMeasure()) && note.isTiedNote()
+	}
+
+	// unless in free edition mode, there has to be a note to be tied to
+	private boolean canAddTiedNote(TGSongManager songManager, TGMeasure measure, TGVoice voice, TGString string){
+		return songManager.isFreeEditionMode(measure)
+				|| songManager.getTrackManager().getPreviousNoteForTie(voice, string.getNumber(), null) != null;
+	}
+
+	// a tied note takes the harmonic of the note it is tied to, if any
+	private void copyHarmonic(TGSongManager songManager, TGNote previousNoteForTie, TGNote note){
+		if (!songManager.isFreeEditionMode(note.getVoice().getBeat().getMeasure()) && note.isTiedNote()
 				&& (previousNoteForTie != null) && previousNoteForTie.getEffect().isHarmonic()) {
 			note.getEffect().setHarmonic(previousNoteForTie.getEffect().getHarmonic().clone(songManager.getFactory()));
 		}
