@@ -257,6 +257,14 @@ public class TestSequenceParserNotes {
 		assertEquals(events(note(960, 1920, 59, 95, 2, 0), note(3840, 4800, 64), note(4800, 5760, 66, 70, 1, 0)), song.notes());
 	}
 
+	@Test
+	public void noteAfterAHammerIsSofterEvenWithABeatOnAnotherStringBetween() {
+		song.quarter(1, 0).getEffect().setHammer(true);
+		song.note(4, TGDuration.QUARTER, 2, 0);
+		song.note(8, TGDuration.QUARTER, 1, 2);
+		assertEquals(events(note(960, 1920, 64), note(1920, 2880, 59, 95, 2, 0), note(2880, 3840, 66, 70, 1, 0)), song.notes());
+	}
+
 	// played from the second measure, whose first note is a hammer
 	@Test
 	public void noteAfterAHammerInTheFirstMeasurePlayedIsSofter() {
