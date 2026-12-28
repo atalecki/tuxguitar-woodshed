@@ -387,6 +387,19 @@ public class TestScreenLayout {
 		assertEquals(-1, horizontal.getMeasureLineNumber(0));
 	}
 
+	@Test
+	public void aClearedSongHasNoSizeAndNoMeasureToScrollFrom() {
+		TGLayout vertical = paint(new TGLayoutVertical(controller(), TAB), area(0, 0, 400, 2000));
+		TGLayout horizontal = paint(new TGLayoutHorizontal(controller(), TAB), area(0, 0, 400, 2000));
+		String scrollsBefore = vertical.getTimeToNextScrollMs(0) + " " + horizontal.getTimeToNextScrollMs(0);
+
+		harness.song.clear();
+
+		assertEquals("10000 2000", scrollsBefore);
+		assertEquals("size=10.0x5.0 lines=[] scroll=[] calls=0\n", describe(paint(vertical, area(0, 0, 400, 2000))));
+		assertEquals("size=0.0x5.0 lines=[] scroll=[] calls=0\n", describe(paint(horizontal, area(0, 0, 400, 2000))));
+	}
+
 	private float checkScale(int style, float scoreLineSpacing, float stringSpacing) {
 		TGLayoutStyles styles = new LayoutHarness.TestLayoutStyles();
 		styles.setScoreLineSpacing(scoreLineSpacing);
