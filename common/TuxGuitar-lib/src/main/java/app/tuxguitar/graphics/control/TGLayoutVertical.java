@@ -128,15 +128,7 @@ public class TGLayoutVertical extends TGLayout{
 	private void updateTimeToScroll() {
 		this.timeToNextScrollMs.clear();
 		
-		TGTrackImpl track = null;
-		int number = getComponent().getTrackSelection();
-		Iterator<TGTrack> tracks = getSong().getTracks();
-		while(tracks.hasNext()){
-			TGTrackImpl nextTrack = (TGTrackImpl) tracks.next();
-			if(number < 0 || nextTrack.getNumber() == number){
-				track = nextTrack;
-			}
-		}
+		TGTrackImpl track = getLastShownTrack();
 		if (track == null) return;
 		int measureCount = getSong().countMeasureHeaders();
 		float lastLineY = ((TGMeasureImpl)track.getMeasure(measureCount-1)).getPosY();

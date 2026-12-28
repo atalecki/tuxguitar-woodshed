@@ -46,6 +46,17 @@ public class TestTablatureNotePainting {
 	}
 
 	@Test
+	public void theSpacingOfTheBeatShiftsTheFretToTheRight() {
+		TGNoteImpl note = note(0);
+		paint(note, TAB);
+		harness.painter.clear();
+
+		note.paintTablatureNote(harness.layout(), harness.painter, 0, 0, 10);
+
+		assertEquals("[drawString '5' 55.0 40.0]", harness.painter.callsStartingWith("drawString").toString());
+	}
+
+	@Test
 	public void aTiedNoteIsTiedFromTheLastEarlierNoteOnItsString() {
 		note(0);
 		harness.note(1 * QUARTER, TGDuration.QUARTER, 0, 2, 7);

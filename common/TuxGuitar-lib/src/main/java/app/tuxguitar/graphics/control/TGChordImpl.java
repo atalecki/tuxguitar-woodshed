@@ -286,7 +286,6 @@ public class TGChordImpl extends TGChord {
 		painter.closePath();
 		painter.setForeground(getColor());
 
-		//dibujo las cuerdas
 		float x = fromX + getStringSpacing();
 		float y = fromY + getFretSpacing();
 
@@ -296,7 +295,14 @@ public class TGChordImpl extends TGChord {
 			painter.drawString(firstFretString, fromX + (getFirstFretSpacing() - painter.getFMWidth(firstFretString)), (y + ((getFretSpacing() / 2f) + painter.getFMMiddleLine())));
 			x += getFirstFretSpacing();
 		}
+		paintStringLines(painter, x, y);
+		paintFretLines(painter, x, y);
+		for(int i = 0;i < getStrings().length;i++){
+			paintStringNote(painter, i, x, y, fromY);
+		}
+	}
 
+	private void paintStringLines(UIPainter painter, float x, float y){
 		painter.initPath();
 		painter.setAntialias(false);
 		for(int i = 0;i < getStrings().length;i++){
@@ -308,8 +314,9 @@ public class TGChordImpl extends TGChord {
 			painter.lineTo(x2,y2);
 		}
 		painter.closePath();
+	}
 
-		//dibujo las cegillas
+	private void paintFretLines(UIPainter painter, float x, float y){
 		painter.initPath();
 		painter.setAntialias(false);
 		for(int i = 0;i < MAX_FRETS;i++){
@@ -321,32 +328,32 @@ public class TGChordImpl extends TGChord {
 			painter.lineTo(x2,y2);
 		}
 		painter.closePath();
+	}
 
-		//dibujo las notas
-		for(int i = 0;i < getStrings().length;i++){
-			int fret = getFretValue(i);
-			float noteX = x + ((getStringSpacing() * (countStrings() - 1)) - (getStringSpacing() * i));
-			if( fret < 0){
-				painter.initPath();
-				painter.moveTo((noteX - (getNoteSize() / 2)), fromY);
-				painter.lineTo((noteX + (getNoteSize() / 2)), fromY + getNoteSize());
-				painter.moveTo((noteX + (getNoteSize() / 2)), fromY);
-				painter.lineTo((noteX - (getNoteSize() / 2)), fromY + getNoteSize());
-				painter.closePath();
-			}
-			else if(fret == 0){
-				painter.initPath();
-				painter.addCircle(noteX, (fromY + (getNoteSize() / 2)), getNoteSize());
-				painter.closePath();
-			}
-			else{
-				painter.setBackground(isTonicFret(i, fret) ? getTonicColor() : getNoteColor());
-				painter.initPath(UIPainter.PATH_FILL);
-				fret -= (getFirstFret() - 1);
-				float noteY = y + ((getFretSpacing() * fret) - (getFretSpacing() / 2 ));
-				painter.addCircle(noteX, noteY, (getNoteSize() + 1));
-				painter.closePath();
-			}
+	// above the grid (at topY) a cross for a string not played or a circle for an open one, else a dot in the grid (from x, y on)
+	private void paintStringNote(UIPainter painter, int stringIndex, float x, float y, float topY){
+		int fret = getFretValue(stringIndex);
+		float noteX = x + ((getStringSpacing() * (countStrings() - 1)) - (getStringSpacing() * stringIndex));
+		if( fret < 0){
+			painter.initPath();
+			painter.moveTo((noteX - (getNoteSize() / 2)), topY);
+			painter.lineTo((noteX + (getNoteSize() / 2)), topY + getNoteSize());
+			painter.moveTo((noteX + (getNoteSize() / 2)), topY);
+			painter.lineTo((noteX - (getNoteSize() / 2)), topY + getNoteSize());
+			painter.closePath();
+		}
+		else if(fret == 0){
+			painter.initPath();
+			painter.addCircle(noteX, (topY + (getNoteSize() / 2)), getNoteSize());
+			painter.closePath();
+		}
+		else{
+			painter.setBackground(isTonicFret(stringIndex, fret) ? getTonicColor() : getNoteColor());
+			painter.initPath(UIPainter.PATH_FILL);
+			fret -= (getFirstFret() - 1);
+			float noteY = y + ((getFretSpacing() * fret) - (getFretSpacing() / 2 ));
+			painter.addCircle(noteX, noteY, (getNoteSize() + 1));
+			painter.closePath();
 		}
 	}
 
@@ -364,10 +371,13 @@ public class TGChordImpl extends TGChord {
 		}
 		int firstFret = (zero && maximum < MAX_FRETS)?1:minimum;
 		setFirstFret( Math.max(firstFret,1) );
-		// delete notes if out of the grid
+		this.deleteNotesBelowGrid();
+	}
+
+	private void deleteNotesBelowGrid(){
 		for (int i = 0; i < getStrings().length; i++) {
 			int fretValue = getFretValue(i);
-			if (fretValue - firstFret >= MAX_FRETS-1) {
+			if (fretValue - getFirstFret() >= MAX_FRETS-1) {
 				getStrings()[i] = -1;
 			}
 		}

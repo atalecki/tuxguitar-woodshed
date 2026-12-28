@@ -39,13 +39,7 @@ public class TestChangeNoteAction {
 		fixture.caret(first, 3);
 		fixture.actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_POSITION, third.getStart());
 		fixture.actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_VELOCITY, VELOCITY);
-		fixture.actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_DURATION, duration(TGDuration.QUARTER));
-	}
-
-	private TGDuration duration(int value) {
-		TGDuration duration = fixture.songManager.getFactory().newDuration();
-		duration.setValue(value);
-		return duration;
+		fixture.actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_DURATION, fixture.duration(TGDuration.QUARTER));
 	}
 
 	private String changeNote(int fret) {
@@ -146,7 +140,7 @@ public class TestChangeNoteAction {
 	@Test
 	public void inFreeEditionModeTheCaretBeatTakesTheDuration() {
 		freeEditionMode();
-		fixture.actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_DURATION, duration(TGDuration.HALF));
+		fixture.actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_DURATION, fixture.duration(TGDuration.HALF));
 
 		changeNote(5);
 

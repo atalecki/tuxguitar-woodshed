@@ -59,19 +59,27 @@ public class TGMusicKeyUtils {
 
 	private static boolean naturalNote[] = new boolean[] {true, false, true, false, true, true, false, true, false, true, false, true};
 
+	private static boolean isMidiNote(int midiNote) {
+		return midiNote >= MIN_MIDI_NOTE && midiNote <= MAX_MIDI_NOTE;
+	}
+
+	private static boolean isKeySignature(int keySignature) {
+		return keySignature >= 0 && keySignature <= 14;
+	}
+
 	// ----- "default" note name and octave: without considering keySignature -------
 
 	// midi note name, without octave, sharp alterations
 	// e.g. 70 -> "A#"
 	public static String sharpNoteName(int midiNote) {
-		if (midiNote < MIN_MIDI_NOTE || midiNote > MAX_MIDI_NOTE) return null;
+		if (!isMidiNote(midiNote)) return null;
 		return sharpKeyNames[midiNote % 12];
 	}
 
 	// midi note name, without octave, flat alterations
 	// e.g. 70 -> "Bb"
 	public static String flatNoteName(int midiNote) {
-		if (midiNote < MIN_MIDI_NOTE || midiNote > MAX_MIDI_NOTE) return null;
+		if (!isMidiNote(midiNote)) return null;
 		return flatKeyNames[midiNote % 12];
 	}
 
@@ -84,7 +92,7 @@ public class TGMusicKeyUtils {
 	// midi note name, with octave, sharp alterations
 	// e.g. 70 -> "A#4"
 	public static String sharpNoteFullName(int midiNote) {
-		if (midiNote < MIN_MIDI_NOTE || midiNote > MAX_MIDI_NOTE) return null;
+		if (!isMidiNote(midiNote)) return null;
 		return sharpNoteName(midiNote) + String.valueOf(noteOctave(midiNote));
 	}
 
@@ -99,16 +107,16 @@ public class TGMusicKeyUtils {
 	// midi note name, with octave, considering key signature
 	// e.g. 70 -> "A#4" if key signature = 0 or n sharps / -> "Gb4" if key signature = 1 or n flats
 	public static String noteFullName(int midiNote, int keySignature) {
-		if (midiNote < MIN_MIDI_NOTE || midiNote > MAX_MIDI_NOTE) return null;
-		if (keySignature<0 || keySignature>14) return null;
+		if (!isMidiNote(midiNote)) return null;
+		if (!isKeySignature(keySignature)) return null;
 		return noteName(midiNote, keySignature) + String.valueOf(noteOctave(midiNote, keySignature));
 	}
 
 	// midi note name, without octave, considering key signature
 	// e.g. 70 -> "A#" if key signature = 0 or n sharps / -> "Gb" if key signature = 1 or n flats
 	public static String noteName(int midiNote, int keySignature) {
-		if (midiNote < MIN_MIDI_NOTE || midiNote > MAX_MIDI_NOTE) return null;
-		if (keySignature<0 || keySignature>14) return null;
+		if (!isMidiNote(midiNote)) return null;
+		if (!isKeySignature(keySignature)) return null;
 		int alteration = noteAlteration(midiNote, keySignature);
 		String alterationString = alteration==SHARP ? "#" : (alteration == FLAT ? "b" : "");
 		return noteShortName(midiNote, keySignature) + alterationString;
@@ -117,16 +125,16 @@ public class TGMusicKeyUtils {
 	// midi note short name, without alteration, without octave, considering key signature
 	// e.g. 70 -> "A" if key signature = 0 or n sharps / -> "G" if key signature = 1 or n flats
 	public static String noteShortName(int midiNote, int keySignature) {
-		if (midiNote < MIN_MIDI_NOTE || midiNote > MAX_MIDI_NOTE) return null;
-		if (keySignature<0 || keySignature>14) return null;
+		if (!isMidiNote(midiNote)) return null;
+		if (!isKeySignature(keySignature)) return null;
 		return names[noteIndex(midiNote, keySignature)];
 	}
 
 	// midi note octave, considering keySignature
 	// because C4 == B#3, and Cb4 == B3
 	public static int noteOctave(int midiNote, int keySignature) {
-		if (midiNote < MIN_MIDI_NOTE || midiNote > MAX_MIDI_NOTE) return 0;
-		if (keySignature < 0 || keySignature > 14) return 0;
+		if (!isMidiNote(midiNote)) return 0;
+		if (!isKeySignature(keySignature)) return 0;
 
 		int octave = (midiNote/12) - 1;
 		// B#?
@@ -142,7 +150,7 @@ public class TGMusicKeyUtils {
 
 	// midi note index, considering keySignature
 	public static int noteIndex(int midiNote, int keySignature) {
-		if (keySignature<0 || keySignature>14) return 0;
+		if (!isKeySignature(keySignature)) return 0;
 		return tableIndex[indexKeySignature[keySignature]][midiNote%12];
 	}
 

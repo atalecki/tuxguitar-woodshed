@@ -32,22 +32,23 @@ public abstract class TGStroke {
 	}
 
 	public int getIncrementTime( TGBeat beat ){
-		long duration = 0;
-		if( this.value > 0 ){
-			for(int v = 0; v < beat.countVoices(); v ++){
-				TGVoice voice = beat.getVoice( v );
-				if( !voice.isEmpty() ){
-					long currentDuration = voice.getDuration().getTime();
-					if(duration == 0 || currentDuration < duration){
-						duration = ( currentDuration <= TGDuration.QUARTER_TIME ? currentDuration : TGDuration.QUARTER_TIME );
-					}
-				}
-			}
-			if( duration > 0 ){
-				return Math.round( ( ( duration / 8.0f ) * ( 4.0f / this.value ) ) );
+		if( this.value <= 0 ){
+			return 0;
+		}
+		return Math.round( ( ( getShortestTime(beat) / 8.0f ) * ( 4.0f / this.value ) ) );
+	}
+
+	// the time of the shortest voice of the beat, a quarter at most; 0 when every voice is empty
+	private static long getShortestTime( TGBeat beat ){
+		long shortest = 0;
+		for(int v = 0; v < beat.countVoices(); v ++){
+			TGVoice voice = beat.getVoice( v );
+			if( !voice.isEmpty() ){
+				long time = Math.min(voice.getDuration().getTime(), TGDuration.QUARTER_TIME);
+				shortest = ( shortest == 0 ? time : Math.min(shortest, time) );
 			}
 		}
-		return 0;
+		return shortest;
 	}
 
 	public TGStroke clone(TGFactory factory){

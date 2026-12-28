@@ -260,12 +260,7 @@ public class TGVoiceImpl extends TGVoice{
 		float scale = (lineSpacing / (score ? 9.0f : 10.0f));
 
 		this.placeSilence(score, lineSpacing, lineCount, scale);
-		for( int v = 0; v < getBeat().countVoices(); v ++){
-			TGVoiceImpl voice = getBeatImpl().getVoiceImpl( v );
-			if( v != getIndex() && !voice.isEmpty() ){
-				this.avoidVoice(layout, voice, lineSpacing);
-			}
-		}
+		this.avoidOtherVoices(layout, lineSpacing);
 		this.minY = this.silenceY;
 		this.maxY = (this.silenceY + this.silenceHeight);
 	}
@@ -296,6 +291,15 @@ public class TGVoiceImpl extends TGVoice{
 			case TGDuration.THIRTY_SECOND: return 24;
 			case TGDuration.SIXTY_FOURTH: return 28;
 			default: return 0;
+		}
+	}
+
+	private void avoidOtherVoices(TGLayout layout, float lineSpacing) {
+		for( int v = 0; v < getBeat().countVoices(); v ++){
+			TGVoiceImpl voice = getBeatImpl().getVoiceImpl( v );
+			if( v != getIndex() && !voice.isEmpty() ){
+				this.avoidVoice(layout, voice, lineSpacing);
+			}
 		}
 	}
 

@@ -1,5 +1,8 @@
 package app.tuxguitar.editor.action.note;
 
+import java.util.Collections;
+import java.util.List;
+
 import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.action.TGActionBase;
@@ -24,8 +27,6 @@ public class TGDeleteNoteOrRestAction extends TGActionBase {
 
 	protected void processAction(TGActionContext context){
 		TGNoteRange noteRange = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_NOTE_RANGE);
-		TGBeatRange beats = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_BEAT_RANGE);
-		TGBeat selectedBeat = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_BEAT);
 
 		if (noteRange!=null && !noteRange.isEmpty()) {
 			for (TGNote note : noteRange.getNotes()) {
@@ -35,19 +36,25 @@ public class TGDeleteNoteOrRestAction extends TGActionBase {
 				removeNote(context, measure, beat, voice, note.getString());
 			}
 		}
-		else if (beats!=null && !beats.isEmpty()) {
+		else {
 			TGVoice voice = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_VOICE);
 			TGString string = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_STRING);
-			for (TGBeat beat : beats.getBeats()) {
+			for (TGBeat beat : getSelectedBeats(context)) {
 				removeNote(context, beat.getMeasure(), beat, voice, string.getNumber());
 			}
 		}
-		else if (selectedBeat!=null) {
-			TGVoice voice = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_VOICE);
-			TGString string = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_STRING);
-			removeNote(context, selectedBeat.getMeasure(), selectedBeat, voice, string.getNumber());
-		}
 	}
+
+	// the beats of the selection, else the caret beat, if any
+	private List<TGBeat> getSelectedBeats(TGActionContext context) {
+		TGBeatRange beats = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_BEAT_RANGE);
+		if (beats!=null && !beats.isEmpty()) {
+			return beats.getBeats();
+		}
+		TGBeat caretBeat = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_BEAT);
+		return (caretBeat!=null ? Collections.singletonList(caretBeat) : Collections.emptyList());
+	}
+
 	private void removeNote(TGActionContext context, TGMeasure measure, TGBeat beat, TGVoice voice, int string) {
 		TGSongManager songManager = getSongManager(context);
 		TGMeasureManager measureManager = songManager.getMeasureManager();
