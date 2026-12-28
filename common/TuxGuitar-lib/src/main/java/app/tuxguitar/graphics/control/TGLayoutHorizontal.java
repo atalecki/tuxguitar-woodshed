@@ -81,21 +81,12 @@ public class TGLayoutHorizontal extends TGLayout{
 	private void updateTimeToScroll() {
 		this.timeToNextScrollMs.clear();
 		
-		TGTrackImpl track = null;
-		int number = getComponent().getTrackSelection();
-		Iterator<TGTrack> tracks = getSong().getTracks();
-		while(tracks.hasNext()){
-			TGTrackImpl nextTrack = (TGTrackImpl) tracks.next();
-			if(number < 0 || nextTrack.getNumber() == number){
-				track = nextTrack;
-			}
-		}
+		TGTrackImpl track = getLastShownTrack();
 		if (track == null) return;
 		int measureCount = getSong().countMeasureHeaders();
 		for (int measIndex = measureCount-1; measIndex>=0; measIndex--) {
-			this.timeToNextScrollMs.add(0,0);
 			TGMeasureImpl measure = (TGMeasureImpl)track.getMeasure(measIndex);
-			this.timeToNextScrollMs.set(0, measure.getHeader().getDurationInMs());
+			this.timeToNextScrollMs.add(0, measure.getHeader().getDurationInMs());
 		}
 	}
 
