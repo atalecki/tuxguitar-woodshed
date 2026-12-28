@@ -10,7 +10,7 @@ import app.tuxguitar.song.managers.MeasureFixture;
 
 /**
  * Pins small queries of the song models: the highest fret of a voice, beat, measure and track,
- * a channel parameter by index, the notes of a chord, and color equality.
+ * a channel parameter by index, the notes of a chord, the time a stroke takes between two strings, and color equality.
  */
 public class TestModelQueries {
 
@@ -71,6 +71,30 @@ public class TestModelQueries {
 		chord.addFretValue(2, 0);
 		chord.addFretValue(5, 1);
 		assertEquals(3, chord.countNotes());
+	}
+
+	@Test
+	public void aStrokeTakesAShareOfTheShortestVoiceUpToAQuarterBetweenTwoStrings() {
+		// an eighth of a quarter (960 ticks) for a stroke of value 4, half of that for a value of 8
+		assertEquals("120 60", strokeIncrement(4, TGDuration.QUARTER) + " " + strokeIncrement(8, TGDuration.QUARTER));
+		assertEquals("60 60", strokeIncrement(4, TGDuration.HALF, TGDuration.EIGHTH) + " " + strokeIncrement(4, TGDuration.EIGHTH, TGDuration.HALF));
+		assertEquals("120 120", strokeIncrement(4, TGDuration.WHOLE) + " " + strokeIncrement(4, TGDuration.WHOLE, TGDuration.HALF));
+	}
+
+	@Test
+	public void aStrokeWithoutValueOrOnABeatWithoutVoicesTakesNoTime() {
+		assertEquals("0 0", strokeIncrement(0, TGDuration.QUARTER) + " " + strokeIncrement(4));
+	}
+
+	// of a stroke of that value on a beat with a note of each duration, one per voice
+	private static int strokeIncrement(int strokeValue, int... durations) {
+		MeasureFixture fixture = new MeasureFixture();
+		TGBeat beat = fixture.beatAt(0);
+		for (int voiceIndex = 0; voiceIndex < durations.length; voiceIndex++) {
+			fixture.note(0, durations[voiceIndex], voiceIndex);
+		}
+		beat.getStroke().setValue(strokeValue);
+		return beat.getStroke().getIncrementTime(beat);
 	}
 
 	@Test
