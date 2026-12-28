@@ -1300,18 +1300,26 @@ public class TGMeasureManager {
 	private void cutLastVoiceAtMeasureEnd(TGMeasure measure, int voiceIndex) {
 		TGVoice voice = this.getLastVoice(measure.getBeats(), voiceIndex);
 		long measurePreciseEnd = getMeasurePreciseEnd(measure);
-		if (endsAfter(voice, measurePreciseEnd) && !endVoiceAt(voice, measurePreciseEnd)) {
+		if (voice != null && endsAfter(voice, measurePreciseEnd) && !endVoiceAt(voice, measurePreciseEnd)) {
 			this.removeVoice(voice);
 		}
 	}
 
-	// fills the measure after its last voice, removing the last voices until that is possible
+	// fills the measure after its last voice, removing the last voices until that is possible; a voice left without
+	// beats stays empty, and the measure gets the rests it then misses
 	private void completeVoiceUpToMeasureEnd(TGMeasure measure, int voiceIndex) {
 		TGVoice voice = this.getLastVoice(measure.getBeats(), voiceIndex);
-		while (getPreciseEnd(voice.getBeat(), voice.getDuration()) < getMeasurePreciseEnd(measure) && !fillAfterLastVoice(measure, voice)) {
+		while (voice != null && endsBefore(voice, getMeasurePreciseEnd(measure)) && !fillAfterLastVoice(measure, voice)) {
 			this.removeVoice(voice);
 			voice = this.getLastVoice(measure.getBeats(), voiceIndex);
 		}
+		if (voice == null) {
+			this.autoCompleteSilences(measure);
+		}
+	}
+
+	private boolean endsBefore(TGVoice voice, long preciseEnd) {
+		return getPreciseEnd(voice.getBeat(), voice.getDuration()) < preciseEnd;
 	}
 
 	// fills with rests if possible, else by increasing the duration of the voice; false when neither can be written
