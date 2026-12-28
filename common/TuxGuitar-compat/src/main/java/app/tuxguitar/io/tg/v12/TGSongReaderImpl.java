@@ -354,32 +354,36 @@ public class TGSongReaderImpl extends TGStream implements TGSongReader{
 				if(((header & (BEAT_HAS_VOICE_CHANGES << shift)) != 0)){
 					data.getVoice(i).setFlags( readHeader() );
 				}
-
-				int flags = data.getVoice(i).getFlags();
-
-				//leo la duracion
-				if(((flags & VOICE_NEXT_DURATION) != 0)){
-					readDuration(data.getVoice(i).getDuration());
-				}
-
-				//leo las notas
-				if(((flags & VOICE_HAS_NOTES) != 0)){
-					readNotes(beat.getVoice(i), data);
-				}
-
-				//leo la direccion
-				if(((flags & VOICE_DIRECTION_UP) != 0)){
-					beat.getVoice(i).setDirection( TGVoice.DIRECTION_UP );
-				}
-				else if(((flags & VOICE_DIRECTION_DOWN) != 0)){
-					beat.getVoice(i).setDirection( TGVoice.DIRECTION_DOWN );
-				}
-				beat.getVoice(i).getDuration().copyFrom(data.getVoice(i).getDuration());
-				data.getVoice(i).setStart(data.getVoice(i).getStart() + beat.getVoice(i).getDuration().getTime());
-
-				beat.getVoice(i).setEmpty(false);
+				readVoice(beat.getVoice(i), data);
 			}
 		}
+	}
+
+	private void readVoice(TGVoice voice, TGBeatData data){
+		TGVoiceData voiceData = data.getVoice(voice.getIndex());
+		int flags = voiceData.getFlags();
+
+		//leo la duracion
+		if(((flags & VOICE_NEXT_DURATION) != 0)){
+			readDuration(voiceData.getDuration());
+		}
+
+		//leo las notas
+		if(((flags & VOICE_HAS_NOTES) != 0)){
+			readNotes(voice, data);
+		}
+
+		//leo la direccion
+		if(((flags & VOICE_DIRECTION_UP) != 0)){
+			voice.setDirection( TGVoice.DIRECTION_UP );
+		}
+		else if(((flags & VOICE_DIRECTION_DOWN) != 0)){
+			voice.setDirection( TGVoice.DIRECTION_DOWN );
+		}
+		voice.getDuration().copyFrom(voiceData.getDuration());
+		voiceData.setStart(voiceData.getStart() + voice.getDuration().getTime());
+
+		voice.setEmpty(false);
 	}
 
 	private void readNotes(TGVoice voice,TGBeatData data){
