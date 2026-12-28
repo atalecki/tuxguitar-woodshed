@@ -15,11 +15,15 @@ import app.tuxguitar.audio.MapProperties;
 import app.tuxguitar.audio.TestBackend;
 import app.tuxguitar.midi.synth.TGSynthModel;
 import app.tuxguitar.audio.action.TGKeepDefaultInstrumentAction;
+import app.tuxguitar.audio.action.TGKeepSessionTakesAction;
+import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
+import app.tuxguitar.audio.undo.TGUndoableScoreController;
+import app.tuxguitar.audio.undo.TGUndoableSessionTakesController;
 import app.tuxguitar.audio.action.TGRecordingVeto;
+import app.tuxguitar.audio.action.TGSessionStart;
 import app.tuxguitar.audio.action.TGSetPluginStateAction;
-import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
+import app.tuxguitar.audio.undo.TGSoundChainUndo;
 import app.tuxguitar.editor.TuxGuitarMessages;
-import app.tuxguitar.editor.undo.impl.channel.TGUndoableModifyChannelController;
 import app.tuxguitar.editor.action.composition.TGChangeTempoRangeAction;
 import app.tuxguitar.editor.action.composition.TGChangeTimeSignatureAction;
 import app.tuxguitar.editor.action.edit.TGRedoAction;
@@ -28,6 +32,7 @@ import app.tuxguitar.editor.practice.TGPracticeEdits;
 import app.tuxguitar.editor.action.measure.TGPasteMeasureAction;
 import app.tuxguitar.editor.action.measure.TGRemoveMeasureRangeAction;
 import app.tuxguitar.editor.action.note.TGChangeNoteAction;
+import app.tuxguitar.editor.action.measure.TGCopyMeasureFromAction;
 import app.tuxguitar.editor.action.track.TGAddNewTrackAction;
 import app.tuxguitar.editor.action.track.TGSetTrackChannelAction;
 import app.tuxguitar.document.TGDocumentContextAttributes;
@@ -97,6 +102,8 @@ public class AudioWorld {
 
 	private final SongActionFixture fixture = SongActionFixture.onDocument();
 	private final TGUndoableBuffer undoHistory = new TGUndoableBuffer();
+	// the undo history remembered last
+	private List<Object> historyBefore;
 	private final TestInterface device = new TestInterface();
 	private final ReportingEffects reporting = new ReportingEffects();
 	private final KeptThreads threads = new KeptThreads();
@@ -122,7 +129,7 @@ public class AudioWorld {
 			new TGRemoveMeasureAction(this.fixture.context), new TGInsertMeasuresAction(this.fixture.context),
 			new TGCopySongFromAction(this.fixture.context), new TGChangeTempoAction(this.fixture.context),
 			new TGUpdateChannelAction(this.fixture.context), new TGWriteSongAction(this.fixture.context),
-			new TGReadSongAction(this.fixture.context), new TGLoadSongAction(this.fixture.context));
+			new TGReadSongAction(this.fixture.context), new TGLoadSongAction(this.fixture.context), new TGCopyMeasureFromAction(this.fixture.context));
 		TGAudioSaving.install(this.fixture.context);
 		// as the app sounds a note entered (the threads the player starts for it are kept until a step runs them)
 		TGNoteEntry.install(this.fixture.context);
@@ -134,8 +141,16 @@ public class AudioWorld {
 		// a gesture in a plugin's editor changes the song by an action the module runs (the first change in a default
 		// instrument's editor keeps it in the song): the app maps them, undoable however they are run
 		this.fixture.map(new TGSetPluginStateAction(this.fixture.context), new TGKeepDefaultInstrumentAction(this.fixture.context));
-		UndoableActions.install(this.fixture.context, TGSetPluginStateAction.NAME, new TGUndoableOnSuccess(new TGUndoableModifyChannelController()));
-		UndoableActions.install(this.fixture.context, TGKeepDefaultInstrumentAction.NAME, new TGUndoableOnSuccess(new TGUndoableModifyChannelController()));
+		UndoableActions.install(this.fixture.context, TGSetPluginStateAction.NAME, TGSoundChainUndo.controller(TGSetPluginStateAction.NAME));
+		UndoableActions.install(this.fixture.context, TGKeepDefaultInstrumentAction.NAME, TGSoundChainUndo.controller(TGKeepDefaultInstrumentAction.NAME));
+		// scoring keeps its results by an action the module runs once the takes are scored (TGScoringQueue): undoable
+		this.fixture.map(new TGKeepTakeScoresAction(this.fixture.context));
+		UndoableActions.install(this.fixture.context, TGKeepTakeScoresAction.NAME, new TGUndoableScoreController());
+		// a practice session that records keeps its best takes, once scored, by an action the module runs: undoable
+		this.fixture.map(new TGKeepSessionTakesAction(this.fixture.context));
+		UndoableActions.install(this.fixture.context, TGKeepSessionTakesAction.NAME, new TGUndoableSessionTakesController());
+		// as the app checks a practice session's start, which records with a track armed
+		TGSessionStart.install(this.fixture.context);
 		TGUndoableManager.getInstance(this.fixture.context).setBuffer(this.undoHistory);
 		TGPropertiesManager.getInstance(this.fixture.context).setPropertiesFactory(MapProperties::new);
 		// as the app refuses, during a recording, the editing actions it disables while playing (desktop's
@@ -321,6 +336,17 @@ public class AudioWorld {
 		}
 	}
 
+	// as executeUndoable, for an action that may refuse saying why (as attempt): its message is kept, and a refused action
+	// is no undo step
+	public void attemptUndoable(TGActionBase action, TGUndoableActionController controller) {
+		this.refusal = null;
+		try {
+			this.executeUndoable(action, controller);
+		} catch (TGActionException refused) {
+			this.refusal = refused.getMessage();
+		}
+	}
+
 	// the player (the scenario's musician) plays along with what is about to be played, as the output sounds it
 	public void playAlong(long start, long stop, int passes) {
 		MidiPlayerMode mode = MidiPlayer.getInstance(this.fixture.context).getMode();
@@ -384,6 +410,15 @@ public class AudioWorld {
 
 	public boolean succeeded() {
 		return Boolean.TRUE.equals(this.fixture.actionContext.getAttribute(TGActionBase.ATTRIBUTE_SUCCESS));
+	}
+
+	// remembers the undo history as it stands, before what a scenario checks leaves it as it was
+	void rememberUndoHistory() {
+		this.historyBefore = this.undoHistory();
+	}
+
+	List<Object> rememberedUndoHistory() {
+		return this.historyBefore;
 	}
 
 	// the undo history as it stands: its edits, then where the next one goes

@@ -1,11 +1,13 @@
 package app.tuxguitar.audio;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGAudioInput;
@@ -16,7 +18,7 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
  * What the audio features keep outside the song: the audio device, which tracks are armed, their monitoring and input
- * level, the punch range, the recording offset. It is not saved, not undoable, and changing it does not mark the song modified. One per
+ * level, the punch range, the recording offset, the clock takes are recorded by, the take listened to. It is not saved, not undoable, and changing it does not mark the song modified. One per
  * context.
  */
 public final class TGAudioSession {
@@ -44,8 +46,34 @@ public final class TGAudioSession {
 	private long listened;
 	// a recording is under way (the recording runs on the audio thread, actions on another)
 	private volatile boolean recording;
+	// a practice session records live (its armed tracks monitored as a recording's)
+	private volatile boolean practiceRecording;
+	// told each time a recording starts or ends, on the thread that started or ended it
+	private final List<Runnable> recordingWatchers = new CopyOnWriteArrayList<Runnable>();
+	// what tells when a take was recorded
+	private volatile Clock clock = Clock.systemDefaultZone();
+	// the take I listen to, played over the song while I listen (written by TGTakeListening alone, read by the audio
+	// thread as playing starts); none: NONE
+	private volatile TGAudition audition = TGAudition.NONE;
 
 	private TGAudioSession() {
+	}
+
+	public Clock getClock() {
+		return this.clock;
+	}
+
+	public void setClock(Clock clock) {
+		this.clock = clock;
+	}
+
+	// what plays over the song: the take listened to, else NONE
+	public TGAudition getAudition() {
+		return this.audition;
+	}
+
+	void setAudition(TGAudition audition) {
+		this.audition = audition;
 	}
 
 	public static TGAudioSession getInstance(TGContext context) {
@@ -145,8 +173,29 @@ public final class TGAudioSession {
 		return this.recording;
 	}
 
+	// a recording starts (true) or ends (false): each watcher is told
 	public void setRecording(boolean recording) {
 		this.recording = recording;
+		this.recordingWatchers.forEach(Runnable::run);
+	}
+
+	// whether a practice session records live: it is no recording (nothing is refused for it), but its armed tracks are
+	// monitored as a recording's
+	public boolean isPracticeRecording() {
+		return this.practiceRecording;
+	}
+
+	public void setPracticeRecording(boolean practiceRecording) {
+		this.practiceRecording = practiceRecording;
+	}
+
+	// told each time a recording starts or ends (see setRecording)
+	public void addRecordingWatcher(Runnable watcher) {
+		this.recordingWatchers.add(watcher);
+	}
+
+	public void removeRecordingWatcher(Runnable watcher) {
+		this.recordingWatchers.remove(watcher);
 	}
 
 	public void setPunchRange(TGSong song, TGPunchRange punchRange) {

@@ -316,7 +316,7 @@ public class TGPrintLayout extends TGLayout {
 		boolean lineBreak = false;
 		for (int measureIdx = fromIndex; measureIdx < measureCount; measureIdx++) {
 			TGMeasureImpl measure= (TGMeasureImpl) track.getMeasure(measureIdx);
-			if( measure.getNumber() >= this.settings.getFromMeasure() && measure.getNumber() <= this.settings.getToMeasure()){
+			if( this.isInPrintedRange(measure) ){
 
 				//verifico si tengo que bajar de linea
 				line.fullLine = (line.tempWith + measure.getWidth(this)) >= getMaxWidth();
@@ -333,6 +333,10 @@ public class TGPrintLayout extends TGLayout {
 		}
 
 		return line;
+	}
+
+	private boolean isInPrintedRange(TGMeasureImpl measure) {
+		return (measure.getNumber() >= this.settings.getFromMeasure() && measure.getNumber() <= this.settings.getToMeasure());
 	}
 
 	private void addToTempLine(TempLine line, TGTrackSpacing ts, TGMeasureImpl measure, int measureIdx) {

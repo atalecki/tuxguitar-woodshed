@@ -145,7 +145,7 @@ public class PlaySteps {
 		MidiPlayer.getInstance(world.fixture().context).closeChannels();
 	}
 
-	private void play(SongPosition from, long stop, int passes) {
+	void play(SongPosition from, long stop, int passes) {
 		world.playAlong(from.tick(world.song()), stop, passes);
 		world.fixture().actionContext.setAttribute(TGPlayAction.ATTRIBUTE_START, from.tick(world.song()));
 		world.fixture().actionContext.setAttribute(TGPlayAction.ATTRIBUTE_STOP, stop);

@@ -9,8 +9,8 @@ import app.tuxguitar.song.models.TGMeasureHeader;
  * turn's plan (TGPracticePlan: what it plays, at what tempo scale, its passes, the break after it, whether it is the
  * last), made ahead of playing it live, or as it starts offline; the flags it lets the song take while under way; how
  * the app counts its turns; and whether it has ended. Interleaved practice's random choice is one
- * (TGPracticeSession.course), interleaved click-up's steps another (TGClickUpLadder.course). The player plans on its
- * thread while an edit checks a flag, or ends it, on another.
+ * (TGPracticeSession.course), interleaved click-up's steps another (TGClickUpLadder.course), as written or adapting
+ * to the scores (getAdapting). The player plans on its thread while an edit checks a flag, or ends it, on another.
  */
 public interface TGPracticeCourse {
 
@@ -49,4 +49,8 @@ public interface TGPracticeCourse {
 	// its steps, which Repeat step and Previous step go back over (interleaved click-up's); none for one whose turns
 	// are not steps (interleaved practice's random choice)
 	Optional<TGPracticeSteps> getSteps();
+
+	// what decides its turns on the scores of the turn before (interleaved click-up adapting to my scores); none for one
+	// whose turns are planned whatever the scores
+	Optional<TGPracticeAdapting> getAdapting();
 }

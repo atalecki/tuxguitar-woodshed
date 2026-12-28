@@ -499,6 +499,35 @@ public class TestFileFormat20 {
 				+ " " + read.getMeasureHeader(2).getDifficulty() + " " + read.getMeasureHeader(3).getDifficulty());
 	}
 
+	// the id the song's practice history is kept under: written only for a song that carries one, still format 2.0
+	// (whose readers ignore the element), read back as written
+	@Test
+	public void aProgressIdIsWrittenOnlyWhenTheSongCarriesOneAndReadBack() throws IOException {
+		TGFactory factory = new TGFactory();
+		TGSong song = readSong("reference_20.tg", true).getSong();
+		String without = new String(saveToXml(song, factory), StandardCharsets.UTF_8);
+		song.setProgressId("3f2c1a9e-0b7d-4c1e-9a53-7d1f0c2b4e6a");
+
+		byte[] bufferXml = saveToXml(song, factory);
+		String written = new String(bufferXml, StandardCharsets.UTF_8);
+
+		assertFalse(without.contains("progressId"));
+		assertNull(readFromXml(without.getBytes(StandardCharsets.UTF_8), factory).getProgressId());
+		assertTrue(validatesSchema(new ByteArrayInputStream(bufferXml), false));
+		assertTrue(written.contains("</TGTrack><progressId>3f2c1a9e-0b7d-4c1e-9a53-7d1f0c2b4e6a</progressId></TGSong>"), written.substring(written.length() - 200));
+		assertEquals("3f2c1a9e-0b7d-4c1e-9a53-7d1f0c2b4e6a", readFromXml(bufferXml, factory).getProgressId());
+	}
+
+	// an id no version writes (it names a file of TuxGuitar's own folder: letters, digits and hyphens) is read as none
+	@Test
+	public void aProgressIdNoVersionWritesReadsAsNone() {
+		for (String id : new String[] {"../../secrets", "a.b", ""}) {
+			String xml = SONG_START + "<TGMeasureHeader/><progressId>" + id + "</progressId></TGSong></TuxGuitarFile>";
+
+			assertNull(readFromXml(xml.getBytes(StandardCharsets.UTF_8), new TGFactory()).getProgressId(), id);
+		}
+	}
+
 	// a difficulty no version writes is read as not flagged
 	@Test
 	public void aDifficultyOutsideOneToFiveReadsAsNotFlagged() {

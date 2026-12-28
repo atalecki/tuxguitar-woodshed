@@ -24,3 +24,7 @@ The VST3 host process (tuxguitar-vst3-host.exe, lib folder) is built with the St
 
 Woodshed Guitar, the VST3 instrument in the vst3 folder, is built with NeuralAmpModelerCore and nlohmann/json (MIT)
 and Eigen (MPL 2.0): see WOODSHED-GUITAR-NOTICE.txt and MPL-2.0.txt.
+
+Scoring my takes hears the notes I played with the note detector, whose code (note-detector folder) holds a port of
+Spotify's Basic Pitch (Apache License 2.0); the model and ONNX Runtime (MIT), which it runs on, are downloaded on first
+use: see NOTE-DETECTOR-NOTICE.txt.

@@ -59,7 +59,7 @@ public class TestPracticeRefusalTexts {
 	// a click-up whose ladder in bpm starts at 0, in English but for the messages the language says its own way
 	private static String belowOneBpm(Map<String, String> said) {
 		TGClickUpSettings clickUp = new TGClickUpSettings();
-		clickUp.setTempoMode(TGClickUpTempoMode.BPM);
+		clickUp.setTempoMode(TGTempoMode.BPM);
 		clickUp.setStart(0);
 		TGSong song = PracticeSongs.song(4);
 		return PracticeRefusals.outcome(said, () -> TGClickUpLadder.of(clickUp, song));
@@ -83,6 +83,12 @@ public class TestPracticeRefusalTexts {
 			reads("The block of lines 1–2 would come twice in a row.", () -> session(16, TGPracticeUnitKind.LINE, 1, 2, 2, 2)),
 			reads("The block of pages 1–2 would come twice in a row.", () -> session(32, TGPracticeUnitKind.PAGE, 1, 2, 2, 2)),
 			reads("The block of measure 3 beat 1 to measure 3 beat 4 would come twice in a row.", () -> session(16, TGPracticeUnitKind.BEAT, 3, 3, 4, 2)),
+			reads("A block needs at least 1 section.", () -> session(ENGLISH, PracticeSongs.licks(16, 1, 5), TGPracticeUnitKind.SECTION, 1, 16, 0, 1)),
+			reads("A block of 3 sections does not fit in the pool's 2 sections.", () -> session(ENGLISH, PracticeSongs.licks(16, 1, 5), TGPracticeUnitKind.SECTION, 1, 16, 3, 1)),
+			reads("A block of 2 sections does not fit in the pool's 1 section.", () -> session(ENGLISH, PracticeSongs.licks(16, 1, 5), TGPracticeUnitKind.SECTION, 1, 2, 2, 1)),
+			reads("Lick 2 would come twice in a row.", () -> session(ENGLISH, PracticeSongs.licks(16, 1, 5), TGPracticeUnitKind.SECTION, 5, 5, 1, 2)),
+			reads("The block of Lick 1 to Lick 2 would come twice in a row.", () -> session(ENGLISH, PracticeSongs.licks(16, 1, 5), TGPracticeUnitKind.SECTION, 1, 16, 2, 2)),
+			reads("The pool holds no marked section.", () -> session(16, TGPracticeUnitKind.SECTION, 1, 16, 1, 1)),
 			reads("The pool starts before measure 1.", () -> session(16, TGPracticeUnitKind.BEAT, 0, 1, 1, 1)),
 			reads("The pool starts before page 1.", () -> session(16, TGPracticeUnitKind.PAGE, 0, 1, 1, 1)),
 			reads("The passage starts before page 1.", () -> clickUp(16, TGPracticeUnitKind.PAGE, 0, 1)),

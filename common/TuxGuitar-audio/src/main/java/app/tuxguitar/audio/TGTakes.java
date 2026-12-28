@@ -6,8 +6,10 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
+import app.tuxguitar.audio.scoring.TGTakePlacement;
 import app.tuxguitar.song.models.TGMeasure;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.helpers.TGTakePlayback;
@@ -40,30 +42,35 @@ public final class TGTakes {
 	}
 
 	private static TGTakeSpan span(TGMeasure measure, TGTakeClip clip) {
-		return new TGTakeSpan(clip.getTake(), measure.getStart() + clip.getStart(), measure.getStart() + clip.getEnd());
+		return new TGTakeSpan(clip.getTake(), measure.getStart() + clip.getStart(), measure.getStart() + clip.getEnd(), measure.getNumber(), measure.getNumber());
 	}
 
 	private static TGTakeSpan cover(TGTakeSpan a, TGTakeSpan b) {
-		return new TGTakeSpan(a.getTake(), Math.min(a.getStart(), b.getStart()), Math.max(a.getEnd(), b.getEnd()));
+		return new TGTakeSpan(a.getTake(), Math.min(a.getStart(), b.getStart()), Math.max(a.getEnd(), b.getEnd()),
+			Math.min(a.getFirstMeasure(), b.getFirstMeasure()), Math.max(a.getLastMeasure(), b.getLastMeasure()));
+	}
+
+	// the span of the take of that number on the track, or null
+	public static TGTakeSpan span(TGTrack track, int number) {
+		return list(track).stream().filter(span -> span.getTake().getNumber() == number).findFirst().orElse(null);
 	}
 
 	// the take of that number on the track, or null
 	public static TGTake find(TGTrack track, int number) {
-		return list(track).stream().map(TGTakeSpan::getTake).filter(take -> take.getNumber() == number).findFirst().orElse(null);
+		return Optional.ofNullable(span(track, number)).map(TGTakeSpan::getTake).orElse(null);
 	}
 
 	// a new take of the samples (one array per side) over the played measures from first to last of the timeline,
 	// numbered from the track's next take number; it plays where it was recorded. Each measure's clip starts at its
-	// sample of the take and keeps the tempo
-	public static TGTake record(TGTrack track, float[][] samples, TGTimeline timeline, int first, int last) {
-		TGTake take = new TGTake(track.getNextTakeNumber(), samples, timeline.getSampleRate());
+	// sample of the take and keeps the tempo. Recorded at that moment (milliseconds since 1970 UTC)
+	public static TGTake record(TGTrack track, float[][] samples, TGTimeline timeline, int first, int last, long recordedAt) {
+		TGTake take = new TGTake(track.getNextTakeNumber(), samples, timeline.getSampleRate(), recordedAt);
 		track.setNextTakeNumber(take.getNumber() + 1);
-		for (int i = first; i <= last; i++) {
-			TGPlayedMeasure measure = timeline.get(i);
-			TGMeasure trackMeasure = track.getMeasure(measure.getHeader().getNumber() - 1);
-			trackMeasure.setChosenTake(null);
-			int firstSample = (int) (timeline.start(i) - timeline.start(first));
-			trackMeasure.addTakeClip(new TGTakeClip(take, measure.getFrom(), measure.getTo(), firstSample, measure.getTempo()));
+		TGTakePlacement placement = TGTakePlacement.of(take, timeline, first, last);
+		for (int placed = 0; placed < placement.count(); placed++) {
+			TGMeasure measure = track.getMeasure(placement.indexOf(placed));
+			measure.setChosenTake(null);
+			measure.addTakeClip(placement.getClip(placed));
 		}
 		return take;
 	}
@@ -81,11 +88,13 @@ public final class TGTakes {
 		return covers;
 	}
 
+	// the take's clips and its result go
 	public static void delete(TGTrack track, TGTake take) {
 		Iterator<TGMeasure> measures = track.getMeasures();
 		while (measures.hasNext()) {
 			measures.next().removeTake(take);
 		}
+		track.setTakeScore(take, null);
 	}
 
 	// which take the measure plays, from where to where: one segment per change

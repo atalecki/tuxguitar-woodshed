@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -20,14 +21,18 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import app.tuxguitar.action.TGActionException;
+import app.tuxguitar.action.TGActionManager;
 import app.tuxguitar.audio.action.TGAddVst3EffectAction;
 import app.tuxguitar.audio.action.TGRecordAction;
 import app.tuxguitar.audio.action.TGRecordingVeto;
 import app.tuxguitar.audio.device.TGAudioDeviceInfo;
 import app.tuxguitar.audio.device.TGPortAudio;
+import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.TuxGuitarMessages;
 import app.tuxguitar.editor.action.SongActionFixture;
+import app.tuxguitar.editor.action.transport.TGTransportPractiseAction;
 import app.tuxguitar.midi.synth.TGSynthChannel;
 import app.tuxguitar.midi.synth.TGDefaultSource;
 import app.tuxguitar.midi.synth.TGSynthManager;
@@ -503,6 +508,19 @@ class TestLiveAudio {
 		boolean refused = TGRecordingVeto.getInstance(this.fixture.context).intercept("refused", null);
 		int outputs = TGSynthManager.getInstance(this.fixture.context).getExtensions(TGSynthOutput.class).size();
 		assertEquals("true true 1", (TGSynthManager.getInstance(this.fixture.context).findMidiProcessorFactory(TGSynthChannel.TAKES) != null) + " " + refused + " " + outputs);
+	}
+
+	// what an app installs checks the start of a practice session with a track armed (TGSessionStart): here, with no
+	// device open, it is refused, saying why
+	@Test
+	void installedAPracticeStartWithATrackArmedIsChecked() {
+		this.session.arm(this.fixture.songManager.addAudioTrack(this.fixture.song, TGAudioInput.mono(1)));
+		TGTakeScoring.getInstance(this.fixture.context).setDetector((samples, sampleRate) -> new ArrayList<>());
+		TGActionException refused = assertThrows(TGActionException.class, () -> TuxGuitarMessages.english(() -> {
+			TGActionManager.getInstance(this.fixture.context).intercept(TGTransportPractiseAction.NAME, this.fixture.actionContext);
+			return null;
+		}));
+		assertTrue(refused.getMessage().startsWith("Interleaved practice records the armed tracks, but there is no audio device"), refused.getMessage());
 	}
 
 	// the port closed, its synthesizer plays through the device no more

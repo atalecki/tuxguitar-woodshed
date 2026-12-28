@@ -9,6 +9,7 @@ import app.tuxguitar.editor.TuxGuitarMessages;
 import app.tuxguitar.player.base.MidiSequencer;
 import app.tuxguitar.player.impl.sequencer.MidiSequencerImpl;
 import app.tuxguitar.practice.TGClickUpSettings;
+import app.tuxguitar.practice.TGPracticeUnderWay;
 
 /**
  * TGTransportClickUpAction starts interleaved click-up live, as its dialog runs it: the click-up as set plays on
@@ -75,5 +76,18 @@ public class TestTransportClickUpAction extends PracticeActionTest {
 		player.loadSequencer(first);
 		assertEquals("Interleaved click-up needs a sequencer that takes turns added while it plays, and \"" + player.getSequencer().getName()
 			+ "\" does not: choose the TuxGuitar Sequencer in Settings > Sound. | false | measure 1-2 50%-100 by 25 x1", start(settings(1, 2)));
+	}
+
+	// adapting to my scores needs the tracks the start records (ATTRIBUTE_RECORDING, which the audio's session start
+	// sets): refused with none, saying why; started with one, its course adapting
+	@Test
+	public void anAdaptiveClickUpNeedsATrackRecordedAndAdaptsWithOne() {
+		TGClickUpSettings settings = settings(1, 2);
+		settings.setAdapting(true);
+		String unarmed = start(settings);
+		fixture.actionContext.setAttribute(TGTransportClickUpAction.ATTRIBUTE_RECORDING, 1);
+		String armed = start(settings);
+		assertEquals("Adapt to my scores needs a track armed to record from. | false | measure 1-2 50%-100 by 25 x1 | started | true | measure 1-2 50%-100 by 25 x1 true",
+			unarmed + " | " + armed + " " + TGPracticeUnderWay.getInstance(fixture.context).getCourse().getAdapting().isPresent());
 	}
 }

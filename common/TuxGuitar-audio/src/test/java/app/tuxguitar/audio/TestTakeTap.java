@@ -98,7 +98,7 @@ public class TestTakeTap {
 
 	// the left side of the tap
 	private float[] tap(TGTimeline timeline, TGTrackSource[] sources, float[][] input) {
-		return TGTakeTap.render(track, timeline, halfOfTheFirstSample, sources, input)[0];
+		return TGTakeTap.render(track, timeline, halfOfTheFirstSample, null, sources, input)[0];
 	}
 
 	private float[] tap(TGTimeline timeline) {
@@ -108,7 +108,7 @@ public class TestTakeTap {
 	private float[][] sides(TGTimeline timeline) {
 		TGTrackSource[] sources = new TGTrackSource[timeline.count()];
 		Arrays.fill(sources, TGTrackSource.TAKES);
-		return TGTakeTap.render(track, timeline, halfOfTheFirstSample, sources, null);
+		return TGTakeTap.render(track, timeline, halfOfTheFirstSample, null, sources, null);
 	}
 
 	// a take recorded at 44100 Hz on a timeline at 48000 Hz is resampled to it: each of its samples sounds at the same
@@ -138,7 +138,7 @@ public class TestTakeTap {
 		TGTimeline timeline = wholeSong(100);
 		TGTrackSource[] sources = new TGTrackSource[timeline.count()];
 		Arrays.fill(sources, TGTrackSource.TAKES);
-		TGTakeTap tap = TGTakeTap.of(track, timeline, halfOfTheFirstSample, sources, new TGTapInput(0, null), new TGStretches());
+		TGTakeTap tap = TGTakeTap.of(track, timeline, halfOfTheFirstSample, null, sources, new TGTapInput(0, null), new TGStretches());
 		float[][] whole = new float[2][512];
 		tap.render(whole, M + 50);
 		float[][] part = new float[2][512];
@@ -508,7 +508,7 @@ public class TestTakeTap {
 		float[][] input = stereo(1, 0.5f);
 		TGTrackSource[] sources = new TGTrackSource[4];
 		Arrays.fill(sources, TGTrackSource.INPUT);
-		float[][] tap = TGTakeTap.render(track, wholeSong(100), halfOfTheFirstSample, sources, input);
+		float[][] tap = TGTakeTap.render(track, wholeSong(100), halfOfTheFirstSample, null, sources, input);
 
 		assertSamples(new double[] {1, 1}, tap[0], 0, 4 * M - 1);
 		assertSamples(new double[] {0.5, 0.5}, tap[1], 0, 4 * M - 1);
@@ -517,7 +517,7 @@ public class TestTakeTap {
 	// live, a block of the tap from the sample, the measures sounding what the sources say, the block's input delivered
 	private float[][] liveBlock(TGTrackSource[] sources, long from, float... delivered) {
 		TGTapInput input = new TGTapInput(0, null);
-		TGTakeTap tap = TGTakeTap.of(track, wholeSong(100), halfOfTheFirstSample, sources, input, new TGStretches());
+		TGTakeTap tap = TGTakeTap.of(track, wholeSong(100), halfOfTheFirstSample, null, sources, input, new TGStretches());
 		float[][] block = new float[2][delivered.length];
 		input.set(from, new float[][] {delivered});
 		tap.render(block, from);
@@ -571,7 +571,7 @@ public class TestTakeTap {
 	private TGTakeTap takesOf(TGTimeline timeline) {
 		TGTrackSource[] sources = new TGTrackSource[timeline.count()];
 		Arrays.fill(sources, TGTrackSource.TAKES);
-		return TGTakeTap.of(track, timeline, halfOfTheFirstSample, sources, null, new TGStretches());
+		return TGTakeTap.of(track, timeline, halfOfTheFirstSample, null, sources, null, new TGStretches());
 	}
 
 	// live, the tap is rendered a block at a time, from the sample of the timeline a block starts on (silence before

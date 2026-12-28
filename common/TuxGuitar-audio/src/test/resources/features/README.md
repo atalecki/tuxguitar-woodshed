@@ -3,7 +3,9 @@
 Specification of audio tracks, line-in recording, VST3 effects and instruments, keeping audio in sync, saving and
 exporting it. It is written ahead of the implementation: a scenario not implemented yet is tagged `@planned` (on the
 scenario, on an `Examples` block, or on the whole feature), and the normal run leaves it out
-(`src/test/resources/junit-platform.properties`). Remove the tag from a scenario when you start implementing it.
+(`src/test/resources/junit-platform.properties`). Remove the tag from a scenario when you start implementing it. The
+normal run also leaves out `@detector` scenarios, which hear takes with the real note detector (see the Scoring
+glossary for how to run them).
 Implemented so far, rendered offline on the Test Interface: `tracks/audio_tracks`, `recording/takes`,
 `recording/recording_line_in`, `plugins/hosting_vst3_plugins` and `sync/keeping_audio_in_sync`, but for the scenarios
 still tagged `@planned` in them: takes, General MIDI programs, the mix, time-stretching, input channels and levels, the
@@ -54,7 +56,7 @@ moving the caret moves only the caret (`TGPracticeCaret.movesPlayer`: the caret,
 First, Previous, Next and Last, moves the player only while the song plays outside a session). The marker actions and
 their undoable edit are editor-utils' (`TGUpdateMarkerAction`, `TGRemoveMarkerAction`, `TGUndoableMarkerGeneric`).
 Record is refused during a session, saying why (`TGAudioStatus.practiceRefusal`, which `TGRecordAction` throws as a
-`TGActionException`), and `TGAudioStatus.canRecord` is false then, so Tools > Record is greyed out. Every refusal of interleaved practice and click-up (`TGPracticeRefusal`, the Record refusal, the sequencer's) is said as TuxGuitar's language says its message (`transport.practice.refusal.*`, `transport.click-up.refusal.*`, the parts it names too: a unit's noun, the unit or block, the tempo, the mode), English where a language lacks it. The desktop starts a session with editor-utils' `TGTransportPractiseAction` (Transport > Interleaved Practice).
+`TGActionException`), and `TGAudioStatus.canRecord` is false then, so Tools > Record is greyed out. Every refusal of interleaved practice and click-up (`TGPracticeRefusal`, the Record refusal, the sequencer's) is said as TuxGuitar's language says its message (`transport.practice.refusal.*`, `transport.click-up.refusal.*`, the parts it names too: a unit's noun, the unit or block, the tempo, the mode), English where a language lacks it. The desktop starts a session with editor-utils' `TGTransportPractiseAction` (Transport > Play Mode > Interleaved Practice).
 Live practice scenarios play on the live device as the
 other live scenarios do (`LivePractisingSteps`). A note held when the player stops, pauses or moves ends there, on a
 VST3 instrument too: VST3 has no All Notes Off, so `TGVst3InstrumentProcessor` sends a note off for each note it
@@ -265,6 +267,13 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `export/exporting_audio` | exporting audio |
 | `practice/interleaved_practice` | interleaved practice: measures, lines, pages or beats (each with its joint) in random turns, Count In per turn, difficulty flags, blocks of so many units in a row (implemented: choosing, flags, playing offline and live; the interval clock offline and live; beats with their joint offline and live; blocks, but for the desktop's field) |
 | `practice/interleaved_click_up` | interleaved click-up: sections (measures, lines, pages or beats) added one at a time up a tempo ladder, a Count In at each step's tempo, passes, Repeat step and Previous step, live and offline, takes |
+| `practice/adaptive_click_up` | adaptive click-up: with Adapt to my scores on and a track armed, a step played again until its passes make the score to go on, a slower try after so many misses, the gap in which the player waits for a step's score, what TuxGuitar shows (implemented: lib's settings, `TGClickUpSettings` adapting, bar and misses, refused by `TGClickUpLadder.of` while adapting; `TGClickUpLadder.course(clicks, recording)`, refused adapting with no track armed, gives `TGClickUpAdaptiveCourse`, a `TGPracticeAdapting` told each pass's result, `scored`, `unscored` or `overdue`, whose tries, `TGClickUpTry` on `TGPracticePlan.getTry`, `TGClickUpTries.after` decides; the label's try, slower try and "Scoring…", `TGPracticeWording.turn` of a `TGPracticeTurn` or `TGPracticeTurn.scoring`. Live, lib's `MidiPractice` holds the gap (see The gap) and editor-utils' `TGTransportClickUpAction` makes the course with the tracks the session start records, `ATTRIBUTE_RECORDING`, which this module's `TGSessionStart` sets; the session's recording tells the course each pass's result where the song is edited, `TGSessionRecording`, and its live timeline holds the gaps, `TGLiveTurns`. Offline, `TGPractiseAction` plays the tries one by one, each recorded and scored before the next is decided. Starting in the scenarios without sound makes the course with the tracks armed, `ClickUp.start`; live, the player plays along each pass as it is laid, `AdaptiveClickUpLiveSteps`. Planned: the desktop's fields) |
+| `practice/automatic_weights` | automatic weights: a measure weighed in interleaved practice by the average of its last scores, the bands, the scores averaged, a flag set by hand, the weight rule (implemented: lib's `TGPracticeSession.start(settings, song, scores)` and `app.tuxguitar.practice.history`, a session started by the app takes the averages from `TGPracticeJournal.averages(song)`, which reads the song's history and the digests of its tab as it is, `TGTabDigest`; the steps put scores in the history through the journal, or a scored take does) |
+| `practice/practice_history` | the practice history: what a scored take and a practice session leave, what counts as practised, the song's id and where the history is found, Progress: the song map and the trend by day (implemented: lib's `TGPracticeJournal`, which a kept score (`TGKeepTakeScoresAction`), a session (`MidiPlayer.practise` live, `TGPractiseAction` offline) and a recording (`TGRecording`) add to and which keeps the song's history (`TGSongHistory`) in the log store `TGPracticeHistoryLog`, here in a temporary folder per scenario; `TGProgressIds`, `<progressId>` in the file, `TGPracticeHistory.days`; Progress is lib's `TGProgress`: its map `TGProgressMap`, a selection's trend `TGProgressTrend`) |
+| `practice/session_takes` | recording and scoring takes during interleaved practice and click-up: only with a track armed before Start, a take per pass scored into the practice history against the tab track asked once at Start, the best take of each section kept aside when the session ends as one undo step, refusals at Start; live, the turn's and the rest's last score and the session's summary (implemented offline: `TGPractiseAction` with a track armed asks `TGSessionRecording.refusal` and the tab track, plays as recording does (`TGPlayAction.recording`), then `TGSessionRecording` records the passes into the session's takes, `TGSessionTakes`, through `TGRecording.session` (a `TGTakeKeeper` of the session's, not `TGTakeKeeper.SONG`; whole passes only), prepares each against the tab track (`TGTakeScoring.prepare` of a `TGTakePlacement`), scores it on `TGScoringQueue.submit(tasks, scored)` into the practice history and the session's takes, and once all are scored (`TGScoringQueue.afterScoring`) keeps `TGSessionTakes.best` by `TGKeepSessionTakesAction`, undoable by `TGUndoableSessionTakesController`; a take kept aside is lib's `TGTake.aside`, which `TGTakePlayback` plays only where chosen; a section is a `TGPracticeSpan`, equal by value, named by its turn's plan, `TGTimeline.planOf`; live: the start actions, `TGTransportPractiseAction` and `TGTransportClickUpAction`, are checked by `TGSessionStart` (refusal, the tab track asked, then the start run again with `ATTRIBUTE_TAB_TRACK`), which records the session on the live device by `TGLiveSessionRecording`: it keeps the input, `TGKeptInput`, follows the session's timeline, `TGLiveTimeline.goesOn` telling a turn laid meanwhile from a new start, cuts each whole pass, `TGSessionPasses`, and hands it to `TGSessionRecording.recorded` where the song is edited (`TGScoringQueue.onSongThread`); the last score is lib's `TGPassScore` held by `TGPracticeUnderWay` and worded by `TGPracticeWording.turn(turn, last, messages)` and `rest`, the summary `TGSessionSummary`, shown by `TGScoringQueue.setSessionShown`; a take whose measure was removed is not kept, `TGSessionTake.keepIn`; the start check is installed by `TGLiveAudio.install`; the desktop maps the keep, words the Transport label and the rest overlay with the last score, laid by lib's `TGRestLayout`, and opens Score Results on the summary; UAT page `practice-session-takes`) |
+| `scoring/scoring_takes` | scoring a take against a tab track (planned): turning it on, which tab track, verdicts, the score, presets, tuning, tab effects, scoring again, undo, saving |
+| `scoring/listening_to_takes` | the list of an audio track's takes and listening to one, alone or with the song; using, deleting and scoring a take from the list (planned) |
+| `scoring/note_detector` | the note detector: the offer, downloading, checking and installing it, loading it, what a download sends, and how well it hears a plucked string (`@detector`) |
 
 ## How the scenarios run
 
@@ -698,35 +707,39 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   alternate endings inside it are not followed; a measure no pass of the song reaches, such as a third ending of a
   repeat played twice, plays too), with a
   Count In before it: interleaved practice's own **"Count In before each turn"**, on until I turn it off, whether or not
-  Count In is on, in the time signature and tempo of the unit's first measure at the Percentage of Tempo (Count In
+  Count In is on, in the time signature and tempo of the unit's first measure at the session's tempo (Count In
   ticks set its length as usual). The next turn's Count In (or, with "Count In before each turn" off, its first
   measure) starts at the end of the turn before, with no gap; after the last turn the player stops by
   itself. A turn's end is a jump in song time: takes fade out before it and start at full level after it (see
   Crossfade), live as offline, and effect tails ring on into the next turn as across a loop's jump back. The Metronome
   clicks on the turns' beats as usual. Stop, moving the position, or an edit to the song ends the session, except
-  flagging a measure (see Difficulty flag), muting or soloing a track, and adding, changing or removing a marker
-  (each still an undo step; their undo and redo keep the session too). The caret moves freely during a session,
+  flagging a measure (see Difficulty flag), muting or soloing a track, adding, changing or removing a marker, and
+  changing a plugin's settings (a profile loaded or a control moved in its own editor, an effect bypassed; the song
+  keeps its state) (each still an undo step; their undo and redo keep the session too). Adding, removing or moving an
+  effect, or choosing another instrument, ends it. The caret moves freely during a session,
   playing or paused: clicking the score or moving the caret, a measure at a time too (Measure First, Previous, Next
   and Last, from the menu, the toolbar or the Transport window), moves only the caret, not the position, so the
   session goes on (and the Difficulty flag goes to the caret's measure); moving the position (the transport) still
   ends it. Selecting stays refused. Record is greyed out and refused during a session (a key bound to
-  it runs it), quietly: the status line says why for a few seconds ("Interleaved practice is under way: stop it to
+  it runs it; a track armed before Start makes the session record its passes itself, see Session takes), quietly: the status line says why for a few seconds ("Interleaved practice is under way: stop it to
   record."), no error message. During a session, playing or paused,
   every menu item and toolbar button of an edit the session refuses is greyed out. Pause keeps the session: Play then plays the paused turn again from the start of its Count In,
   and the session goes on from there with the turns it had chosen; the turns before it count as played. A session
-  needs a sequencer that takes the turns added while it plays (TuxGuitar's own); on another it is refused, saying why. Play looped, the Loop Range and Training Mode take no part in a session: it plays at the
-  Percentage of Tempo in effect when it starts (Training Mode's start percentage with Training Mode on), and they are as
-  they were afterwards. Every track plays, with its mute and solo as usual. **The output holds N turns started**: N
+  needs a sequencer that takes the turns added while it plays (TuxGuitar's own); on another it is refused, saying why. Play looped, the Loop Range, the Percentage of Tempo and Training Mode take no part in a
+  session, and they are as they were afterwards. It plays at **its own tempo**, given in percent of the written tempo
+  (100% until I change it) or in bpm: in bpm each turn's first measure plays at that bpm, whatever its written tempo,
+  and a tempo change inside the turn keeps its proportion (a measure written at half the first one's tempo plays at
+  half that bpm). A tempo below 1 is refused ("The tempo is below 1%.", "The tempo is below 1 bpm."). Every track plays, with its mute and solo as usual. **The output holds N turns started**: N
   turns whose Count In or first measure began. "Turn 2" counts from 1, in the order played.
 - **Interval clock** (off until I turn it on): times the session instead of counting its turns. Each turn **loops**
   its unit: it plays it **pass** after pass, back to back, with the Count In before its first pass only ("Count In
-  before every pass", off until I turn it on, puts one before each pass; with "Count In before each turn" off there is
-  none to put). A pass
+  before every loop", off until I turn it on, puts one before each pass; with "Count In before each turn" off there is
+  none to put; the dialog shows it right under "Count In before each turn"). A pass
   starts only before the **turn's time** (whole minutes, 3 until I change it) is up, counted from the turn's start (its
   first Count In click, or with "Count In before each turn" off its first measure), and then plays to its end, its
   Count In included; so
   a turn lasts its time or a little more. A pass lasts as long as its measures take at their own tempos, at the
-  Percentage of Tempo, so how many passes a turn plays is known when it starts. A **break** of silence (whole seconds,
+  turn's tempo, so how many passes a turn plays is known when it starts. A **break** of silence (whole seconds,
   30 until I change it; 0: none) follows every turn but the last: nothing sounds in it but what rings on, such as an
   effect's tail. The break is the start of the next turn: that turn is chosen when the break starts, and all through
   it TuxGuitar shows the turn's first measure and reports its unit and the time left in the break, so a flag set
@@ -741,13 +754,28 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   and plays it every turn. Pause during a turn: Play plays the paused pass again from a Count In (with "Count In
   before each turn" on, even when the pass had none of its own), then the turn's passes left; pause during a break: Play starts the next
   turn's Count In at once. Stop, moving the position or an edit ends a session in a break as in a turn. Without the
-  interval clock a turn plays its unit once and the session plays the number of turns set.
-- **Unit**: a **measure**, a **line**, a **page** or a **beat** (see A beat). A line is a fixed group of measures and a page a fixed group of
+  interval clock a turn plays its unit once (see Plays per turn) and the session plays the number of turns set.
+- **Plays per turn** (1 until I change it; below 1 is refused, "A turn plays its block at least once."): without the
+  interval clock, how many times a turn plays its block, pass after pass, back to back, before the next turn chooses
+  another; the Count In before its first pass only, unless "Count In before every loop" is on (the dialog lets it be
+  turned on when the plays are more than 1, or with the interval clock). A turn is its plays together: the number of
+  turns, the weights, the cycles and No consecutive repeats count turns, not plays, so 10 turns of 3 plays sound 30
+  passes. TuxGuitar reports the turn and which of its plays sounds ("Turn 4 of 10: Line 3 (play 2 of 3)"). With the
+  interval clock on, plays per turn take no part (the dialog greys them out): the turn's time decides its passes.
+- **Unit**: a **measure**, a **line**, a **page**, a **beat** (see A beat) or a **section** (see Section). A line is a fixed group of measures and a page a fixed group of
   lines, counted from measure 1, set for the session ("lines of 4 measures and pages of 4 lines", 4 and 4 until I
   change them); the last line or page holds what is left. They do not follow the score's layout (on screen, lines
   reflow with the window and the zoom, and the Page layout has no pages).
+- **Section** (a marked section): a unit as long as it is written, for a song that is a collection of licks, each
+  under its own marker. A section runs from a marker's measure to the measure before the next marker, the last one to
+  the song's end; measures before the first marker are in no section. Sections are numbered from 1 in score order and
+  named by their marker's title (a marker without one: by its measure, `#3`). They are as they stand when the session
+  starts: a marker added, renamed or removed during a session keeps it going and does not change it. A section reads
+  as its name and its measures, `Lick 2 (5-17)`.
 - **Pool**: the units a session chooses from, a range such as `measures 1 to 16`, `lines 1 to 8`, `pages 1 to 4`;
-  beats are chosen from a range of measures (`beats over measures 3 to 4`).
+  beats are chosen from a range of measures (`beats over measures 3 to 4`), and so are sections (`sections over
+  measures 4 to 5`): every section those measures reach into, whole. A pool that reaches into none is refused ("The
+  pool holds no marked section.").
 - **Units per block** (1 until I change it, at least 1): how many units of the pool in a row a turn plays. A session
   whose units per block is below 1 is refused ("A block needs at least 1 measure."), and so is one whose pool holds
   fewer units ("A block of 5 measures does not fit in the pool's 4 measures."; beats count the pool's beats). With 1,
@@ -771,7 +799,7 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   of each measure in score order (measure 3 beat 1 first), and their refusals name measures ("The pool reaches past the
   song's 64 measures.", "The pool starts before measure 1."). A turn of a beat (a step: its run of beats, first to
   last) plays it and then **the joint**. Its Count In is in the time signature and tempo of its first beat's measure,
-  at the Percentage of Tempo (a step's at its tempo); during it TuxGuitar shows that beat, and grace notes before the
+  at the session's tempo (a step's at its tempo); during it TuxGuitar shows that beat, and grace notes before the
   beat land in it, as for a measure. A beat weighs as its measure's Difficulty flag: in a cycle each beat of a measure
   flagged 3x comes up 3 times; the beats of one measure weigh alike, so only a measure of one beat (1/4) can hold more
   than half a cycle. In readings a beat is `m3b2`; a refusal names it "Measure 3 beat 2".
@@ -853,6 +881,458 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
   `-` for neither; `the markers read "m2 Intro, m3 Verse"`: the song's markers in measure order, each `m<measure>
   <title>`, `""` for none. A marker is added, renamed and removed as the Marker editor and list do (the update and
   remove marker actions, one undo step each).
+- **Practice history**: what TuxGuitar remembers of a song's **scored measures** and **practised measures**. It is
+  kept in TuxGuitar's own folder, one record per song, never in the song nor beside it: what is added to it is no
+  edit, no undo step, and does not mark the song modified. It only grows: an entry is never changed or taken out.
+  A song with no entry yet has no record and no id.
+- **The song's id** (its practice id): how a song's practice history is found again. The id the song carries; else,
+  for a song opened from a file, one worked out from where that file is (so a file of another format, or a TuxGuitar
+  file saved before there was a practice history, **a file that holds no id**, is known by its place, and loses its
+  history when it is moved before it is saved again); else, when the history gets its first entry, a new one. Once the
+  history has an entry the song carries its id (giving it one is no edit and does not mark the song modified), and
+  saving it as a TuxGuitar file writes the id in the file: it then keeps its history wherever the file goes, and a
+  copy saved under another name shares it. A TuxGuitar file stays format 2.0 (3.0 with audio), whose older readers
+  open it and ignore the id; other file formats drop it. A song whose history has no entry is saved without one.
+- **Scored measure**: one measure's score from one scored take (see Scoring: a measure's score), kept when the take's
+  result is first kept: the measure, when it was scored, its score rounded to a whole number, the **tempo** the take
+  was played at in percent of the measure's written tempo (the Percentage of Tempo it was recorded at), the tab track
+  it was scored against, the scoring preset, and what that measure's tab was. A measure without expected notes leaves
+  none. Scoring a take again leaves another. It is known by when it was scored, its measure and its tab track, so
+  keeping the same result twice (a score redone) counts once. Undoing a score, or deleting its take, leaves it in the
+  history: I played it. A scored measure **counts** (for automatic weights and the song map) only while the tab of
+  its measure on its tab track is what it was when scored: after an edit to that measure's tab, a measure inserted or
+  removed before it, or the tab track's removal, it does not, until the tab is as it was again (an undo).
+  **Scores reading** (`the practice history's scores read "m1: 100 | m2: 58, 55"`): the measures that have scores, in
+  order, each `m<n>:` and its scores, the newest first, whether they count or not; `""` for none. **A score's
+  reading**: `58 at 80%, against track 1, Normal`. **Scores so far** (`my scored takes have scored measure 2 at "50,
+  55, 58"`): what the history holds already, one scored measure per score, the oldest first, each from another take
+  scored today against track 1 (or the track named) with Normal at 100% of the tempo, the tab as it is now; `on
+  2026-03-01 my scored takes scored ...` the same on that day.
+- **Practised measure**: time I spent on a measure: the measure, the day (as my clock has it), the **tempo** it
+  sounded at in percent of its written tempo, rounded, and how long it sounded. What counts: each measure a turn of
+  interleaved practice or a step of a click-up plays, once it has sounded to its end, for as long as it lasts at the
+  tempo heard (every pass and every play counts again; a turn of beats counts each beat it plays, and its joint, for
+  the measure that beat is in); and each measure a recording records to its end, at the Percentage of Tempo recorded
+  at (every pass of a loop recording), whether or not the take is scored; a recording started within a measure
+  counts the rest of that measure, for as long as it lasted. What does not: a Count In, a break, a measure
+  (or beat) cut short by Stop, Pause, a move of the position or an edit; and any other playing: Play, Play looped,
+  Training Mode, exporting audio. **Practice reading** (`the practice history's practice reads "m1: 4.0 s at 50%, m1:
+  2.0 s at 100%"`): the time practised, added up per measure and tempo, in measure order and then by tempo, each
+  `m<n>: <seconds, to a tenth> s at <tempo>%`; `""` for none. `on 2026-03-01 I practised measure 2 for 90 seconds at
+  60%` says what the history holds already. `I am set to record track 2 and score my takes with the Test Detector`:
+  the note detector is the Test Detector, an audio track recording input channel 1 is added as that track and armed,
+  and scoring my takes is on. `the song is not modified, its practice id aside`: saved now, it would be the file saved
+  last but for the id its first entry gave it.
+- **Automatic weight**: a measure's weight in interleaved practice from its scores, with "Weak measures come up more
+  often" on (on until I turn it off): the **band** of the average of its last **scores averaged** scored measures
+  that count (fewer when it has fewer), whatever tab track or preset each was scored with; 1x for a measure with none.
+  A Difficulty flag above 1x set by hand is used instead for its measure (a flag of 1x is no flag). The weight is a
+  measure's weight wherever a flag's is: a line, a page, a section or a block weighs as its heaviest measure, a beat
+  as its measure, and the cycles, the random choice and the weight rule's refusals count it as they count a flag.
+  The weights are as the history stands when the session starts (Record is refused during a session). Nothing is
+  written to the song. Interleaved click-up has no weights.
+- **Band**: 1x for an average of 90 or more, 2x from 75 to under 90, 3x from 60 to under 75, 4x from 45 to under 60,
+  5x under 45. The average is not rounded first: 89.67 is under 90.
+- **Scores averaged** (3 until I change it, from 1 to 10): how many of a measure's last scores are averaged. A session
+  set to another number is refused when it starts ("Between 1 and 10 scores are averaged."), while "Weak measures
+  come up more often" is on.
+- **Progress**: the practice history as I read it. The **song map**: every measure in order, by its average (as for
+  an automatic weight, with the scores averaged as set, whether or not "Weak measures come up more often" is on) and
+  its band, or never scored (no scored measure that counts), grouped under the markers' titles as marked sections are
+  (measures before the first marker under none). **Map reading**: the measures joined by `, `, each `<average> <band>`
+  (`54 4x`, the average rounded, halves up) or `-`; with markers the groups joined by ` | `, each `<title>: ` and its
+  measures, the measures before the first marker first without a title. The **trend** of a range of measures (the
+  whole song, a section or a measure): one point per day that has a scored or a practised measure of that range, in
+  order of the days: the **score**, the average of that day's scored measures of the range (whether they still count
+  or not: it is what I played then), the **tempo**, the top tempo of that day's practised measures of the range,
+  however briefly it sounded, and the **minutes** practised that day. **Trend reading**: the days joined by
+  ` | `, each `<date>: score <n>, tempo <n>%, <minutes, to a tenth> min`, numbers rounded, halves up; `-` for a score
+  or a tempo the day has none of; `""` for no day. A scored measure's day is the day it was scored, by my clock.
+  What is **selected** in Progress is the whole song (at first), a marker's section or one measure; its **summary** is
+  the time practised on all its days, the **best tempo** (the top tempo of any day) and the **latest score** (the
+  score of the last day that has one). How the map and the chart look (a cell per measure with its band's number on
+  it, rows that wrap, the two lines on one percent axis over the minutes' bars) is lib's `TGProgressMapLook`,
+  `TGProgressLegend` and `TGProgressChartLook`, checked by lib's unit tests, not by scenarios; the window is on the
+  UAT page `practice-progress`.
+- **Session takes**: with an audio track armed before Start (armed as Start finds it: arming or disarming during the
+  session changes nothing), an interleaved practice or click-up session records. Each **pass** it plays (each play of
+  a turn, each pass of the interval clock, each pass of a click-up's step) is a take of its own on each armed track,
+  from the pass's first measure to its end (a beat's joint included): the Count In and a break are in none. Each is
+  scored against the tab track TuxGuitar asks for once at Start, as for a recording (the tab tracks offered, the one I
+  chose last first, no question with one; declining starts nothing), with the scoring preset, whether or not scoring
+  my takes is on: a session that records always scores. Its scored measures go into the practice history as the pass
+  is scored. The session holds its takes, not the song, so practising makes no undo step and ends nothing; a pass cut
+  short (Stop; live, Pause or the session ending) is neither scored nor kept, and Play after Pause records the pass
+  played again. The punch range takes no part, in what is recorded and in what is monitored: live, an armed track
+  monitored `Auto` sounds its input in every measure the session plays (`TGTrackSource`). Monitoring, input channels
+  and the round trip are otherwise as for any recording. The measures played count as practised once, as the session's (not again as a recording's). A pass with
+  no expected notes against the tab track is not scored, and so never kept.
+- **Section** (of a session's takes): what one turn plays, its span (`TGPracticeSpan`): a unit or a block, a measure,
+  a line, a marked section, measures 3-4, a beat and its joint. The same block chosen in another turn is the same
+  section, and so are a click-up's sections at another step or rung.
+- **The session's keep**: when the session ends (after its last turn, or Stop), once its last pass is scored, the song
+  keeps, for each section and each armed track, the best-scoring take (the highest score; of equal scores, the earlier
+  one; a take not scored is never kept), with its result, **kept aside**, and the other takes are dropped. The takes
+  kept are numbered from the track's next take number in the order they were recorded. It is one undo step, which marks
+  the song modified; a session that keeps no take makes none. Undoing it takes the takes and their results out of the
+  song; the practice history keeps the passes' scores (as for any score undone).
+- **Kept aside**: a take a session kept plays only where I choose it (Use this take, or choosing a take for measures):
+  at each point a track plays the take chosen there, else the newest take there that is not kept aside, else nothing.
+  So a measure plays after a session what it played before it: the take chosen there, the take that was newest, or
+  none. Saved with the take (the take's `aside` attribute in `content.xml`; an older TuxGuitar plays it as any take).
+- **Session refusals**: with a track armed, Start is refused, saying why, when the note detector is not installed
+  ("Interleaved practice records the armed tracks and scores every pass, but the note detector is not installed: turn
+  on Score my takes in the Recording window to download it, or disarm the tracks.",
+  `audio.session.refusal.detector-missing`, `{0}` the mode) or is not available on this computer ("... but the note
+  detector is not available on this computer: disarm the tracks to practise.", `audio.session.refusal.detector-unsupported`),
+  when no audio device is open to record from ("Interleaved practice records the armed tracks, but there is no audio
+  device to record from: choose one in Tools > Audio Device, or disarm the tracks.", `audio.session.refusal.no-device`;
+  checked after the note detector, before the question which tab track), and when the song has no tab track ("There
+  is no tab track to score against."). Nothing is offered or downloaded at Start. Without a track armed a session
+  needs no note detector.
+- **Pass by pass** (`the player plays pass by pass: <a>; <b>; <c>`): what the player plays on the session's first
+  pass, its second, and so on (see Played notes), the last named on every pass after it.
+- **The last score**: live, while a session records, TuxGuitar's turn reads the last scored pass's section (named as
+  the turn names its own: a turn of interleaved practice "Measure 1", a click-up step "measure 1") and its score, rounded, after the turn ("Turn 5 of 20: Lick #3 · last: Lick #7 82"), and the rest of
+  an interval clock's break a line of it ("Last: 82"); nothing pops up. With several tracks armed, the last is the last
+  armed track's. It is the session's own: a pass of a session before it scored late is not its last score
+  (`TGPracticeUnderWay.setLastScore(course, score)`). **The session's summary**, which Score Results opens on when the session's takes are kept: a row per
+  section, in the order first played, `<section>: <n> passes, average <a>, best <b>` (the passes of the section
+  scored, of every armed track, their average and the best, rounded; `1 pass`), joined by ` | `.
+- **Live session takes**: live, each pass is recorded as it plays and scored while the next plays; Pause drops the
+  pass paused in and Play records it again, Stop (or the session ending some other way) keeps the passes before it,
+  Repeat step and Previous step drop the step's pass under way. The keep waits for the last pass's input (a round trip
+  after it) and its scoring.
+- **Adapt to my scores** (off until I turn it on): interleaved click-up climbs its ladder by my scores. It needs a
+  track armed before Start, whose passes the session records and scores (see Session takes); with none armed Start is
+  refused ("Adapt to my scores needs a track armed to record from.", `transport.click-up.refusal.adapt-unarmed`). Off,
+  interleaved click-up is as it was, a track armed or not. Each **try** of a step (see Try) is decided on the scores of
+  the step just played: one that **makes it** (see Made) goes on up the ladder as written, the Gebrian pattern
+  unchanged; one that **misses** is played again, the same sections at the same tempo; after the **misses before a
+  slower try** in a row, the next try is a **slower try**. Between steps comes **the gap**. The session ends after the
+  last step is made, or by Stop: never on its own while a step keeps missing. Repeat step and Previous step move
+  through the ladder's steps, not through the tries: the step they choose plays from its Count In as its first try,
+  at its own tempo, its misses counted from 0. The session's takes, its summary and the practice history are as for
+  any session that records: each try's passes are passes.
+- **Score to go on** (90 until I change it, from 50 to 100): the score a pass needs to make it, rounded as TuxGuitar
+  shows it (90 makes it, 89 misses). **Misses before a slower try** (3 until I change it, from 1 to 10): how many tries
+  in a row that miss bring a slower try. While Adapt to my scores is on, a click-up set to others is refused when it
+  starts ("The score to go on is between 50 and 100.", "Between 1 and 10 misses come before a slower try."); off, they
+  take no part. The dialog keeps them, and Adapt to my scores, as it keeps its other fields.
+- **Made**: a step's try makes it when every pass of it makes the score to go on on every armed track; a pass with no
+  expected notes to score counts as made. One pass that misses is a miss: the try is decided on it without waiting for
+  the scores of its other passes.
+- **Try**: one playing of a step, its passes and their Count Ins, at the step's own tempo or slower. The first try at a
+  step is try 1; each try after it at that step counts on (a slower try too), until the step is made or Repeat step or
+  Previous step chooses one. TuxGuitar reports a try after the first at the step's tempo as the step and the try
+  ("Step 5 of 23: measure 2 at 84% · try 2", `transport.click-up.try`), and a slower try as the step and the tempo it
+  plays at ("Step 5 of 23: measure 2 at 84% · slower try at 80%", `transport.click-up.slower-try`); "of 23" counts the
+  ladder's steps, not the tries; the last score follows as in Session takes.
+- **Slower try**: the step's sections one rung of the ladder below its own: the first after the misses before a slower
+  try in a row, and one rung lower again after as many more, never below the ladder's first rung (at the first rung a
+  miss plays the step again). Making it there goes straight back up to the step's own tempo, the misses counted from 0;
+  so does going one rung lower.
+- **The gap**: after each step the player waits in silence (but what rings on) until the step's try is decided, then
+  plays the next try from its Count In; TuxGuitar reports "Scoring…" (`transport.click-up.scoring`) meanwhile. Pause in
+  the gap: Play plays the try decided from its Count In, or waits on until it is. Stop in the gap ends the session as
+  Stop does (its takes are kept once scored). Live, the player holds its sequence on in silence (no event, the
+  sequencer's length: `MidiSequenceHandler.holdTo`) at least a second ahead of where it has sent it, at the tempo the
+  step ended at, and lays the try decided 50 ms after that (`MidiPractice.LEAD`; a try decided before the step's end,
+  a miss on its first pass, follows it at once); the ladder climbed, it stops once the last step's end has sounded. A
+  try still undecided 20 seconds after its step's end sounded (`MidiPractice.OVERDUE`: scoring never came back) counts
+  as made, logged as a warning, and so does a pass whose scoring failed (the note detector broke, or refused while
+  hearing); TuxGuitar's last score then reads "not scored" (`transport.practice.not-scored`). Offline nothing waits:
+  each try is played, recorded and scored before the next is decided, the tries back to back; with the scoring left
+  for later the session ends after the try (as Stop would), and it plays at most 50 tries. **A step's score is in**
+  once the course has decided what follows it; "scoring finishing 1 second after each step" leaves the scoring a
+  second, counted from when its work was left, before it finishes.
+- **Tries reading** (`interleaved click-up's tries are "1@50%, 1@75%, 1@75% try 2, 1@75% slower at 50%"`): the tries
+  in the order they play, each its step (see Steps reading), then ` try <n>` for a try after the first at the step's
+  tempo, or ` slower at <rung>` for a slower try. **My passes scoring** (`my passes scoring "95, 80, -"`): what each
+  pass scores, in the order played (`-`: nothing to score; with two tracks armed `95 and 80`, track by track); starting
+  so works the tries out against them and plays nothing (lib's course alone), the try after the last decided included.
+
+### Scoring
+
+- **Scoring my takes**: a TuxGuitar setting (not in the song, not undoable), off until I turn it on, with the
+  **scoring preset** (Relaxed, Normal or Strict; Normal until I choose another). With it on, each take a recording
+  makes is scored when the recording ends, against the tab track I choose once for the whole recording: TuxGuitar asks,
+  offering the song's tracks that are neither audio nor drum tracks, the one I chose last first (else the first); with
+  only one such track it does not ask. Declining leaves the takes unscored. A take can be scored, or scored again, at
+  any time, whether the setting is on or not.
+- **Tab reading** (what a track holds): measures joined by ` | `, each `m<n>:` and its beats joined by `, `; a beat is
+  its duration (`w` whole, `h` half, `q` quarter, `e` eighth, `s` sixteenth) and its notes as `<string>:<fret>`
+  joined by spaces (a chord), each note followed by its effects in words (`tied`, `natural harmonic`). A measure may
+  have a **triplet feel** of eighths (or sixteenths); a beat **strummed down** (or up) has a stroke of a sixteenth,
+  the stroke dialog's default. Strings count
+  from 1, the highest; a new guitar track is in standard tuning (string 1 E4, 2 B3, 3 G3, 4 D3, 5 A2, 6 E2).
+- **Expected note**: a note of the tab track where the take is (in the measures the take covers, as the pass that
+  recorded it played them), named `m<m>b<b> <string>:<fret>` (`m1b2 1:2`; a grace note `m1b2 grace 1:4`): its
+  **pitch**, the one TuxGuitar plays for it (fret, string tuning and the track's transposition), its **start** in the
+  take, where TuxGuitar plays it (a measure's triplet feel swinging its beat, a beat's stroke delaying each string as
+  TuxGuitar strums it), and its **written length**, how long it sounds in seconds at the tempo it was recorded at (Percentage of Tempo
+  included), as TuxGuitar plays it (a triplet feel's swung length, a stroke's delay taken off), a tied note's added,
+  letting ring through what it rings through, staccato halved (a palm mute or a dead note, which TuxGuitar plays
+  shorter, keeps its note's own length).
+- **Played note**: a note the note detector hears in the take: its start, its end (**held** is end minus start), its
+  pitch, moment by moment, in cents, its **loudness** (from 0 to 1: the real detector's note activation; a Test
+  Detector tone's level) and whether its pitch is **fine** or the **contour's** (see Fine pitch). Its pitch, where one
+  pitch is meant (tuning, pairing, a wrong pitch's reading), is the median of those; a bend pairs by its start pitch.
+- **Fine pitch**: when the note detector gives a note's pitch only by its contour (the real one: thirds of a semitone),
+  TuxGuitar reads the note's pitch itself from the take's own samples, at the take's rate: YIN (the cumulative mean
+  normalised difference of 30 ms of samples, its lowest dip read between lags by a parabola) at each moment the contour
+  gives, looking only within a semitone either side of the contour there, so it follows a bend, a vibrato or a slide.
+  A note is read only while it **sounds alone**: until half a window (15 ms) before another played note starts, as a
+  string rings on into the next note. A moment whose dip is not below 0.15 (and lower than the lags beside it) does not
+  lock, and every moment not read or not locked takes the pitch of the nearest moment that locked. A note keeps the
+  contour's pitch (a **contour** note, the fallback) when two or more expected notes sound at once (overlapping by more
+  than a millisecond) while it sounds alone (a chord, notes let ring together), or when fewer than half the moments read
+  lock (or none can be read). The real detector's contour is corrected
+  down by one step (33.3 cents: measured a step sharp) first. **Played notes reading** (of a measure): each played note
+  that starts in it, in the order they start (a lower pitch first), as `<note> fine` or `<note> contour`, joined by `, `.
+- **Tuning**: the take's tuning offset is the median, over its played notes, of each one's cents from the nearest
+  semitone (A4 = 440 Hz). Pitches are judged after taking it away. **Tuning reading**: `in tune` under 10 cents, else
+  `about <n> cents flat` (or `sharp`), n rounded to 5.
+- **Pairing**: each expected note, in the order they start (a lower string first), pairs with the played note at its
+  pitch (within the preset's pitch tolerance) not yet paired whose start is nearest its own, within the early/late
+  limit. An expected note left without one pairs, as a **wrong pitch**, with the played note not yet paired that
+  starts nearest it within its early/late limit, but for an overtone (it never pairs as a wrong pitch). Any left after
+  that is **missed**. A played note left unpaired is an **extra note** when it starts inside the take's measures; a
+  note played before them (during the Count In) is not, nor is an **overtone**: a played note that sounds at the same
+  moment as a louder played note (the two overlap in time), 12, 19 or 24 semitones above it (an octave, an octave and
+  a fifth, two octaves), or 12 below it (a **ghost** an octave below: the real detector hears one under a low string),
+  within 50 cents. The trade-off: a stray note played exactly that far above, or an octave below, a louder note that
+  still sounds is not caught, and a tab note heard only as such a note is missed. A played note paired with an expected
+  note at its pitch is never an overtone.
+- **Presets**:
+
+  | Preset | On time | Early/late limit | Pitch tolerance | Shortest |
+  |---|---|---|---|---|
+  | Relaxed | 80 ms either way | 250 ms | 50 cents | 60% |
+  | Normal | 50 ms | 150 ms | 50 cents | 75% |
+  | Strict | 30 ms | 100 ms | 30 cents | 85% |
+
+  Windows are in milliseconds as heard, whatever the Percentage of Tempo; bounds belong to the inside.
+- **Timing credit**: 1 when the note starts within the on-time window; beyond it, falling in a straight line to 0 at the
+  early/late limit.
+- **Length credit**: 1 when held at least the preset's shortest share of the written length; held shorter, held divided
+  by that share. No note is judged long: every note is judged as if let ring (a string rings on after it is played). A
+  chord's notes (expected notes that start together) are each judged by the longest held of the chord's notes played at
+  their pitch, since its top strings fade first.
+- **A note's points**: 0 for a wrong pitch or a missed note; else 0.6 + 0.25 × timing credit + 0.15 × length credit.
+- **Score**: (the expected notes' points − 0.5 per extra note) ÷ the number of expected notes × 100, at least 0.
+  **Pitch**: the expected notes with the right pitch ÷ the expected notes × 100. **Timing**: the timing credits (0 for a
+  wrong pitch or missed note) ÷ the expected notes × 100. **Length**: the length credits (0 for a wrong pitch or a
+  missed note) ÷ the expected notes judged on length × 100. A **measure's score** is the score of its expected notes
+  and the extra notes that start in it; a measure without expected notes has none (read `none`). With no expected note
+  judged on length, Length is 100. All are read rounded to whole numbers, halves up. Times are judged to a tenth of a
+  millisecond.
+- **Tab effects**, how an expected note with each is judged:
+
+  | Effect | Judged |
+  |---|---|
+  | tied note | not an expected note: it adds its length to the note it continues |
+  | dead note | timing only: it pairs with a played note of any pitch, and its points are its timing credit |
+  | ghost note | left out when missed (not counted at all, read `not scored`); scored as any note when played |
+  | palm mute | never short |
+  | staccato | written length halved |
+  | bend, tremolo bar dive or rise | its start pitch pairs it; it is right only if the played pitch also reaches the bend's furthest point (within the pitch tolerance) before the note ends |
+  | bend (or tremolo bar) and vibrato | its start pitch pairs it, with the vibrato's tolerance; it is right only if its **held pitch** is within the pitch tolerance plus 25 cents of the bend's furthest point: the mean of the played pitch while the bend is written at that point (from the bend's first point there to the last point of the run of points at that value after it, as shares of the played note, its first moment 0 and its last 1; the moment nearest that share when it is one point alone), so the vibrato's swing either way evens out; a wrong one reads `bent to` the held pitch |
+  | slide | start and pitch as any note; never short; played notes that start while it glides are not extra notes |
+  | vibrato | its pitch is the played note's median, with 25 cents more tolerance |
+  | harmonic | the pitch the harmonic sounds |
+  | grace note | an expected note of its own, where TuxGuitar plays it, with twice the on-time window and early/late limit; not judged on length |
+  | trill | right when both its pitches are played during it; timing from its first played note; not judged on length; its played notes are not extra notes |
+  | tremolo picking | pitch and start as any note; not judged on length; repeated played notes of its pitch during it are not extra notes |
+  | hammer-on, pull-off, tapping, slap, pop, accents, fade in | as any note |
+
+  Dead notes, grace notes, trills and tremolo picking are not judged on length.
+- **Verdict reading**: `right`; else what is off, joined by `, `: `early <n> ms` or `late <n> ms` (beyond the on-time
+  window, n rounded to 5), `short <p>%` (held ÷ written length, whole percent; a chord's note, its chord's longest held);
+  or `wrong pitch (played
+  <note>)` (the nearest semitone, `+<c> cents` or `-<c> cents` added when within a semitone of the expected pitch but
+  outside the tolerance), `wrong pitch (bent to <note>, expected <note>)`, `wrong pitch (trill without <note>)`;
+  `missed`; `not scored`; `changed since scoring`. Notes are named with sharps, octave from C (E4 = MIDI 64).
+  **Verdicts reading**: each expected note's name and verdict, in the order they start (a lower string first), joined by `, `.
+- **Extra notes reading**: `<note> at m<m>b<b> +<n> ms` (from the nearest beat before it, n rounded to 5), joined by
+  `, `; `none`.
+- **Score reading** (a take's result): `score <s>: pitch <p>, timing <t>, length <l>; against track <n>, <preset>`,
+  followed by `; the tab has changed in measure <m> since` (or `measures <m1>, <m2>`) when the tab track's notes in those
+  measures changed after scoring: their verdicts read `changed since scoring`, and the score stays as it was. A measure
+  of the take **has changed since scoring** when the expected notes it would give now differ from those it gave when
+  scored, in anything scoring compares: their place in the tab, fret and key, start, written length and the rules
+  their effects bring (an edit that changes none of these, such as an accent, is no change; nor is a change undone, or
+  saving and opening again); a measure the take does not cover never has. **Measures
+  reading**: `m<m>: <score>` for each measure the take covers, joined by `, `. A take's **score**, or its **pitch score**,
+  `is at least <n>` as read (rounded). **Wrong pitches reading**: each expected note with a wrong pitch, in the order
+  they start, as `<name> (played <note>)` (the nearest semitone of the played note's pitch), joined by `, `; `none`.
+- **A scored take's result** is part of the song: saved with the take (with each verdict and its credits, each extra
+  note, the take's tuning offset, the tab track, the preset's name and when it was scored, and, measure by measure,
+  what the tab held there, so it reads the same however a later TuxGuitar sets a preset's windows, and knows when the
+  tab has changed since), one undo step when made, and gone with its take (undoing the recording, deleting the take;
+  undoing those brings it back). Scoring when a recording ends makes its own step after the recording's, one for all
+  the takes it scored; scoring a take again is one step that, undone, brings back the result it replaced; scoring
+  that keeps no result (declined, refused, nothing to score) is no undo step. A TuxGuitar without scoring opens the
+  song with its takes and without the results (it reads only the elements it knows). **Scored at reading**: `take <n>
+  of track <t> was scored at <yyyy-mm-dd hh:mm>`, the computer's clock then, in its time zone.
+- **When a take was recorded**: the computer's clock when its recording ended, kept with the take and saved (an attribute
+  of the take in `content.xml`, so a TuxGuitar that does not know it still opens the song), through undo and redo; a
+  take saved before TuxGuitar kept it has none, nor has a take made by pasting. **Takes list reading**: each take, newest first, as `take <n>: <from> to <to>,
+  <seconds> s, <yyyy-mm-dd hh:mm>, score <s>` (the time left out when there is none, `not scored` for the score when it
+  has none), joined by `; `.
+- **Listening to a take**: plays the song over the measures the take covers, from the start of the first to the end of
+  the last (Count In and the Metronome as set), with that take playing on its track wherever it covers, over every
+  other take and choice there, even with the track muted; **alone**, every other track is silent; **with the song**, they play as usual. Stop or its end ends it. It is
+  not an edit: nothing in the song changes, nothing is undoable. Refused while recording. **Using** a take chooses it
+  for the measures it covers (comping); **deleting** it from the list is deleting the take. A track is **heard** where
+  the output mix takes in its tap: a muted track, a track other than the soloed ones, and every track but the take's
+  while listening alone are not heard (listening, the take's track is heard even muted or not soloed). **Live** (the
+  app's player on the live audio device: which measures play and which tracks are silent are played headless, the
+  rest is checked by hand): listening while it listens, or while the song plays, first stops what plays, then listens;
+  Stop, Pause, the end of the take or the song stopping for any reason ends it, and ending it again changes nothing;
+  moving the caret while it listens moves the player as when a selection plays (within the take's measures it listens
+  on from there, before them it starts again at the take's first measure, past them it ends).
+- **The note detector**: what hears the played notes of a take. In TuxGuitar it is Spotify's Basic Pitch model
+  (`nmp.onnx`, ICASSP 2022, Apache-2.0), run by Microsoft's ONNX Runtime for Java (MIT, CPU); the take is mixed to mono
+  and resampled to 22050 Hz for it (anti-aliased), cut into Basic Pitch's windows with their overlap, and its notes made
+  as Basic Pitch makes them (onsets 0.5, frames 0.3, notes of at least 127.7 ms), each note's pitch moment by moment its
+  pitch contour (a third of a semitone a step, one value per 11.6 ms frame) corrected down by one step, its loudness
+  Basic Pitch's amplitude (the note's mean frame activation): contour notes, whose fine pitch TuxGuitar then reads.
+- **The pinned files**: what the note detector downloads, each at a pinned address, size and SHA-256:
+
+  | File | From | Bytes | SHA-256 |
+  |---|---|---|---|
+  | `onnxruntime-1.31.1.jar` | Maven Central, `https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.31.1/onnxruntime-1.31.1.jar` | 50942631 | `854b4fae9b5202371eb8cd978d2e872eafb75664ef2db2f3c91f2b095b518b62` |
+  | `nmp.onnx` | Spotify's basic-pitch at tag `v0.4.0`, `https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx` | 230444 | `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec` |
+
+  48.8 MB in all (a MB is 1048576 bytes; the offer reads one decimal). ONNX Runtime 1.31.1 holds Windows x64, Linux x64
+  and arm64, and macOS arm64 only. On **a computer it does not hold** (an Intel Mac, Windows on arm, any other) the note
+  detector is not available: turning on scoring my takes, or scoring a take without a note detector, is refused saying
+  `The note detector is not available on this computer.`, and nothing is offered or downloaded. Which computer it is
+  (the system's name and processor) is a seam the scenarios set ("this computer is a Mac with an Intel processor").
+- **Installing the note detector**: only once I agree to the offer (nothing is asked of the download site before). Each
+  pinned file is downloaded into the **note detector's folder**, `note-detector` in TuxGuitar's user folder (where its
+  settings are), as a part file; once all are there and each has its pinned size and SHA-256, they take their names.
+  A download that fails or is damaged leaves the folder as it was, and turning scoring on again starts it over. **The
+  note detector is installed** when every pinned file is in its folder with its pinned size and SHA-256, **damaged**
+  when one is there but differs, **not installed** when one is missing. **Loading** it (the first time a take is
+  scored) checks the files again, then loads the runtime jar and TuxGuitar's detector code
+  (`TuxGuitar-audio-detector-basicpitch`) in a class loader of their own, so ONNX Runtime's classes come only from the
+  downloaded jar; a damaged file found then is offered again as at turning on. A download asks for each pinned address
+  and nothing else, by GET, with a generic user agent (`TuxGuitar`), no cookie, no query and nothing about the user or
+  the song. **The offer** (`The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime,
+  MIT License) is not installed. Download it now (<n> MB)?`, or `The note detector is damaged. Download it again (<n>
+  MB)?`) names the licences (their notices: `NOTE-DETECTOR-NOTICE.txt` in TuxGuitar's folder) and is asked of the app
+  (its download dialog), headless declined; scoring my takes stays off while it is asked. **I am told** the reason a
+  download failed: `The note detector could not be installed: the download is damaged.` (a size or SHA-256 that
+  differs) or `... the download site cannot be reached.` (no connection, or an answer other than the file).
+- **The test site**: a web server of the scenarios on this computer (`127.0.0.1`, a free port), the download site of
+  every scenario but `@detector` ones. It serves stand-ins of the pinned files at the pinned paths, each of its pinned
+  file's size but of made-up bytes (so the offer reads as in TuxGuitar), in a test manifest that pins their own SHA-256;
+  it can change one byte of the model, serve the runtime cut to half, or refuse connections, and records each request
+  (its path and headers). The note detector installed from it is never loaded: scoring there uses the Test Detector,
+  but where a scenario says otherwise.
+- **The Test Detector**: the note detector of the scenarios but `@detector` ones. Like any note detector it is given
+  only the take's samples. The player's tones are kept as they are played, on the audio device's clock; a take is the
+  dry input, so its samples match what the player played sample for sample from where it starts: the Test Detector
+  finds that place, then reports each tone that sounds in the take, cut to the take, in the take's seconds (start and
+  end to the sample), its pitch every 5 ms exactly as played, through a bend, vibrato or glide (fine notes), its
+  loudness the tone's level. **The Test Detector hearing by the contour** reports the same tones as the real detector
+  pitches them: every 11.6 ms, the tone's pitch then rounded to a third of a semitone, contour notes, so TuxGuitar's fine
+  pitch reads them from the take.
+- **`@detector` scenarios** use the real one: **installed from the pinned files**, a note detector whose folder is a
+  cache, the git-ignored `common/TuxGuitar-audio-detector-basicpitch/detector-cache/`, which TuxGuitar's own installer
+  fills the first time from the pinned addresses (the network is needed once; a file that cannot be fetched, or differs
+  from its pin, fails the scenario: it is never skipped), with the detector code its module's build makes
+  (`target/classes`). They are left out of the normal run, as `@planned` ones are
+  (`junit-platform.properties`), since they need the cache and the detector code built: run
+  `mvn -f common/TuxGuitar-audio-detector-basicpitch/pom.xml package`, then
+  `mvn -f common/TuxGuitar-audio/pom.xml test -Dtest=TestFeatures "-Dcucumber.filter.tags=@detector and not @planned"`. Their
+  thresholds are measured on Woodshed Guitar's dry voice (to be confirmed).
+- **How well the note detector hears** (measured 2026-11-23 by `MeasureDetector`, `src/test/resources/measure`, which
+  writes `target/detector-accuracy.txt`; Woodshed Guitar's dry voice, 44100 Hz, matched within 50 ms at the semitone):
+  every note of single-note parts, chords (20 of 21) and power chords heard at its semitone; onsets 1 to 8 ms early on
+  average, 35 ms at worst; extra notes an octave or a fifth from those played (4 in the 16-note part, 7 in four
+  six-string chords, none from sine tones); the top notes of a ringing chord heard about half as long as they ring, and
+  short notes about twice as long as written (the string's ring). Shortest notes: alternating two pitches, all at 100 ms,
+  14 of 16 at 75 ms, half at 62.5 ms; one pitch repeated, 15 of 16 at 167 ms, half at 125 ms (pairs merge). Pitch: the
+  contour's steps of 33.3 cents, and a step sharp: sine tones in tune, or 10 cents flat, read 33.3 cents sharp, 10 cents
+  sharp reads 33.3 sharp, 20 cents sharp reads 66.7 sharp (Woodshed Guitar itself is within 1 cent of its pitch). So
+  the semitone is right, but a tuning offset under a third of a semitone is not heard (the take's tuning reads about
+  35 cents sharp in tune). These are the figures before the fine pitch, the overtones and the length rule (2026-11-23,
+  ONNX Runtime 1.23.2). **After them** (ONNX Runtime 1.31.1; notes, onsets and lengths heard as before): the notes
+  pitched finely read within 0.5 cents of their pitch on Woodshed Guitar and sine tones, in tune or shifted by 10 to 40
+  cents either way (within 10 cents at 167 ms, 15 at 62.5 ms, 39 at 50 ms); every single note was read finely but one of
+  the 16-note part's ten (the chord's six keep the contour, as do power chords); fast runs read finely too, alternating
+  two pitches or repeating one. Extra notes, overtones taken away: 1 in the 16-note part (E1, an octave below the chord's
+  open E2), 5 in four six-string chords (each an octave below a low string), none from power chords, runs, low strings
+  or sine tones; with ghosts an octave below taken away too, none in any of them. In the @detector part played as
+  written: score 100, pitch, timing and length 100, no extra notes (97 with the E1 ghost an extra note; 87 before the
+  fine pitch, overtones and length rule, length 96, 4 extra notes); in four six-string chords pitch 95, the one top
+  note not heard (E4 of the A chord) missed rather than taken as a wrong pitch with an A1 ghost.
+- **Played notes** ("the player plays ..."): `the notes of track <n>` is each expected note as a sine of 0.4 at its
+  pitch, from where it should start, held for its written length less 10 ms (so repeated notes are heard apart), a
+  chord's notes together, as heard by the player at the output (so it lands on the beat in the take); changed by `with
+  <name>'s note <change>` (`<n> ms late` or `early`, `at fret <f>`, `held for <n> ms`, `<c> cents sharp` or `flat`,
+  `as <note>`, `bent up <n> semitones over its first half`, `gliding up to fret <f> over its last half`, `with a
+  vibrato of <c> cents either way`, `as <note> and <note> in turn, in sixteenths`, `left out`, `as a <f> Hz tone for <n>
+  ms`, `quiet`: at a level of 0.1; joined by ` and `), `with <name>'s note on string <s> <change>` (one note of a chord), `without
+  <name>'s note` (on string <s>, for one note of a chord), `and a <note> at <position> +<n> ms for an eighth` (`and a
+  quiet <note> ...`: at a level of 0.1), or `, <c> cents flat` for every note. `The notes TuxGuitar plays for track
+  <n>` is each note TuxGuitar's playback sounds for the track (its MIDI notes, triplet feel and strokes as it plays
+  them, a song without repeats) as a sine of 0.4 at its key, from its start, held for its length less 10 ms. **Track 2 has a take of track 1 played by Woodshed Guitar's dry voice**:
+  the take is track 1's notes rendered offline through Woodshed Guitar with no profile (from where the take starts to
+  where it ends, every other track silent), as if recorded at the song's tempo; `, with <name>'s note at fret <f>`
+  (`, <name>'s at fret <f>` and `and <name>'s at fret <f>` for more) renders those notes at that fret instead, the tab
+  left as written. **The player plays track 1 on Woodshed Guitar's dry voice**: that render, played into the input as the
+  player hears the output, so it lands on the beat in the take recorded.
+- **TuxGuitar's settings** (not the song) **remember** scoring my takes and its preset (`audio.scoring.on`, `true` or
+  `false`, and `audio.scoring.preset`, the preset's name in capitals, in the audio module's settings), each time I turn
+  it on or off (a refused turning on is remembered off) or choose a preset. **When TuxGuitar starts** it takes the preset
+  remembered (Normal when none, or one it does not know) and, remembered on, turns scoring on **quietly**: on only when a
+  note detector is given or installed (checked as installing does), else off, offering nothing and downloading nothing.
+- **The download** of the note detector says how far it has got, as `<n> of <total> MB` (a MB is 1048576 bytes, one
+  decimal; from `0.0 of 48.8 MB` to the whole, never going back); I can **cancel** it, which leaves the folder as a failed
+  download does, scoring off, and tells me `The download of the note detector was cancelled.` A note detector whose files
+  TuxGuitar has loaded in this run (its runtime jar in a class loader: Windows keeps the file open) is not downloaded
+  again: turning on scoring that would is refused saying `The note detector is in use until TuxGuitar restarts.
+  Restart TuxGuitar, then turn on scoring my takes again to download it again.`, before anything is asked of the site.
+- **Scoring in the background**: scoring a take, or a recording's takes, reads what it needs from the song first, where
+  the song is edited (the takes, the tab track's expected notes where each take is, the measures' places, what the tab
+  holds there, the preset), then hears and judges that copy elsewhere (the app: a thread of its own, one job after
+  another), then keeps the results where the song is edited, as one undo step (one for all the takes of a recording),
+  only for the takes still on their track then (a take deleted, or its recording undone, meanwhile keeps nothing; none
+  kept is no undo step). The tab track asked for (and the download offered) are asked first. Scenarios score **at once**
+  (all three on the scenario's thread), unless **takes are scored in the background**: then hearing and judging wait
+  until **scoring finishes**. A reason it cannot score found while hearing (no note detector, it cannot be installed or
+  loaded) is told by the scoring progress, not refused. **Scoring progress reading**: while a job is heard, `Scoring take <n>…
+  <p>%` (n the take being heard; p, rounded down, the share of the job done: each take an equal share, a take's share
+  done as far as the note detector says it has heard it: the Test Detector says halfway once, the real one after each of
+  its windows), read each time it changes; then `Scored take <n>: <score>` for the take kept last (nothing kept: ``), or
+  `Not scored: <reason>`. Before any job: ``.
+- **A result's summary**: `score <s>: pitch <p>, timing <t>, length <l>; <tuning reading>; <counts>`. **Counts reading**:
+  `right <n>, wrong pitch <n>, missed <n>, early <n>, late <n>, short <n>, extra <n>`: a note is **right** when its verdict
+  reads `right`; **early** or **late** when played at its pitch beyond the on-time window, **short** when its length
+  credit is under 1 (a note late and short counts in both); **extra** counts extra notes; a note not scored counts
+  nowhere. **Rows reading**: each measure the take covers, `m<m>: <score>` (`none` without expected notes), or `m<m>:
+  changed since scoring`; **choosing a row** goes to that measure of the tab track (its first beat). A result **says the
+  tab has changed since scoring** when any measure has. **A result is gone** when its take is no longer on its track.
+- **Verdict colour** of a tab note in a take's result (shown while its Results window is open): **green** right (all its
+  points); **amber** played at its pitch but early, late or short (part of its timing or length points); **red** a wrong
+  pitch or missed (no points); **none** for a note not scored, a note in a measure whose tab has changed since scoring,
+  or a note the result does not have (another track, outside the take). A grace note's own verdict is not coloured: the
+  note it leads to has its colour. **The verdict shown** for a tab note (the note under the caret): `<name>: <verdict
+  reading>` of the note at that place (beat, string) the result has, named as the note in the tab is now (`m1b2 1:2:
+  late 100 ms`); in a measure changed since scoring, `<name>: changed since scoring`; else ``.
+- **The latest result** of a song: the scored take whose result was scored last (by when it was scored; of results
+  scored at the same moment, the last in the song's order of tracks, then takes); a song without one has none.
+- **Shown by the desktop** (checked by hand, not by these scenarios): the Score my takes checkbox and preset in the
+  Recording window, the download dialog (offer, progress, Cancel), the question which track, the scoring progress, the
+  Results window (score, sub-scores, tuning, counts, measures, the verdict of the note under the caret, Score again when
+  the tab has changed), the tab's notes coloured by verdict while that take's Results window is open (extra notes are
+  listed in its counts, not drawn), the Takes window (Tools > Takes...: the takes
+  of the audio track at the caret, or of the one chosen in it, with Play alone, Play with the song, Stop, Show score, Use
+  this take, Delete and Score or Score again) and the Results window's Listen, which opens it on that take.
 
 ## Out of scope
 
@@ -878,3 +1358,6 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
 - Interleaved click-up: how the desktop shows it (the dialog, the step shown in the Transport window, the Repeat step
   and Previous step buttons, smooth scroll keeping pace with the step's tempo: checked by hand; the pace is
   `MidiPlayer.getHeardScale`, the scale lib tests, applied by `TGTempoScale.millis`); a ladder that climbs down; tempos other than whole percents or bpm.
+- Scoring: a history of scores over time beyond the practice history, feeding scores into the difficulty flags, scoring a microphone recording fairly (backing tracks heard
+  through the room count as extra notes; a direct input is what scoring is made for), scoring live while playing, and
+  how well the real note detector hears distorted tone, a capo'd acoustic or a bass (checked by hand).

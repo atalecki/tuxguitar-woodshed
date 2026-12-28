@@ -57,6 +57,12 @@ public final class TGTempoScale {
 		return writtenBpm * this.num / (double) this.den;
 	}
 
+	// the scale in percent of the written tempo, to the nearest (a half up), at least 1: how a practised measure's
+	// tempo is kept
+	public int inPercent() {
+		return (int) Math.max(1, (200 * this.num + this.den) / (2 * this.den));
+	}
+
 	// the microseconds so many ticks of the written tempo last at this scale, rounded down once, at the end (not per
 	// quarter note, as usq is)
 	public long micros(long ticks, TGTempo written) {

@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -16,6 +15,8 @@ import app.tuxguitar.audio.device.TGAudioDeviceException;
 import app.tuxguitar.audio.action.TGArmTrackAction;
 import app.tuxguitar.audio.action.TGDisarmTrackAction;
 import app.tuxguitar.audio.action.TGRecordAction;
+import app.tuxguitar.audio.action.TGScoreRecordingAction;
+import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.audio.action.TGSetPunchRangeAction;
 import app.tuxguitar.audio.undo.TGUndoableRecordingController;
 import app.tuxguitar.document.TGDocumentContextAttributes;
@@ -40,7 +41,6 @@ public class RecordingSteps {
 
 	private final AudioWorld world;
 	private final SongSteps songSteps;
-	private List<Object> historyBeforeRecording;
 	private Thread recording;
 	// what the status line said after Record was chosen
 	private volatile String statusLine;
@@ -55,7 +55,7 @@ public class RecordingSteps {
 	// after the passes of Play looped (see PlaySteps.turn). The change given is made half a second in, while it records;
 	// then the synthesizer's channels close
 	private void recordLive(SongPosition from, RecordingStop stop, Runnable change) throws TGAudioDeviceException, MidiPlayerException {
-		historyBeforeRecording = world.undoHistory();
+		world.rememberUndoHistory();
 		MidiPlayer player = MidiPlayer.getInstance(world.fixture().context);
 		player.loadSequencer(new MidiSequencerImpl(world.fixture().context));
 		Map<String, Object> attributes = Map.<String, Object>of(TGRecordAction.ATTRIBUTE_START, from.tick(world.song()));
@@ -121,7 +121,7 @@ public class RecordingSteps {
 
 	@When("I record from {position} {stop}")
 	public void record(SongPosition from, RecordingStop stop) {
-		historyBeforeRecording = world.undoHistory();
+		world.rememberUndoHistory();
 		long start = from.tick(world.song());
 		world.playAlong(start, stop.tick(world.song()), stop.passes());
 		world.fixture().actionContext.setAttribute(TGRecordAction.ATTRIBUTE_START, start);
@@ -130,6 +130,14 @@ public class RecordingSteps {
 		int percent = MidiPlayer.getInstance(world.fixture().context).getMode().getCurrentPercent();
 		world.fixture().actionContext.setAttribute(TGRecordAction.ATTRIBUTE_STOP_SAMPLE, stop.sample(from, world.song(), percent, world.device().getSampleRate()));
 		world.executeUndoable(new TGRecordAction(world.fixture().context), new TGUndoableRecordingController());
+		boolean recorded = world.succeeded();
+		// as the app scores a recording's takes once its undo step is kept (keeping them is an undo step of its own)
+		world.execute(new TGScoreRecordingAction(world.fixture().context));
+		world.fixture().actionContext.setAttribute(TGActionBase.ATTRIBUTE_SUCCESS, (recorded ? Boolean.TRUE : null));
+		this.rememberEveryTracksTakes();
+	}
+
+	private void rememberEveryTracksTakes() {
 		for (int number = 1; number <= world.song().countTracks(); number++) {
 			world.rememberTakes(number);
 		}
@@ -193,8 +201,11 @@ public class RecordingSteps {
 	}
 
 	@Then("the undo history is as it was before the recording")
+	@Then("the undo history is as it was before scoring")
+	@Then("the undo history is as it was before listening")
+	@Then("the undo history is as it was before practising")
 	public void theUndoHistoryIsAsItWas() {
-		assertEquals(historyBeforeRecording, world.undoHistory());
+		assertEquals(world.rememberedUndoHistory(), world.undoHistory());
 	}
 
 	@When("I set the punch range to measures {int} to {int}")
@@ -222,6 +233,7 @@ public class RecordingSteps {
 	}
 
 	@Given("I have turned Play looped on over measures {int} to {int}")
+	@Given("I have set the Loop Range to measures {int} to {int} and turned on Play looped")
 	public void turnPlayLoopedOn(int first, int last) {
 		MidiPlayerMode mode = MidiPlayer.getInstance(world.fixture().context).getMode();
 		mode.setLoop(true);

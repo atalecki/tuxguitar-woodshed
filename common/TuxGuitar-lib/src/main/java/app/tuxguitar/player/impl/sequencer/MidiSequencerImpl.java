@@ -104,6 +104,13 @@ public class MidiSequencerImpl implements MidiSequencer {
 		}
 	}
 
+	// the sequence goes on, silent, at least to the tick: it ends once that has sounded, unless events go on after it
+	void holdTo(long tick) {
+		synchronized (this.lock) {
+			this.midiTickPlayer.notifyTick(tick);
+		}
+	}
+
 	// only playing on a clock tells plugins the time signature; it is no MIDI message, and does not lengthen the sequence
 	void addTimeSignature(MidiEvent event) {
 		synchronized (this.lock) {

@@ -16,6 +16,7 @@ import app.tuxguitar.app.view.toolbar.edit.TGEditToolBar;
 import app.tuxguitar.app.view.toolbar.main.TGMainToolBar;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.player.base.MidiPlayer;
+import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.thread.TGThreadManager;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.configuration.TGConfigManager;
@@ -67,6 +68,8 @@ public class TGDisposeAction extends TGActionBase {
 
 	protected void closeModules(){
 		MidiPlayer.getInstance(getContext()).close();
+		// TuxGuitar ends without waiting for the journal's thread (System.exit in TGMainSingleton)
+		TGPracticeJournal.getInstance(getContext()).drain();
 		TGPluginManager.getInstance(getContext()).disconnectAll();
 	}
 

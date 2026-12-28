@@ -11,11 +11,12 @@ public enum TGTrackSource {
 	TAKES, INPUT, SILENCE;
 
 	// in each played measure of the timeline: where the track records (armed, while recording, inside the punch range or
-	// everywhere without one) its input (monitoring Auto or Always) or nothing (Off); with monitoring Always an armed
-	// track sounds its input everywhere else too; elsewhere its takes
+	// everywhere without one; a practice session that records records every pass, the punch range set or not) its input
+	// (monitoring Auto or Always) or nothing (Off); with monitoring Always an armed track sounds its input everywhere
+	// else too; elsewhere its takes
 	static TGTrackSource[] of(TGAudioSession session, TGSong song, TGTrack track, TGTimeline timeline, boolean recording, boolean armed) {
 		TGMonitoring monitoring = session.getMonitoring(track);
-		TGPunchRange punchRange = session.getPunchRange(song);
+		TGPunchRange punchRange = (session.isPracticeRecording() ? null : session.getPunchRange(song));
 		TGTrackSource[] sources = new TGTrackSource[timeline.count()];
 		for (int i = 0; i < sources.length; i++) {
 			boolean records = recording && armed && (punchRange == null || punchRange.contains(timeline.get(i).getHeader().getNumber()));

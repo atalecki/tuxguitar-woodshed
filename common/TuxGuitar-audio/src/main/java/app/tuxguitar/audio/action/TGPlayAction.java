@@ -44,16 +44,32 @@ public class TGPlayAction extends TGActionBase {
 	}
 
 	protected void processAction(TGActionContext context) {
-		TGRender render = render(getContext(), context, getSongManager(context), this.timeline(context), this.mode(), false);
+		TGRender render = this.render(context);
 		TGSong song = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
 		TGAudioSession.getInstance(getContext()).meterPlayed(getSongManager(context), song, render.getTimeline(), render.getLatency());
 		context.setAttribute(ATTRIBUTE_RENDER, render);
 		context.setAttribute(ATTRIBUTE_SUCCESS, Boolean.TRUE);
 	}
 
+	// what playing sounds: what plays, up to the context's stop sample
+	protected TGRender render(TGActionContext context) {
+		return this.render(context, this.timeline(context));
+	}
+
+	// what the timeline sounds up to the context's stop sample, played as this action plays
+	TGRender render(TGActionContext context, TGTimeline timeline) {
+		return render(getContext(), context, getSongManager(context), timeline, this.mode(), this.recording(context));
+	}
+
 	// what plays, before the stop sample: the song in song time from the context's positions
 	protected TGTimeline timeline(TGActionContext context) {
 		return songTime(getContext(), context);
+	}
+
+	// whether what plays is heard as while recording (an armed track's takes silent, its input monitored as recording
+	// does): not when just playing
+	protected boolean recording(TGActionContext context) {
+		return false;
 	}
 
 	// the Play Mode the MIDI sequence parser plays the song in
@@ -68,11 +84,13 @@ public class TGPlayAction extends TGActionBase {
 
 	// from the start position until the stop position is reached in the last pass, after the Count In when it is on
 	private static TGTimeline songTime(TGContext context, TGActionContext actionContext) {
-		TGSong song = actionContext.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
+		return songTime(context, actionContext.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG), actionContext.getAttribute(ATTRIBUTE_START),
+			actionContext.getAttribute(ATTRIBUTE_STOP), actionContext.getAttribute(ATTRIBUTE_PASSES));
+	}
+
+	// the song from the start tick until the stop tick is reached in the last of the passes, after the Count In when it is on
+	static TGTimeline songTime(TGContext context, TGSong song, long start, long stop, int passes) {
 		MidiPlayer player = MidiPlayer.getInstance(context);
-		Long start = actionContext.getAttribute(ATTRIBUTE_START);
-		Long stop = actionContext.getAttribute(ATTRIBUTE_STOP);
-		Integer passes = actionContext.getAttribute(ATTRIBUTE_PASSES);
 		int sampleRate = TGAudioSession.getInstance(context).getDevice().getSampleRate();
 		List<TGPlayedMeasure> played = TGSongTime.play(song, player.getMode(), start, stop, passes);
 		return new TGTimeline(song, played, sampleRate, TGCountIn.before(player.getCountDown(), played, sampleRate));

@@ -61,6 +61,7 @@ public class TGAudioPlugin implements TGPlugin {
 	public void connect(TGContext context) {
 		TGLiveAudio audio = TGLiveAudio.install(context, TGActionAdapterManager.getInstance(context).getDisableOnPlayInterceptor()::containsActionId);
 		TGAudioActions.map(context);
+		TGScoringWiring.install(context);
 		audio.load(TGLiveAudio.nativeFolder(System.getProperties()));
 		open(context, TGAudioSettings.read(config(context)));
 		TGDefaultInstrumentSource.install(context).use(TGDefaultInstruments.read(config(context)));

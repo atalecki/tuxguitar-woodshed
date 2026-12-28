@@ -30,6 +30,8 @@ final class LivePracticeFixture {
 	final List<String> received = new ArrayList<String>();
 	private final SteppedThreads threads = new SteppedThreads();
 	private final ClockedSynthesizer synthesizer;
+	// the blocks rendered so far
+	private long played;
 
 	LivePracticeFixture() {
 		this(true);
@@ -73,6 +75,7 @@ final class LivePracticeFixture {
 	boolean turn() {
 		try {
 			synthesizer.block(BLOCK);
+			played++;
 			return player.runPlayLoopProcess();
 		} catch (MidiPlayerException e) {
 			throw new IllegalStateException(e);
@@ -86,6 +89,11 @@ final class LivePracticeFixture {
 	// blocks and turns until the play loop ends: how many blocks
 	int blocksToTheEnd() {
 		return IntStream.rangeClosed(1, MOST_BLOCKS).filter(block -> !this.turn()).findFirst().orElse(MOST_BLOCKS);
+	}
+
+	// how many blocks were rendered: the first frame of the next is that many blocks in
+	long blocksPlayed() {
+		return played;
 	}
 
 	// the notes and clicks started, "frame channel key", comma separated

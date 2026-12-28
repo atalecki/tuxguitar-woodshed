@@ -1,6 +1,8 @@
 package app.tuxguitar.audio.action;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.audio.TGAudioSession;
@@ -15,6 +17,7 @@ import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.player.base.MidiPlayerException;
+import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.util.TGContext;
@@ -27,7 +30,9 @@ import app.tuxguitar.util.log.TGLog;
  * open): refused without one of them, quietly, saying why on the app's status line (TGRecordRefusal, TGStatusHint) and
  * in the log; else it succeeds, whether or not it made a take (ATTRIBUTE_TAKES says how many). What was
  * heard while recording is left in the context as TGPlayAction.ATTRIBUTE_RENDER. While it runs, the session says a
- * recording is under way.
+ * recording is under way. The measures its takes recorded are practice: TuxGuitar's practice journal is told them. It leaves in the context the first take number each armed track gave a take of it
+ * (ATTRIBUTE_FIRST_TAKES), for scoring the takes it made: run TGScoreRecordingAction after it, once its undo step is
+ * kept, so the scores are an undo step of their own.
  *
  * On the live audio device (TGLiveDevice the session's device) it records live instead: it plays the song from the
  * start position until the player stops (I stop it, the song or the last pass of Play looped ends), the recording
@@ -46,12 +51,15 @@ public class TGRecordAction extends TGActionBase {
 	public static final String ATTRIBUTE_STOP_SAMPLE = "stop sample";
 	// how many takes it made
 	public static final String ATTRIBUTE_TAKES = "takes";
+	// the number of the first take it made on each armed track (a Map of TGTrack to Integer), for TGScoreRecordingAction
+	public static final String ATTRIBUTE_FIRST_TAKES = "first takes";
 
 	public TGRecordAction(TGContext context) {
 		super(context, NAME);
 	}
 
 	protected void processAction(TGActionContext context) {
+		context.removeAttribute(ATTRIBUTE_FIRST_TAKES);
 		TGSong song = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
 		TGAudioSession session = TGAudioSession.getInstance(getContext());
 		MidiPlayer player = MidiPlayer.getInstance(getContext());
@@ -62,6 +70,9 @@ public class TGRecordAction extends TGActionBase {
 			return;
 		}
 		List<TGTrack> tracks = session.getArmedTracks(song);
+		Map<TGTrack, Integer> firstTakes = new LinkedHashMap<TGTrack, Integer>();
+		tracks.forEach(track -> firstTakes.put(track, track.getNextTakeNumber()));
+		context.setAttribute(ATTRIBUTE_FIRST_TAKES, firstTakes);
 		TGRecordingVeto.getInstance(getContext());
 		session.setRecording(true);
 		try {
@@ -78,7 +89,7 @@ public class TGRecordAction extends TGActionBase {
 	private int record(TGActionContext context, TGSong song, TGAudioSession session, List<TGTrack> tracks) {
 		TGRender render = TGPlayAction.play(getContext(), context, getSongManager(context), true);
 		context.setAttribute(TGPlayAction.ATTRIBUTE_RENDER, render);
-		TGRecording recording = new TGRecording(getSongManager(context), song, session, render.getLatency());
+		TGRecording recording = new TGRecording(getSongManager(context), song, session, render.getLatency(), TGPracticeJournal.getInstance(getContext()).sink(song));
 		return recording.record(tracks, render.getTimeline());
 	}
 

@@ -1,0 +1,3 @@
+# the real pinned files of the note detector (ONNX Runtime's jar, Basic Pitch's model), fetched once by the @detector
+# scenarios of tuxguitar-audio from their pinned addresses (see its features/README.md, Scoring)
+/detector-cache/

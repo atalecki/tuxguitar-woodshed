@@ -20,6 +20,7 @@ import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeUnit;
 import app.tuxguitar.practice.TGPracticeUnitKind;
+import app.tuxguitar.practice.TGTempoMode;
 import io.cucumber.java.ParameterType;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -34,11 +35,12 @@ public class PracticeSteps {
 	private static final String NO_REPEATS = "No consecutive repeats";
 	private static final String CYCLE = "Complete cycle before reshuffle";
 	private static final String EACH_TURN = "Count In before each turn";
+	private static final String WEAK = "Weak measures come up more often";
 	// interleaved practice's rules and options, by name, as the settings set and read them
 	private static final Map<String, BiConsumer<TGPracticeSettings, Boolean>> SET = Map.of(NO_REPEATS, TGPracticeSettings::setNoConsecutiveRepeats, CYCLE,
-		TGPracticeSettings::setCompleteCycle, EACH_TURN, TGPracticeSettings::setCountInEachTurn);
+		TGPracticeSettings::setCompleteCycle, EACH_TURN, TGPracticeSettings::setCountInEachTurn, WEAK, TGPracticeSettings::setScoresWeigh);
 	private static final Map<String, Predicate<TGPracticeSettings>> IS = Map.of(NO_REPEATS, TGPracticeSettings::isNoConsecutiveRepeats, CYCLE,
-		TGPracticeSettings::isCompleteCycle, EACH_TURN, TGPracticeSettings::isCountInEachTurn);
+		TGPracticeSettings::isCompleteCycle, EACH_TURN, TGPracticeSettings::isCountInEachTurn, WEAK, TGPracticeSettings::isScoresWeigh);
 
 	private final AudioWorld world;
 	private final Practice practice;
@@ -50,12 +52,12 @@ public class PracticeSteps {
 		this.clickUp = clickUp;
 	}
 
-	@ParameterType("measure|line|page|beat")
+	@ParameterType("measure|line|page|beat|section")
 	public TGPracticeUnitKind unit(String name) {
 		return TGPracticeUnitKind.valueOf(name.toUpperCase(Locale.ROOT));
 	}
 
-	// "lines 1 to 4": the unit numbers from and to; the kind is the unit's
+	// "lines 1 to 4": the unit numbers from and to; the kind is the unit's (beats and sections: measures)
 	@ParameterType("(?:measures|lines|pages) (\\d+) to (\\d+)")
 	public int[] pool(String from, String to) {
 		return new int[] {Integer.parseInt(from), Integer.parseInt(to)};
@@ -66,6 +68,12 @@ public class PracticeSteps {
 	public void setTo(TGPracticeUnitKind unit, int[] pool) {
 		practice.settings().setUnit(unit);
 		practice.settings().setPool(pool[0], pool[1]);
+	}
+
+	@Given("I have set interleaved practice to {unit}s over {pool} with {int} plays per turn")
+	public void setToWithPlays(TGPracticeUnitKind unit, int[] pool, int plays) {
+		setTo(unit, pool);
+		setPlaysPerTurn(plays);
 	}
 
 	@Given("I have set interleaved practice to {unit}s over {pool}, with lines of {int} measures")
@@ -79,6 +87,24 @@ public class PracticeSteps {
 	public void setToWithLinesAndPages(TGPracticeUnitKind unit, int[] pool, int measures, int lines) {
 		setToWithLines(unit, pool, measures);
 		practice.settings().setLinesPerPage(lines);
+	}
+
+	// "60%", "60 bpm": a tempo as its mode reads it (TGTempoMode.reading)
+	@ParameterType("\\d+(?:%| bpm)")
+	public String tempo(String tempo) {
+		return tempo;
+	}
+
+	@Given("I have set interleaved practice's tempo to {tempo}")
+	public void setTempo(String tempo) {
+		practice.settings().setTempoMode(tempo.endsWith("%") ? TGTempoMode.PERCENT : TGTempoMode.BPM);
+		practice.settings().setTempo(Integer.parseInt(tempo.replaceAll("\\D", "")));
+	}
+
+	@Then("interleaved practice's tempo is {tempo}")
+	public void tempoIs(String tempo) {
+		TGPracticeSettings settings = practice.settings();
+		assertEquals(tempo, settings.getTempoMode().reading(settings.getTempo()));
 	}
 
 	// interleaved practice or interleaved click-up: whether it is the click-up
@@ -149,6 +175,17 @@ public class PracticeSteps {
 		assertEquals(count + " " + blocks, pool.size() + " " + Practice.blocks(pool));
 	}
 
+	// its sections as they read (README, Section): each by its name and its measures, "Lick 2 (5-17)"
+	@Then("interleaved practice's pool is the {int} sections {string}")
+	public void thePoolIsTheSections(int count, String sections) {
+		List<TGPracticeBlock> pool = practice.session().getPool();
+		assertEquals(count + " " + sections, pool.size() + " " + pool.stream().map(block -> section(block.getFrom())).collect(Collectors.joining(", ")));
+	}
+
+	private static String section(TGPracticeUnit section) {
+		return section.getTitle() + " (" + section.getFirst() + "-" + section.getLast() + ")";
+	}
+
 	@Given("I have set interleaved practice's units per block to {int}")
 	public void setUnitsPerBlock(int units) {
 		practice.settings().setUnitsPerBlock(units);
@@ -157,6 +194,26 @@ public class PracticeSteps {
 	@Then("interleaved practice's units per block is {int}")
 	public void unitsPerBlockIs(int units) {
 		assertEquals(units, practice.settings().getUnitsPerBlock());
+	}
+
+	@Given("I have set interleaved practice's scores averaged to {int}")
+	public void setScoresAveraged(int scores) {
+		practice.settings().setScoresAveraged(scores);
+	}
+
+	@Then("interleaved practice's scores averaged is {int}")
+	public void scoresAveragedIs(int scores) {
+		assertEquals(scores, practice.settings().getScoresAveraged());
+	}
+
+	@Given("I have set interleaved practice's plays per turn to {int}")
+	public void setPlaysPerTurn(int plays) {
+		practice.settings().setPlaysPerTurn(plays);
+	}
+
+	@Then("interleaved practice's plays per turn is {int}")
+	public void playsPerTurnIs(int plays) {
+		assertEquals(plays, practice.settings().getPlaysPerTurn());
 	}
 
 	// "1x, 1x, 3x": each block of the pool's weight, in order

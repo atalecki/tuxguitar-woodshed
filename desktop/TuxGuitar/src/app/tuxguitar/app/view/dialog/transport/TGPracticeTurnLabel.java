@@ -1,5 +1,7 @@
 package app.tuxguitar.app.view.dialog.transport;
 
+import java.util.Optional;
+
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.editor.TGEditorManager;
 import app.tuxguitar.editor.action.transport.TGTransportStepAction;
@@ -7,6 +9,8 @@ import app.tuxguitar.editor.util.TGSyncProcessLocked;
 import app.tuxguitar.event.TGEvent;
 import app.tuxguitar.event.TGEventListener;
 import app.tuxguitar.player.base.MidiPlayer;
+import app.tuxguitar.practice.TGPassScore;
+import app.tuxguitar.practice.TGPracticeUnderWay;
 import app.tuxguitar.practice.TGPracticeWording;
 import app.tuxguitar.ui.widget.UIControl;
 import app.tuxguitar.ui.widget.UILabel;
@@ -16,7 +20,9 @@ import app.tuxguitar.util.TGContext;
 /**
  * Under the Transport window's position: the turn of the interleaved practice session held, playing or paused (see
  * MidiPlayer.getPracticeTurn), in the app's messages as TGPracticeWording words it ("Turn 3 of 12: Line 5", "Step 7 of
- * 23: lines 2-3 at 84 bpm", a beat "measure 2 beat 3"); empty without one. The controls of Repeat step and
+ * 23: lines 2-3 at 84 bpm", a beat "measure 2 beat 3"), and, while a session that records has scored a pass, that
+ * pass's section and score ("Turn 5 of 20: Lick 3 · last: Lick 7 82", TGPracticeUnderWay.getLastScore); empty without
+ * one. The controls of Repeat step and
  * Previous step beside it are enabled while there are steps to go back over (TGTransportStepAction.isEnabled). Shown
  * again on each redraw and update, until the label goes.
  */
@@ -49,7 +55,8 @@ public class TGPracticeTurnLabel implements TGEventListener {
 
 	private void show() {
 		if (!this.label.isDisposed()) {
-			this.show(MidiPlayer.getInstance(this.context).getPracticeTurn().map(turn -> TGPracticeWording.turn(turn, TuxGuitar::getProperty)).orElse(""));
+			Optional<TGPassScore> last = TGPracticeUnderWay.getInstance(this.context).getLastScore();
+			this.show(MidiPlayer.getInstance(this.context).getPracticeTurn().map(turn -> TGPracticeWording.turn(turn, last, TuxGuitar::getProperty)).orElse(""));
 			this.enableSteps(TGTransportStepAction.isEnabled(this.context));
 		}
 	}

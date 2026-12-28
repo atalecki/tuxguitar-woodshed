@@ -2,6 +2,7 @@ package app.tuxguitar.practice;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGSong;
@@ -11,7 +12,7 @@ import app.tuxguitar.song.models.TGSong;
  * start of the first (start) to the end of the last (joint), then the joint, the beat after them in score order (to the
  * end), as long as a beat of its own measure, whose notes starting on it sound to its end. Whole measures (a measure, a
  * line, a page) have no joint, nor does the song's last beat: the joint is then the end. The one place that decides
- * where a beat and its joint are. Immutable.
+ * where a beat and its joint are. Immutable, and a value: spans of the same ticks are equal.
  */
 public final class TGPracticeSpan {
 
@@ -129,5 +130,18 @@ public final class TGPracticeSpan {
 			headers.add(header(song, number));
 		}
 		return headers;
+	}
+
+	// a value: equal to a span of the same ticks (the same units, wherever it was made)
+	public boolean equals(Object other) {
+		if (!(other instanceof TGPracticeSpan)) {
+			return false;
+		}
+		TGPracticeSpan span = (TGPracticeSpan) other;
+		return this.start == span.start && this.joint == span.joint && this.end == span.end;
+	}
+
+	public int hashCode() {
+		return Objects.hash(this.start, this.joint, this.end);
 	}
 }

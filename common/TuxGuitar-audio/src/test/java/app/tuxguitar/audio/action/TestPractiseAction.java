@@ -1,5 +1,12 @@
 package app.tuxguitar.audio.action;
 
+import app.tuxguitar.practice.history.TGPracticeJournal;
+import app.tuxguitar.practice.history.TGPracticeHistoryLog;
+import org.junit.jupiter.api.io.TempDir;
+import java.util.stream.Collectors;
+import java.util.Arrays;
+import java.nio.file.Path;
+import java.io.IOException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
@@ -8,6 +15,7 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
+import app.tuxguitar.action.TGActionException;
 import app.tuxguitar.audio.TGAudioDevice;
 import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.TGRender;
@@ -20,6 +28,7 @@ import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeUnitKind;
+import app.tuxguitar.song.models.TGAudioInput;
 
 /**
  * Practising offline, the player's Count In off: the session's turns, chosen from the seed, back to back, each after its
@@ -115,8 +124,28 @@ public class TestPractiseAction {
 		assertEquals(chosen().substring(0, 2) + " - | 4 2 | 0 176400 | 200000 | true success", practise(200000L));
 	}
 
-	// Training Mode from 50% over measures 1 to 4, already raised to 70%: the session plays at 50%, without its loop,
-	// and the Play Mode is as it was; each turn's Count In of 4 clicks a beat at 50% apart
+	// the song's practised measures, as TuxGuitar's journal keeps them in the folder
+	private String practised(Path folder, Long stopSample) throws IOException {
+		TGPracticeJournal journal = TGPracticeJournal.getInstance(fixture.context);
+		journal.setStore(TGPracticeHistoryLog.inConfigDir(folder.toString()));
+		practise(stopSample);
+		return journal.read(fixture.song).getPractised().stream().map(entry -> "m" + entry.getMeasure() + " " + entry.getMillis()).collect(Collectors.joining(" "));
+	}
+
+	// the three turns choose three measures (no two in a row the same; here all apart): 2 seconds each
+	@Test
+	public void theSessionLeavesTheMeasuresItsTurnsPlayedInThePracticeHistory(@TempDir Path folder) throws IOException {
+		assertEquals(Arrays.stream(chosen().split(" ")).sorted().map(measure -> measure + " 2000").collect(Collectors.joining(" ")), practised(folder, null));
+	}
+
+	// stopped in the second turn's Count In: the first turn's measure has played, nothing else
+	@Test
+	public void stoppedTheSessionLeavesTheMeasuresPlayedToTheirEnd(@TempDir Path folder) throws IOException {
+		assertEquals(chosen().substring(0, 2) + " 2000", practised(folder, 200000L));
+	}
+
+	// Training Mode from 50% over measures 1 to 4, already raised to 70%: the session plays at its own tempo, 100% until
+	// changed, without the loop, and the Play Mode is as it was; each turn (Count In of 4 clicks and a measure) 4 seconds
 	@Test
 	public void playLoopedAndTrainingModeTakeNoPart() {
 		MidiPlayerMode mode = player.getMode();
@@ -129,7 +158,7 @@ public class TestPractiseAction {
 		mode.setLoopEHeader(4);
 		mode.setCurrentPercent(70);
 
-		assertEquals(chosen() + " | 4 4 4 | 0 352800 705600 | 1058400 | true success | 70 true", practise(null) + " | " + mode.getCurrentPercent() + " " + mode.isLoop());
+		assertEquals(chosen() + " | 4 4 4 | 0 176400 352800 | 529200 | true success | 70 true", practise(null) + " | " + mode.getCurrentPercent() + " " + mode.isLoop());
 	}
 
 	// with the interval clock (turns of 1 minute, breaks of 10 seconds, sessions of 2 minutes), each turn, read as
@@ -195,5 +224,23 @@ public class TestPractiseAction {
 		TestPractiseAction everyPass = new TestPractiseAction();
 
 		assertEquals(List.of(twoTimedTurns(" x29 4", 29), twoTimedTurns(" x15 60", 15)), List.of(practiseTimed(false), everyPass.practiseTimed(true)));
+	}
+
+	// a session plays as recording does (an armed track's takes silent, its input monitored) only with a track armed as
+	// it starts; armed, without a note detector it is refused, still as a recording
+	@Test
+	public void aSessionPlaysAsRecordingOnlyWithATrackArmed() {
+		TGPractiseAction action = new TGPractiseAction(fixture.context);
+		fixture.actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_SESSION, session);
+		fixture.actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_SEED, SEED);
+		fixture.execute(action);
+		String unarmed = String.valueOf(action.recording(fixture.actionContext));
+		TGAudioSession.getInstance(fixture.context).arm(fixture.songManager.addAudioTrack(fixture.song, TGAudioInput.mono(1)));
+		try {
+			fixture.execute(action);
+		} catch (TGActionException refused) {
+			// no note detector
+		}
+		assertEquals("false true", unarmed + " " + action.recording(fixture.actionContext));
 	}
 }

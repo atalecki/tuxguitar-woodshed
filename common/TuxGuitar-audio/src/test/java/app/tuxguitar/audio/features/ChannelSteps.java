@@ -110,6 +110,7 @@ public class ChannelSteps {
 
 	// a new track, last, on a channel of its own made a percussion channel
 	@Given("I have added a percussion track")
+	@Given("I have added a drum track")
 	public void addAPercussionTrack() {
 		world.executeUndoable(new TGAddNewTrackAction(world.fixture().context), new TGUndoableAddTrackController());
 		makeAPercussionChannel(world.song().countTracks());

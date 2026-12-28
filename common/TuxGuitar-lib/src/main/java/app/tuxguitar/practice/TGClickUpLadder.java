@@ -13,7 +13,8 @@ import app.tuxguitar.song.models.TGSong;
  * come into play one at a time; with N in play, step i (from 0) plays at rung i of the tempo ladder the run of sections
  * P_N[i mod length], where P_1 = 1, P_2 = 1-2, 2, and P_N = 1-N, N, (N-1)-N, N, ..., 2-N, N: the newest alone every
  * other step, between runs that reach back one section further each time. When the rungs run out before the steps with
- * N in play have ended on all N, they go on at the goal until they have (the ladder's tail).
+ * N in play have ended on all N, they go on at the goal until they have (the ladder's tail). Adapting to the scores
+ * of the passes it records, its tries (TGClickUpTries) say which try of which step follows a try.
  */
 public final class TGClickUpLadder {
 
@@ -22,10 +23,18 @@ public final class TGClickUpLadder {
 	private final boolean countInEachStep;
 	private final boolean countInEveryPass;
 	private final int writtenBpm;
+	private final TGClickUpTries tries;
+	private final boolean adapting;
+	private final int bar;
+	private final int misses;
 
-	private TGClickUpLadder(List<TGClickUpStep> steps, TGClickUpSettings settings, int writtenBpm) {
+	private TGClickUpLadder(List<TGClickUpStep> steps, int[] rungs, TGClickUpSettings settings, int writtenBpm) {
 		this.steps = Collections.unmodifiableList(steps);
 		this.writtenBpm = writtenBpm;
+		this.tries = new TGClickUpTries(this.steps, rungs, writtenBpm, settings.getMisses());
+		this.adapting = settings.isAdapting();
+		this.bar = settings.getBar();
+		this.misses = settings.getMisses();
 		this.passes = settings.getPasses();
 		this.countInEachStep = settings.isCountInEachStep();
 		this.countInEveryPass = settings.isCountInEachStep() && settings.isCountInEveryPass();
@@ -39,18 +48,31 @@ public final class TGClickUpLadder {
 		if (settings.getPasses() < 1) {
 			throw new TGPracticeRefusal("transport.click-up.refusal.passes");
 		}
+		if (settings.isAdapting()) {
+			checkAdapting(settings);
+		}
 		int writtenBpm = song.getMeasureHeader(sections.get(0).getFirst() - 1).getTempo().getQuarterValue();
-		return new TGClickUpLadder(steps(sections, rungs, settings.getTempoMode(), writtenBpm), settings, writtenBpm);
+		return new TGClickUpLadder(steps(sections, rungs, settings.getTempoMode(), writtenBpm), rungs, settings, writtenBpm);
+	}
+
+	// adapting: the reason its score to go on or its misses before a slower try lie outside their bounds
+	private static void checkAdapting(TGClickUpSettings settings) throws TGPracticeRefusal {
+		if (settings.getBar() < TGClickUpSettings.MIN_BAR || settings.getBar() > TGClickUpSettings.MAX_BAR) {
+			throw new TGPracticeRefusal("transport.click-up.refusal.bar", String.valueOf(TGClickUpSettings.MIN_BAR), String.valueOf(TGClickUpSettings.MAX_BAR));
+		}
+		if (settings.getMisses() < TGClickUpSettings.MIN_MISSES || settings.getMisses() > TGClickUpSettings.MAX_MISSES) {
+			throw new TGPracticeRefusal("transport.click-up.refusal.misses", String.valueOf(TGClickUpSettings.MIN_MISSES), String.valueOf(TGClickUpSettings.MAX_MISSES));
+		}
 	}
 
 	// the steps, the sections coming into play one at a time, the tail of each at the goal, the last rung
-	private static List<TGClickUpStep> steps(List<TGPracticeUnit> sections, int[] rungs, TGClickUpTempoMode mode, int writtenBpm) {
+	private static List<TGClickUpStep> steps(List<TGPracticeUnit> sections, int[] rungs, TGTempoMode mode, int writtenBpm) {
 		List<TGClickUpStep> steps = new ArrayList<TGClickUpStep>();
 		for (int inPlay = 1; inPlay <= sections.size(); inPlay++) {
 			for (int i = 0; i < rungs.length || first(inPlay, i - 1) != 1; i++) {
 				int rung = rungs[Math.min(i, rungs.length - 1)];
 				int first = first(inPlay, i);
-				steps.add(new TGClickUpStep(sections.get(first - 1), sections.get(inPlay - 1), first, inPlay, rung, mode, mode.scale(rung, writtenBpm)));
+				steps.add(new TGClickUpStep(steps.size() + 1, sections.get(first - 1), sections.get(inPlay - 1), first, inPlay, rung, mode, mode.scale(rung, writtenBpm)));
 			}
 		}
 		return steps;
@@ -67,7 +89,7 @@ public final class TGClickUpLadder {
 
 	// the ladder's rungs: start, start + increment, ... not past the goal, and the goal itself where the increment does
 	// not land on it; or the reason it cannot be climbed
-	private static int[] rungs(TGClickUpTempoMode mode, int start, int goal, int increment) throws TGPracticeRefusal {
+	private static int[] rungs(TGTempoMode mode, int start, int goal, int increment) throws TGPracticeRefusal {
 		if (start < 1) {
 			throw new TGPracticeRefusal("transport.click-up.refusal.start", TGPracticeWording.tempo(mode, 1, TGPracticeWording.APP));
 		}
@@ -89,7 +111,30 @@ public final class TGClickUpLadder {
 	// a play of it: its steps, one turn each, in order, from the first (each play its own course), each step's Count In
 	// as many clicks as the function says before its first measure (the player's Count In's, whether it is on or not)
 	public TGPracticeCourse course(ToIntFunction<TGMeasureHeader> clicks) {
-		return new TGClickUpCourse(this, clicks);
+		return new TGClickUpWrittenCourse(this, clicks);
+	}
+
+	// whether a play recording so many tracks (0: none) can adapt to my scores: with one or more (the Click-Up panel
+	// offers "Adapt to my scores" so; course refuses adapting without)
+	public static boolean canAdapt(int recording) {
+		return recording >= 1;
+	}
+
+	// a play of it recording the armed tracks, so many (0: none): adapting, the course its scores decide (see
+	// TGPracticeAdapting), refused with none armed; not adapting, its steps as written, as above
+	public TGPracticeCourse course(ToIntFunction<TGMeasureHeader> clicks, int recording) throws TGPracticeRefusal {
+		if (!this.adapting) {
+			return this.course(clicks);
+		}
+		if (!canAdapt(recording)) {
+			throw new TGPracticeRefusal("transport.click-up.refusal.adapt-unarmed");
+		}
+		return new TGClickUpAdaptiveCourse(this, clicks, recording);
+	}
+
+	// which try follows which, adapting to the scores
+	TGClickUpTries tries() {
+		return this.tries;
 	}
 
 	// the written bpm of the passage's first measure, which a ladder in bpm is read against
@@ -114,5 +159,20 @@ public final class TGClickUpLadder {
 	// whether a Count In comes before every pass of a step, or only its first (or none: without one each step)
 	public boolean isCountInEveryPass() {
 		return this.countInEveryPass;
+	}
+
+	// whether it adapts to the scores of the passes it records
+	public boolean isAdapting() {
+		return this.adapting;
+	}
+
+	// the score to go on: what a pass needs, rounded, to make it
+	public int getBar() {
+		return this.bar;
+	}
+
+	// the misses before a slower try
+	public int getMisses() {
+		return this.misses;
 	}
 }

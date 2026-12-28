@@ -53,25 +53,38 @@ public final class TGPracticeGrouping {
 		return new TGPracticeGrouping(Math.max(1, measuresPerLine), Math.max(1, linesPerPage));
 	}
 
-	// the last unit a pool of the kind may reach in a song of that many measures, for a form still being filled in
-	public static int poolLimit(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage, int songMeasures) {
-		return ofForm(measuresPerLine, linesPerPage).count(kind, songMeasures);
+	// the number of the unit of the kind's range (measures for beats) that the measure lies in, for a form still being
+	// filled in: a range of measures covers every unit from its first measure's to its last measure's
+	public static int formUnitAt(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage, int measure) {
+		return (measure - 1) / ofForm(measuresPerLine, linesPerPage).measures(kind.rangeKind()) + 1;
+	}
+
+	// the unit of the kind's range with that number, for a form still being filled in, brought within a song of that
+	// many measures (a number past its end as its last unit, below 1 as its first), to show the measures it holds
+	public static TGPracticeUnit formUnit(TGPracticeUnitKind kind, int measuresPerLine, int linesPerPage, int number, int songMeasures) {
+		TGPracticeGrouping grouping = ofForm(measuresPerLine, linesPerPage);
+		TGPracticeUnitKind ranged = kind.rangeKind();
+		return grouping.unit(ranged, Math.max(1, Math.min(number, grouping.count(ranged, songMeasures))), songMeasures);
 	}
 
 	// how many units the pool of a form still being filled in holds, counted without building them: 1 for each unit of
 	// its range, or each measure's beats for beats; the numbers before 1 or past the song's end left out; 0 when that
-	// leaves none
+	// leaves none. For sections, those its measures reach into
 	static int poolUnits(TGPracticeSettings form, TGSong song) {
 		TGPracticeUnitKind kind = form.getUnit();
 		TGPracticeGrouping grouping = ofForm(form.getMeasuresPerLine(), form.getLinesPerPage());
 		int last = Math.min(form.getPoolTo(), grouping.count(kind.rangeKind(), song.countMeasureHeaders()));
+		if (kind == TGPracticeUnitKind.SECTION) {
+			return TGPracticeSections.reaching(song, form.getPoolFrom(), form.getPoolTo()).size();
+		}
 		return IntStream.rangeClosed(Math.max(1, form.getPoolFrom()), last)
 			.map(number -> (kind == TGPracticeUnitKind.BEAT ? TGPracticeUnit.beatCount(song.getMeasureHeader(number - 1)) : 1)).sum();
 	}
 
 	// the units of the kind in a range from one number to another (from 1) of the kind's range kind, in score order (the
-	// beats of measures from and to); or the reason the range cannot be played, in the messages of the range's key
-	// ("transport.practice.refusal.pool": its -starts-before, -empty and -past-end)
+	// beats of measures from and to, the marked sections they reach into); or the reason the range cannot be played, in
+	// the messages of the range's key ("transport.practice.refusal.pool": its -starts-before, -empty and -past-end, and
+	// -no-sections for measures that reach into no section, the one range that holds no unit)
 	public List<TGPracticeUnit> units(TGPracticeUnitKind kind, int from, int to, TGSong song, String range) throws TGPracticeRefusal {
 		TGPracticeUnitKind ranged = kind.rangeKind();
 		int count = this.count(ranged, song.countMeasureHeaders());
@@ -84,11 +97,19 @@ public final class TGPracticeGrouping {
 		if (to > count) {
 			throw new TGPracticeRefusal(range + "-past-end", String.valueOf(count), TGPracticeWording.noun(ranged, count, TGPracticeWording.APP));
 		}
-		return this.unitsIn(kind, from, to, song);
+		List<TGPracticeUnit> units = this.unitsIn(kind, from, to, song);
+		if (units.isEmpty()) {
+			throw new TGPracticeRefusal(range + "-no-sections");
+		}
+		return units;
 	}
 
-	// the units of the kind that the range's units with the numbers from and to hold, in score order
+	// the units of the kind that the range's units with the numbers from and to hold, in score order; for sections,
+	// those the measures from and to reach into
 	private List<TGPracticeUnit> unitsIn(TGPracticeUnitKind kind, int from, int to, TGSong song) {
+		if (kind == TGPracticeUnitKind.SECTION) {
+			return TGPracticeSections.reaching(song, from, to);
+		}
 		List<TGPracticeUnit> units = new ArrayList<TGPracticeUnit>();
 		for (int number = from; number <= to; number++) {
 			units.addAll(this.unitsOf(kind, number, song));

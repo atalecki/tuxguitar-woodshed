@@ -82,10 +82,10 @@ Feature: Interleaved practice
 
   # Count In
 
-  Scenario Outline: each turn's Count In is in its first measure's time signature and tempo, at the Percentage of Tempo
+  Scenario Outline: each turn's Count In is in its first measure's time signature and tempo, at the session's tempo
     Given I have set the time signature of measure 10 only to <signature>
     And I have set the tempo of measure 10 only to <bpm> bpm
-    And I have set the Percentage of Tempo to <percent>
+    And I have set interleaved practice's tempo to <percent>%
     And I have set interleaved practice to measures over measures 9 to 10
     When I practise 2 turns
     Then before the turn of measure 10 the output holds <clicks> Count In clicks, <apart> samples apart within 1 sample
@@ -382,15 +382,58 @@ Feature: Interleaved practice
 
   # The session and the transport
 
-  Scenario: Play looped and Training Mode take no part in a session, which plays at the Percentage of Tempo they start at
+  Scenario: Play looped and Training Mode take no part in a session, which plays at its own tempo
     Given I have turned Play looped on over measures 1 to 4
     And I have turned Training Mode on from 50% to 100% by 10% over measures 1 to 4
     And I have set interleaved practice to measures over measures 9 to 12
     When I practise 4 turns
-    Then each turn sounds the notes of one measure of measures 9 to 12, each within 1 sample of its beat at 50%
-    And every turn lasts 176400 samples, within 1 sample
+    Then each turn sounds the notes of one measure of measures 9 to 12, each within 1 sample of its beat at 100%
+    And every turn lasts 88200 samples, within 1 sample
     And the player has stopped by itself at the end of turn 4
     And Training Mode is on from 50% to 100% by 10% over measures 1 to 4
+
+  # The session's tempo: its own, given in percent of the written tempo or in bpm, whatever the Percentage of Tempo.
+  # At 120 bpm in 4/4 a measure lasts 2 seconds (88200 samples).
+
+  Scenario: interleaved practice's tempo is 100% of the written tempo until I change it
+    When I set interleaved practice to measures over measures 1 to 4
+    Then interleaved practice's tempo is 100%
+
+  Scenario: the Percentage of Tempo takes no part in a session
+    Given I have set the Percentage of Tempo to 50
+    And I have set interleaved practice to measures over measures 9 to 12
+    When I practise 2 turns
+    Then each turn sounds the notes of one measure of measures 9 to 12, each within 1 sample of its beat at 100%
+    And every turn lasts 88200 samples, within 1 sample
+    And the Percentage of Tempo is 50
+
+  # measure 9 written at 120 bpm, measure 10 at 90: at 60 bpm each plays at 60, 4 seconds
+  Scenario: at a tempo in bpm each turn's first measure plays at that bpm, whatever its written tempo
+    Given I have set the tempo of measure 10 only to 90 bpm
+    And I have set interleaved practice's tempo to 60 bpm
+    And I have set interleaved practice to measures over measures 9 to 10
+    When I practise 2 turns
+    Then every turn lasts 176400 samples, within 1 sample
+
+  # lines of 2 measures, the second written at 60 bpm: at 60 bpm the first plays at 60 (4 seconds), the second at 30
+  # (8 seconds)
+  Scenario: at a tempo in bpm a tempo change inside a turn keeps its proportion
+    Given I have set the tempo of measure 2 only to 60 bpm
+    And I have set the tempo of measure 4 only to 60 bpm
+    And I have set interleaved practice's tempo to 60 bpm
+    And I have set interleaved practice to lines over lines 1 to 2, with lines of 2 measures
+    When I practise 2 turns
+    Then every turn lasts 529200 samples, within 1 sample
+
+  Scenario Outline: a tempo below 1 is refused
+    Given I have set interleaved practice's tempo to <tempo>
+    When I start interleaved practice of measures over measures 1 to 4 for 2 turns
+    Then starting is refused, saying "<refusal>"
+
+    Examples:
+      | tempo | refusal                     |
+      | 0%    | The tempo is below 1%.      |
+      | 0 bpm | The tempo is below 1 bpm.   |
 
   Scenario: Stop ends the session
     Given I have set interleaved practice to lines over lines 1 to 4, with lines of 4 measures
@@ -467,11 +510,47 @@ Feature: Interleaved practice
       | a solo   | soloed track 1                        | solo  |          |
       | a marker | added the marker "Intro" at measure 2 | -     | m2 Intro |
 
+  # a plugin's settings change how a track sounds, no note: a profile loaded or a control moved in a plugin's own
+  # editor, an effect bypassed. The session goes on through them, each still an undo step (the song keeps the plugin's
+  # state). Adding an effect is a change of the sound chain itself: it ends the session
+  Scenario: loading a NAM capture into Woodshed Guitar during a session keeps it
+    Given the VST3 folders hold the test plugins and TuxGuitar's own plugins
+    And there is a NAM capture "Gain 3.nam" that multiplies the signal by 3.0
+    And I have chosen the VST3 instrument "Woodshed Guitar" for track 1
+    And I have opened the editor of the source of track 1
+    And I have set interleaved practice to measures over measures 1 to 4
+    When I practise 3 turns live, loading the NAM capture "Gain 3.nam" into Woodshed Guitar of track 1 during turn 2
+    Then the player stopped by itself at the end of the block turn 3's end is heard in
+    And Woodshed Guitar's editor of track 1 shows "Profile: Gain 3.nam" and ""
+
+  Scenario: moving a control in Woodshed Guitar's editor during a session keeps it
+    Given the VST3 folders hold the test plugins and TuxGuitar's own plugins
+    And there is a NAM capture "Gain 3.nam" that multiplies the signal by 3.0
+    And I have chosen the VST3 instrument "Woodshed Guitar" for track 1
+    And I have opened the editor of the source of track 1
+    And I have set interleaved practice to measures over measures 1 to 4
+    When I practise 3 turns live, setting "Input gain" to -20.0 in Woodshed Guitar's editor of track 1 during turn 2
+    Then the player stopped by itself at the end of the block turn 3's end is heard in
+    And Woodshed Guitar of track 1 has "Input gain" at -20.0
+
+  Scenario: bypassing an effect during a session keeps it
+    Given I have added the VST3 effect "Test Gain" to track 1
+    And I have set interleaved practice to measures over measures 1 to 4
+    When I practise 3 turns live, disabling VST3 effect 1 of track 1 during turn 2
+    Then the player stopped by itself at the end of the block turn 3's end is heard in
+    And VST3 effect 1 of track 1 is disabled
+
+  Scenario: adding an effect during a session ends it
+    Given I have set interleaved practice to lines over lines 1 to 4, with lines of 4 measures
+    When I practise 6 turns live, adding the VST3 effect "Test Gain" to track 1 during turn 2
+    Then the player stopped at the edit, during turn 2
+    And interleaved practice has ended
+
   # Tools > Record is greyed out during a session, playing or paused; the action (a key bound to Record runs it) refuses
-  # too, quietly: the status line says why, no error message; and the session goes on
+  # too, quietly: the status line says why, no error message; and the session goes on. A track armed before Start makes
+  # the session record its passes itself (see practice/session_takes); Record stays refused all the same
   Scenario: Record during a session is refused, the status line saying why, and the session goes on
     Given I have added an audio track recording input channel 1
-    And I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 4
     When I practise 3 turns live, choosing Record during turn 2
     Then Record is refused with no error message, the status line saying "Interleaved practice is under way: stop it to record."
@@ -486,15 +565,15 @@ Feature: Interleaved practice
   Scenario: the interval clock is off until I turn it on, set to turns of 3 minutes, breaks of 30 seconds and sessions of 30 minutes
     When I set interleaved practice to lines over lines 1 to 4
     Then interleaved practice's interval clock is off, set to turns of 3 minutes, breaks of 30 seconds and sessions of 30 minutes
-    And "Count In before every pass" is off
+    And "Count In before every loop" is off
 
   # a pass starts only before the turn's time is up, and then plays to its end. Without a Count In before each turn there
-  # is none to put before every pass (the dialog greys "Count In before every pass" out), Count In on or not
+  # is none to put before every pass (the dialog greys "Count In before every loop" out), Count In on or not
   Scenario Outline: with the interval clock, a turn loops its <unit> until the turn's time is up, and the pass under way plays to its end
     Given I have turned Count In <count in>
     And I have turned interleaved practice's "Count In before each turn" <each turn>
-    And I have turned "Count In before every pass" <every pass>
-    And I have set the Percentage of Tempo to <percent>
+    And I have turned "Count In before every loop" <every pass>
+    And I have set interleaved practice's tempo to <percent>%
     And I have set interleaved practice to <unit>s over <pool>, with lines of 4 measures and pages of 4 lines
     And I have turned the interval clock on, with turns of 1 minute, breaks of 10 seconds and sessions of 1 minute
     When I practise the session
@@ -518,7 +597,7 @@ Feature: Interleaved practice
   # a pass of 3.5 seconds (a Count In of 3 clicks, then a measure): pass 18 starts at 59.5 seconds, before the time is up
   Scenario: a pass whose Count In starts before the turn's time is up plays whole, its Count In and its measures
     Given I have set the Count In ticks to 3
-    And I have turned "Count In before every pass" on
+    And I have turned "Count In before every loop" on
     And I have set interleaved practice to measures over measures 1 to 4
     And I have turned the interval clock on, with turns of 1 minute, breaks of 10 seconds and sessions of 1 minute
     When I practise the session
@@ -810,10 +889,10 @@ Feature: Interleaved practice
     Then the turn of m3b4 sounds MIDI note 38 from m3b4 to m4b1, then MIDI note 39 to m4b2, each within 1 sample
     And the turn of m3b4 lasts 33075 samples, within 1 sample
 
-  Scenario Outline: a beat's Count In is in its measure's time signature and tempo, at the Percentage of Tempo
+  Scenario Outline: a beat's Count In is in its measure's time signature and tempo, at the session's tempo
     Given I have set the time signature of measure 10 only to <signature>
     And I have set the tempo of measure 10 only to <bpm> bpm
-    And I have set the Percentage of Tempo to <percent>
+    And I have set interleaved practice's tempo to <percent>%
     And I have set interleaved practice to beats over measures 10 to 10
     When I practise 2 turns
     Then before each turn the output holds <clicks> Count In clicks, <apart> samples apart within 1 sample
@@ -995,3 +1074,143 @@ Feature: Interleaved practice
     Then the output holds 1 turn started
     And the turn sounds the notes of one block of 2 measures of measures 1 to 3 15 times back to back, each measure once and in order every time, each within 1 sample of its beat at 100%
     And the turn ends 2734200 samples after it started, within 1 sample
+
+  # Marked sections (README, Section): a song that is a collection of licks, each under its own marker, practised lick
+  # by lick. A section runs from its marker to the measure before the next marker (the last to the song's end), so
+  # sections are as long as they are written, each its own length. A section reads as its marker's title and its
+  # measures, `Lick 2 (5-9)`
+
+  Scenario: a marked section runs from its marker to the measure before the next marker, the last to the song's end
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    When I start interleaved practice of sections over measures 1 to 64 for 6 turns
+    Then interleaved practice's pool is the 3 sections "Lick 1 (3-4), Lick 2 (5-17), Lick 3 (18-64)"
+
+  # the pool is given in measures, as the Loop Range gives it: every section they reach into, whole. Measures 1 and 2,
+  # before the first marker, are in no section
+  Scenario Outline: the pool holds every marked section that <pool> reach into, whole
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    When I start interleaved practice of sections over <pool> for 1 turn
+    Then interleaved practice's pool is the <count> sections "<sections>"
+
+    Examples:
+      | pool              | count | sections                      |
+      | measures 4 to 5   | 2     | Lick 1 (3-4), Lick 2 (5-17)   |
+      | measures 6 to 6   | 1     | Lick 2 (5-17)                 |
+      | measures 1 to 3   | 1     | Lick 1 (3-4)                  |
+      | measures 17 to 18 | 2     | Lick 2 (5-17), Lick 3 (18-64) |
+
+  Scenario: a pool whose measures lie before the first marker reaches into no marked section and is refused
+    Given I have added the marker "Lick 1" at measure 3
+    When I start interleaved practice of sections over measures 1 to 2 for 6 turns
+    Then starting is refused, saying "The pool holds no marked section."
+
+  Scenario: a song without a marker has no marked section to practise
+    When I start interleaved practice of sections over measures 1 to 64 for 6 turns
+    Then starting is refused, saying "The pool holds no marked section."
+
+  # a marker without a title names its section by its measure
+  Scenario: a marked section whose marker has no title reads as its first measure
+    Given I have added the marker "" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    When I start interleaved practice of sections over measures 1 to 64 for 6 turns
+    Then interleaved practice's pool is the 2 sections "#3 (3-4), Lick 2 (5-64)"
+
+  Scenario: every cycle visits each marked section once, and none comes twice in a row
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    And I have set interleaved practice to sections over measures 1 to 64
+    When interleaved practice chooses 9 turns, with every random seed from 1 to 200
+    Then turns 1 to 3, turns 4 to 6 and turns 7 to 9 each choose sections 1 to 3 once each
+    And no two turns in a row choose the same section
+
+  Scenario: a marked section is as difficult as its most difficult measure
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    And I have flagged measure 10 as 2x difficult
+    When I start interleaved practice of sections over measures 1 to 64 for 1 turn
+    Then interleaved practice's blocks weigh "1x, 2x, 1x"
+
+  # sections 1 (measures 3-4) and 2 (measures 5-9): a turn of 2 measures, a turn of 5
+  Scenario: each turn plays one marked section whole, short or long, after its Count In
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 10
+    And I have set interleaved practice to sections over measures 3 to 9
+    When I practise 4 turns
+    Then each turn sounds the notes of one section of measures 3 to 9, each measure once and in order, each within 1 sample of its beat
+    And before each turn the output holds 4 Count In clicks, 22050 samples apart within 1 sample
+    And the player has stopped by itself at the end of turn 4
+
+  Scenario: live, each turn plays one marked section whole after its Count In
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 10
+    And I have set interleaved practice to sections over measures 3 to 9
+    When I practise 2 turns live
+    Then each turn sounds the notes of one section of measures 3 to 9, each within 1 sample of its beat
+    And the player stopped by itself at the end of the block turn 2's end is heard in
+
+  Scenario: with units per block at 2, the pool's blocks are every two marked sections in a row
+    Given I have added the marker "Lick 1" at measure 3
+    And I have added the marker "Lick 2" at measure 5
+    And I have added the marker "Lick 3" at measure 18
+    And I have set interleaved practice's units per block to 2
+    When I start interleaved practice of sections over measures 1 to 64 for 1 turn
+    Then interleaved practice's pool is the 2 blocks "1-2, 2-3"
+
+  # Plays per turn: without the interval clock, a turn plays its block so many times in a row before the next turn
+  # chooses another. A turn is its block's plays together: the number of turns, the weights, the cycles and "No
+  # consecutive repeats" count turns, not plays. At 120 bpm in 4/4 a measure lasts 2 seconds, a Count In of 4 clicks 2.
+
+  Scenario: a turn plays its block once until I set more plays per turn
+    When I set interleaved practice to lines over lines 1 to 4
+    Then interleaved practice's plays per turn is 1
+
+  Scenario Outline: with 3 plays per turn, each turn plays its <unit> 3 times back to back, then the next turn another
+    Given I have turned "Count In before every loop" <every pass>
+    And I have set interleaved practice to <unit>s over <pool>, with lines of 4 measures
+    And I have set interleaved practice's plays per turn to 3
+    When I practise 2 turns
+    Then the output holds 2 turns started
+    And each turn sounds the notes of one <unit> of <pool> 3 times back to back, each measure once and in order every time, each within 1 sample of its beat
+    And the output holds <count ins>
+    And no two turns in a row sound the same <unit>
+
+    Examples:
+      | unit    | pool            | every pass | count ins                                         |
+      | measure | measures 1 to 4 | off        | a Count In of 4 clicks before the first pass only |
+      | line    | lines 1 to 4    | off        | a Count In of 4 clicks before the first pass only |
+      | measure | measures 1 to 4 | on         | a Count In of 4 clicks before every pass          |
+
+  # with the interval clock, the turn's minutes decide its passes (as with 1 play per turn: 29 of a measure in a minute)
+  Scenario: with the interval clock on, plays per turn take no part
+    Given I have set interleaved practice to measures over measures 1 to 4
+    And I have set interleaved practice's plays per turn to 3
+    And I have turned the interval clock on, with turns of 1 minute, breaks of 10 seconds and sessions of 1 minute
+    When I practise the session
+    Then the turn sounds the notes of one measure of measures 1 to 4 29 times back to back, each measure once and in order every time, each within 1 sample of its beat at 100%
+
+  Scenario: fewer than 1 play per turn is refused
+    Given I have set interleaved practice's plays per turn to 0
+    When I start interleaved practice of measures over measures 1 to 4 for 2 turns
+    Then starting is refused, saying "A turn plays its block at least once."
+
+  # turn 1: a Count In (0-2 s), then its measure twice (2-4 s, 4-6 s); turn 2: a Count In (6-8 s), its measure twice
+  # (8-10 s, 10-12 s)
+  Scenario: live, TuxGuitar reports the turn and which of its plays sounds
+    Given I have set interleaved practice to measures over measures 1 to 4
+    And I have set interleaved practice's plays per turn to 2
+    When I practise 2 turns live
+    Then TuxGuitar reports, so many seconds after the first turn started, the counted turn:
+      | seconds | report                   |
+      | 1       | turn 1 of 2, play 1 of 2 |
+      | 3       | turn 1 of 2, play 1 of 2 |
+      | 5       | turn 1 of 2, play 2 of 2 |
+      | 9       | turn 2 of 2, play 1 of 2 |
+      | 11      | turn 2 of 2, play 2 of 2 |

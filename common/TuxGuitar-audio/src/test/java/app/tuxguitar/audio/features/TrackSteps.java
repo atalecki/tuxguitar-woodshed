@@ -20,7 +20,6 @@ import app.tuxguitar.editor.undo.impl.track.TGUndoableMoveTrackUpController;
 import app.tuxguitar.editor.undo.impl.track.TGUndoableRemoveTrackController;
 import app.tuxguitar.editor.undo.impl.track.TGUndoableTrackSoloMuteController;
 import app.tuxguitar.song.models.TGTrack;
-import io.cucumber.java.ParameterType;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -79,13 +78,8 @@ public class TrackSteps {
 		assertEquals(tracks + 1, world.song().countTracks());
 	}
 
-	@ParameterType("up|down")
-	public Boolean upOrDown(String direction) {
-		return direction.equals("up");
-	}
-
 	// up: true, down: false
-	@When("I move track {int} {upOrDown}")
+	@When("I move track {int} {yesOrNo}")
 	public void moveTrack(int number, Boolean up) {
 		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, world.track(number));
 		if (up) {

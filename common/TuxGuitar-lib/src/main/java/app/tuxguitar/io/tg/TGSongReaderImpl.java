@@ -10,6 +10,7 @@ import app.tuxguitar.io.base.TGFileFormat;
 import app.tuxguitar.io.base.TGFileFormatException;
 import app.tuxguitar.io.base.TGSongReader;
 import app.tuxguitar.io.base.TGSongReaderHandle;
+import app.tuxguitar.practice.history.TGProgressIds;
 import app.tuxguitar.song.factory.TGFactory;
 import app.tuxguitar.song.models.TGBeat;
 import app.tuxguitar.song.models.TGChannel;
@@ -133,6 +134,15 @@ public class TGSongReaderImpl extends TGStream implements TGSongReader {
 		this.readChannels(song, nodeSong);
 		this.readMeasureHeaders(song, nodeSong);
 		this.readTracks(song, nodeSong);
+		this.readProgressId(song, nodeSong);
+	}
+
+	// the id of the song's practice history; a text no version writes (TGProgressIds.isId: it names a file) reads as none
+	private void readProgressId(TGSong song, Node nodeSong) {
+		Node node = getChildNode(nodeSong, TAG_PROGRESS_ID);
+		if (node != null && TGProgressIds.isId(node.getTextContent())) {
+			song.setProgressId(node.getTextContent());
+		}
 	}
 
 	private void readChannels(TGSong song, Node nodeSong) {

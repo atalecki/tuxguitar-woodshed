@@ -49,12 +49,15 @@ public class ClickUpLiveSteps {
 	private final Practice practice;
 	private final SongSteps songSteps;
 	private final RecordingSteps recordingSteps;
+	private final AdaptiveClickUpLiveSteps adaptive;
 	// once a step was played again at the change: which (from 1; 0 until a step says), else -1
 	private int again = -1;
 	// the steps the output holds started, in order, once a step says
 	private List<Integer> played;
 
-	public ClickUpLiveSteps(AudioWorld world, ClickUp clickUp, LivePractisingSteps live, Practice practice, SongSteps songSteps, RecordingSteps recordingSteps) {
+	public ClickUpLiveSteps(AudioWorld world, ClickUp clickUp, LivePractisingSteps live, Practice practice, SongSteps songSteps, RecordingSteps recordingSteps,
+		AdaptiveClickUpLiveSteps adaptive) {
+		this.adaptive = adaptive;
 		this.world = world;
 		this.clickUp = clickUp;
 		this.live = live;
@@ -160,9 +163,14 @@ public class ClickUpLiveSteps {
 		return Arrays.stream(text.split(", | and ")).map(percent -> TGTempoScale.percent(Integer.parseInt(percent.replace("%", "")))).collect(Collectors.toList());
 	}
 
-	// the click-up's steps are those: their measures, at their tempos; and the output holds them, as planned
+	// the click-up's steps are those: their measures, at their tempos; and the output holds them, as planned (adapting to
+	// my scores: the tries played, AdaptiveClickUpLiveSteps)
 	@Then("the output holds {int} steps, measures {string} at {percents}")
 	public void theOutputHoldsTheSteps(int count, String measures, List<TGTempoScale> tempos) {
+		if (clickUp.settings().isAdapting()) {
+			adaptive.assertTries(count, measures, tempos);
+			return;
+		}
 		List<TGClickUpStep> steps = clickUp.ladder().getSteps();
 		String expected = Arrays.stream(measures.split(", ")).map(ClickUpPractisingSteps::span).map(span -> span[0] + "-" + span[1]).collect(Collectors.joining(", "));
 		assertEquals(count + " " + expected + " " + tempos, steps.size() + " " + steps.stream().map(step -> step.getFirstMeasure() + "-" + step.getLastMeasure())
@@ -210,6 +218,10 @@ public class ClickUpLiveSteps {
 
 	@Then("the steps the output holds started are {steps}")
 	public void theStepsStarted(List<Integer> steps) {
+		if (clickUp.settings().isAdapting()) {
+			adaptive.assertStarted(steps);
+			return;
+		}
 		int before = startedBefore();
 		assertEquals(IntStream.rangeClosed(1, before).boxed().collect(Collectors.toList()), steps.subList(0, before), "the steps started before the change");
 		played = steps;

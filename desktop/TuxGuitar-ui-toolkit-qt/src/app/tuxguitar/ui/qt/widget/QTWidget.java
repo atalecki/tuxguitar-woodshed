@@ -186,6 +186,10 @@ public abstract class QTWidget<T extends QWidget> extends QTComponent<T> impleme
 		this.getControl().setVisible(visible);
 	}
 
+	public void raise() {
+		this.getControl().raise();
+	}
+
 	public String getToolTipText() {
 		return this.getControl().toolTip();
 	}
@@ -274,11 +278,14 @@ public abstract class QTWidget<T extends QWidget> extends QTComponent<T> impleme
 	}
 
 	public void redraw() {
-		Runnable runnable = new Runnable() {
-			public void run() {
-				if(!QTWidget.this.isDisposed()) {
-					QTWidget.this.repaint();
-				}
+		this.later(this::repaint);
+	}
+
+	// runs the action on the UI thread later, unless the widget is gone by then
+	private void later(Runnable action) {
+		Runnable runnable = () -> {
+			if(!QTWidget.this.isDisposed()) {
+				action.run();
 			}
 		};
 		QMetaObject.invokeMethod(runnable::run, Qt.ConnectionType.QueuedConnection);
@@ -299,28 +306,16 @@ public abstract class QTWidget<T extends QWidget> extends QTComponent<T> impleme
 	}
 
 	public void showLater() {
-		Runnable runnable = new Runnable() {
-			public void run() {
-				if(!QTWidget.this.isDisposed()) {
-					QTWidget.this.show();
-				}
-			}
-		};
-		QMetaObject.invokeMethod(runnable::run, Qt.ConnectionType.QueuedConnection);
+		this.later(this::show);
 	}
 
 	public void openPopupMenu(final UIPosition pos) {
-// TODO QT 5->6 //		if( this.popupMenu != null ) {
-			Runnable runnable = new Runnable() {
-				public void run() {
-					if(!QTWidget.this.isDisposed() && QTWidget.this.popupMenu != null ) {
-						QPoint position = QTWidget.this.getControl().mapToGlobal(new QPoint(Math.round(pos.getX()), Math.round(pos.getY())));
-						QTWidget.this.popupMenu.open(new UIPosition(position.x(), position.y()));
-					}
-				}
-// TODO QT 5->6 //		}
-		};
-		QMetaObject.invokeMethod(runnable::run, Qt.ConnectionType.QueuedConnection);
+		this.later(() -> {
+			if( QTWidget.this.popupMenu != null ) {
+				QPoint position = QTWidget.this.getControl().mapToGlobal(new QPoint(Math.round(pos.getX()), Math.round(pos.getY())));
+				QTWidget.this.popupMenu.open(new UIPosition(position.x(), position.y()));
+			}
+		});
 	}
 
 	public boolean isIgnoreEvents() {

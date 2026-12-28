@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -54,6 +55,7 @@ public class LivePractisingSteps {
 	private final Practice practice;
 	private final SongSteps songSteps;
 	private final RecordingSteps recordingSteps;
+	private final PluginSteps pluginSteps;
 	// the sample of the change (the first after the blocks played before it), the turn it was made in (from 1), and
 	// for each block whether the player ran after its turn of the play loop, and the turn it showed (none: empty)
 	private long change;
@@ -63,11 +65,12 @@ public class LivePractisingSteps {
 	private final List<Boolean> running = new ArrayList<Boolean>();
 	private final List<Optional<TGPracticeTurn>> shown = new ArrayList<Optional<TGPracticeTurn>>();
 
-	public LivePractisingSteps(AudioWorld world, Practice practice, SongSteps songSteps, RecordingSteps recordingSteps) {
+	public LivePractisingSteps(AudioWorld world, Practice practice, SongSteps songSteps, RecordingSteps recordingSteps, PluginSteps pluginSteps) {
 		this.world = world;
 		this.practice = practice;
 		this.songSteps = songSteps;
 		this.recordingSteps = recordingSteps;
+		this.pluginSteps = pluginSteps;
 	}
 
 	MidiPlayer player() {
@@ -160,6 +163,34 @@ public class LivePractisingSteps {
 		player.closeChannels();
 	}
 
+	// as practiseLive, but started inside the live run as the app starts it (the live device already the session's, so a
+	// session that records follows it from its first block), something done after each block too (each), and, once the
+	// player has stopped, the device running on while runsOn says (a recording takes input for a round trip more)
+	void practiseRecording(TGTimeline planned, Runnable starting, ToLongFunction<TGTimeline> when, Runnable changing, int after, Runnable each, BooleanSupplier runsOn)
+		throws TGAudioDeviceException, MidiPlayerException {
+		this.planned = planned;
+		int at = (int) (when.applyAsLong(planned) / BLOCK);
+		change = (at + 1L) * BLOCK;
+		MidiPlayer player = player();
+		player.loadSequencer(new MidiSequencerImpl(world.fixture().context));
+		boolean[] playing = {true};
+		world.setLive(LivePlay.run(world.fixture().context, world.synthesizer(), world.backend(), () -> this.start(starting), block -> {
+			playing[0] = playing[0] && playBlock(player, block, at, changing) && block < at + after;
+			each.run();
+			return playing[0] || runsOn.getAsBoolean();
+		}));
+		player.stop();
+		player.closeChannels();
+	}
+
+	// started as the starting does: the player, once it plays, starts here (a start refused or declined plays nothing)
+	private void start(Runnable starting) {
+		starting.run();
+		if (player().isRunning()) {
+			world.threads().runStartHere();
+		}
+	}
+
 	// after the device played the block (the change made first in the change's block), the play loop takes its turn:
 	// whether it goes on
 	private boolean playBlock(MidiPlayer player, int block, int at, Runnable changing) {
@@ -193,6 +224,12 @@ public class LivePractisingSteps {
 		practiseLive(turns, during, () -> songSteps.removeMeasure(measure));
 	}
 
+	// a change of the sound chain itself, which ends the session
+	@When("I practise {int} turns live, adding the VST3 effect {string} to track {int} during turn {int}")
+	public void practiseLiveAddingAnEffect(int turns, String effect, int track, int during) throws MidiPlayerException, TGAudioDeviceException, TGPracticeRefusal {
+		practiseLive(turns, during, () -> pluginSteps.addTheVst3Effect(effect, track));
+	}
+
 	// an edit the session goes on through (see KeptEditSteps), as the app makes it
 	@When("I practise {int} turns live, {keptEdit} during turn {int}")
 	public void practiseLiveKeeping(int turns, Runnable edit, int during) throws MidiPlayerException, TGAudioDeviceException, TGPracticeRefusal {
@@ -205,7 +242,7 @@ public class LivePractisingSteps {
 	}
 
 	// as the app pauses and plays again (TGTransport: no move during a session)
-	@When("I practise {int} turns live, pausing during turn {int} and playing again")
+	@When("I practise {int} turn(s) live, pausing during turn {int} and playing again")
 	public void practiseLivePausing(int turns, int during) throws MidiPlayerException, TGAudioDeviceException, TGPracticeRefusal {
 		practiseLive(turns, during, this::pauseAndPlay, LONGEST);
 	}

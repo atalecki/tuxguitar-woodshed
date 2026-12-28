@@ -158,6 +158,10 @@ public class TGSongWriterImpl extends TGStream implements TGSongWriter {
 		while (tracks.hasNext()) {
 			this.writeTrack(tracks.next(), this.addNode(nodeSong, TAG_TGTRACK));
 		}
+		// the id of the song's practice history, for a song that has one: after all an older reader reads, which ignores it
+		if (song.getProgressId() != null) {
+			this.addNode(nodeSong, TAG_PROGRESS_ID, song.getProgressId());
+		}
 	}
 
 	private void writeChannel(TGChannel channel, Node nodeChannel) {
@@ -297,24 +301,26 @@ public class TGSongWriterImpl extends TGStream implements TGSongWriter {
 		if (pickStroke.getDirection() != TGPickStroke.PICK_STROKE_NONE) {
 			this.addNode(nodeBeat, TAG_PICK_STROKE, this.mapWritePickStroke.get(pickStroke.getDirection()));
 		}
-		TGChord chord = beat.getChord();
-		if (chord != null) {
-			Node nodeChord = this.addNode(nodeBeat, TAG_CHORD);
-			this.addNode(nodeChord, TAG_NAME, chord.getName());
-			this.addNodeInt(nodeChord, TAG_FIRSTFRET, chord.getFirstFret());
-			for (int string : chord.getStrings()) {
-				if (string >=0) {
-					this.addNodeInt(nodeChord, TAG_STRING, string);
-				} else {
-					this.addNode(nodeChord, TAG_STRING);
-				}
-			}
+		if (beat.getChord() != null) {
+			this.writeChord(beat.getChord(), this.addNode(nodeBeat, TAG_CHORD));
 		}
 		if ((beat.getText()!=null) && !beat.getText().getValue().equals("")) {
 			this.addNode(nodeBeat, TAG_TEXT, beat.getText().getValue());
 		}
 		for (int i=0; i<TGBeat.MAX_VOICES; i++) {
 			this.writeVoice(beat.getVoice(i), this.addNode(nodeBeat, TAG_VOICE));
+		}
+	}
+
+	private void writeChord(TGChord chord, Node nodeChord) {
+		this.addNode(nodeChord, TAG_NAME, chord.getName());
+		this.addNodeInt(nodeChord, TAG_FIRSTFRET, chord.getFirstFret());
+		for (int string : chord.getStrings()) {
+			if (string >=0) {
+				this.addNodeInt(nodeChord, TAG_STRING, string);
+			} else {
+				this.addNode(nodeChord, TAG_STRING);
+			}
 		}
 	}
 

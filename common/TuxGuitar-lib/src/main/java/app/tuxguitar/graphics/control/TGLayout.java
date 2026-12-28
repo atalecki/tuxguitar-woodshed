@@ -13,6 +13,7 @@ import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasure;
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGSong;
+import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.ui.resource.UIColor;
 import app.tuxguitar.ui.resource.UIPainter;
 import app.tuxguitar.ui.resource.UIRectangle;
@@ -876,6 +877,20 @@ public abstract class TGLayout {
 			}
 		}
 		return trackPos;
+	}
+
+	// null when no track is shown
+	TGTrackImpl getLastShownTrack() {
+		TGTrackImpl shownTrack = null;
+		int number = getComponent().getTrackSelection();
+		Iterator<TGTrack> tracks = getSong().getTracks();
+		while(tracks.hasNext()){
+			TGTrackImpl track = (TGTrackImpl) tracks.next();
+			if(number < 0 || track.getNumber() == number){
+				shownTrack = track;
+			}
+		}
+		return shownTrack;
 	}
 
 	public Integer getTimeToNextScrollMs(int measureIndex) {

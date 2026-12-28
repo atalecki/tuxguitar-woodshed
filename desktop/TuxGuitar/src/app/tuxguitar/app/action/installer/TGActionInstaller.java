@@ -128,6 +128,7 @@ import app.tuxguitar.app.action.impl.track.TGOpenTrackTuningDialogAction;
 import app.tuxguitar.app.action.impl.track.TGToggleLyricEditorAction;
 import app.tuxguitar.app.action.impl.transport.TGOpenClickUpDialogAction;
 import app.tuxguitar.app.action.impl.transport.TGOpenPracticeDialogAction;
+import app.tuxguitar.app.action.impl.transport.TGOpenProgressAction;
 import app.tuxguitar.app.action.impl.transport.TGOpenTransportModeDialogAction;
 import app.tuxguitar.app.action.impl.transport.TGSetMetronomeSoundAction;
 import app.tuxguitar.app.action.impl.transport.TGTransportPlayPauseAction;
@@ -587,6 +588,7 @@ public class TGActionInstaller {
 		installAction(new TGCustomTemplateSelectAction(context));
 		installAction(new TGCustomTemplateDeleteAction(context));
 		installAction(new TGOpenTransportModeDialogAction(context));
+		installAction(new TGOpenProgressAction(context));
 		installAction(new TGOpenPracticeDialogAction(context));
 		installAction(new TGOpenClickUpDialogAction(context));
 		installAction(new TGOpenMarkerEditorAction(context));

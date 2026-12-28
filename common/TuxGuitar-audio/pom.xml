@@ -61,6 +61,10 @@
 				<configuration>
 					<systemPropertyVariables>
 						<tg.vst3.native>${vst3.native.dir}</tg.vst3.native>
+						<!-- @detector scenarios: the real note detector's code, as its module's build makes it, and the cache
+							of its pinned files (features/README.md, Scoring) -->
+						<tg.detector.code>${project.basedir}/../TuxGuitar-audio-detector-basicpitch/target/classes</tg.detector.code>
+						<tg.detector.cache>${project.basedir}/../TuxGuitar-audio-detector-basicpitch/detector-cache</tg.detector.cache>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>

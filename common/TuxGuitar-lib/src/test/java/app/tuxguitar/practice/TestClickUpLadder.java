@@ -30,7 +30,7 @@ public class TestClickUpLadder {
 		return this;
 	}
 
-	private TestClickUpLadder ladder(TGClickUpTempoMode mode, int start, int goal, int increment) {
+	private TestClickUpLadder ladder(TGTempoMode mode, int start, int goal, int increment) {
 		settings.setTempoMode(mode);
 		settings.setStart(start);
 		settings.setGoal(goal);
@@ -44,7 +44,7 @@ public class TestClickUpLadder {
 
 	// "3 sections, 60 to 80 by 5: <the steps>", the sections measures 1 to 3, the ladder in percent
 	private String ladder(int sections, int start, int goal, int increment) throws TGPracticeRefusal {
-		passage(TGPracticeUnitKind.MEASURE, 1, sections).ladder(TGClickUpTempoMode.PERCENT, start, goal, increment);
+		passage(TGPracticeUnitKind.MEASURE, 1, sections).ladder(TGTempoMode.PERCENT, start, goal, increment);
 		return sections + " sections, " + start + " to " + goal + " by " + increment + ": " + steps(String::valueOf);
 	}
 
@@ -98,19 +98,19 @@ public class TestClickUpLadder {
 	// passage from measure 1 is read against 120
 	@Test
 	public void aStepPlaysAtItsRungOverTheWrittenTempoOfThePassagesFirstMeasure() throws TGPracticeRefusal {
-		passage(TGPracticeUnitKind.MEASURE, 1, 1).ladder(TGClickUpTempoMode.PERCENT, 50, 65, 15);
+		passage(TGPracticeUnitKind.MEASURE, 1, 1).ladder(TGTempoMode.PERCENT, 50, 65, 15);
 		String percent = scales();
 		writtenTempo(1, 90);
-		passage(TGPracticeUnitKind.MEASURE, 9, 9).ladder(TGClickUpTempoMode.BPM, 45, 90, 30);
+		passage(TGPracticeUnitKind.MEASURE, 9, 9).ladder(TGTempoMode.BPM, 45, 90, 30);
 		String bpm = scales();
 		writtenTempo(1, 120);
 		writtenTempo(2, 60);
-		passage(TGPracticeUnitKind.MEASURE, 1, 2).ladder(TGClickUpTempoMode.BPM, 60, 120, 60);
+		passage(TGPracticeUnitKind.MEASURE, 1, 2).ladder(TGTempoMode.BPM, 60, 120, 60);
 		assertEquals("1@50% 1/2, 1@65% 13/20 | 1@45 bpm 1/2, 1@75 bpm 5/6, 1@90 bpm 1/1 | 1@60 bpm 1/2, 1@120 bpm 1/1, 1-2@60 bpm 1/2, 2@120 bpm 1/1, 1-2@120 bpm 1/1",
 			percent + " | " + bpm + " | " + scales());
 	}
 
-	private String tempo(TGClickUpTempoMode mode, int writtenBpm) {
+	private String tempo(TGTempoMode mode, int writtenBpm) {
 		settings.setTempo(mode, writtenBpm);
 		return settings.getTempoMode() + " " + settings.getStart() + "-" + settings.getGoal() + " by " + settings.getIncrement();
 	}
@@ -121,21 +121,21 @@ public class TestClickUpLadder {
 	@Test
 	public void aLadderGivenAnewInAUnitClimbsFromSixtyPercentOfTheWrittenTempoToItByFive() throws TGPracticeRefusal {
 		writtenTempo(9, 84);
-		passage(TGPracticeUnitKind.MEASURE, 9, 10).ladder(TGClickUpTempoMode.BPM, 30, 40, 2);
+		passage(TGPracticeUnitKind.MEASURE, 9, 10).ladder(TGTempoMode.BPM, 30, 40, 2);
 		int written = TGClickUpLadder.of(settings, song).getWrittenBpm();
-		assertEquals("84 | PERCENT 60-100 by 5 | BPM 50-84 by 5 | BPM 72-120 by 5 | BPM 1-1 by 5", written + " | " + tempo(TGClickUpTempoMode.PERCENT, written) + " | "
-			+ tempo(TGClickUpTempoMode.BPM, written) + " | " + tempo(TGClickUpTempoMode.BPM, 120) + " | " + tempo(TGClickUpTempoMode.BPM, 1));
+		assertEquals("84 | PERCENT 60-100 by 5 | BPM 50-84 by 5 | BPM 72-120 by 5 | BPM 1-1 by 5", written + " | " + tempo(TGTempoMode.PERCENT, written) + " | "
+			+ tempo(TGTempoMode.BPM, written) + " | " + tempo(TGTempoMode.BPM, 120) + " | " + tempo(TGTempoMode.BPM, 1));
 	}
 
 	@Test
 	public void aStepKnowsItsSectionsInPlayItsSectionsAndItsRung() throws TGPracticeRefusal {
-		passage(TGPracticeUnitKind.MEASURE, 1, 3).ladder(TGClickUpTempoMode.BPM, 60, 80, 20);
+		passage(TGPracticeUnitKind.MEASURE, 1, 3).ladder(TGTempoMode.BPM, 60, 80, 20);
 		assertEquals("1 1-1 60 BPM, 1 1-1 80 BPM, 2 1-2 60 BPM, 2 2-2 80 BPM, 2 1-2 80 BPM, 3 1-3 60 BPM, 3 3-3 80 BPM, 3 2-3 80 BPM, 3 3-3 80 BPM, 3 1-3 80 BPM",
 			steps(step -> step.getSectionsInPlay() + " " + step.getFirstSection() + "-" + step.getLastSection() + " " + step.getRung() + " " + step.getTempoMode()));
 	}
 
 	private String measures(TGPracticeUnitKind kind, int from, int to) throws TGPracticeRefusal {
-		return passage(kind, from, to).ladder(TGClickUpTempoMode.PERCENT, 50, 100, 50).steps(step -> step.getFirstMeasure() + "-" + step.getLastMeasure());
+		return passage(kind, from, to).ladder(TGTempoMode.PERCENT, 50, 100, 50).steps(step -> step.getFirstMeasure() + "-" + step.getLastMeasure());
 	}
 
 	// lines of 3 and pages of 2 lines; then lines of 5, whose line 13 holds what is left, measures 61 to 64
@@ -153,7 +153,7 @@ public class TestClickUpLadder {
 	@Test
 	public void aPassageOfBeatsHasEachBeatOfItsMeasuresForASection() throws TGPracticeRefusal {
 		PracticeSongs.signature(song, 10, 6, 8);
-		passage(TGPracticeUnitKind.BEAT, 9, 10).ladder(TGClickUpTempoMode.PERCENT, 80, 80, 5);
+		passage(TGPracticeUnitKind.BEAT, 9, 10).ladder(TGTempoMode.PERCENT, 80, 80, 5);
 		assertEquals("1@80% 9-9, 1-2@80% 9-9, 1-3@80% 9-9, 1-4@80% 9-9, 1-5@80% 9-10, 1-6@80% 9-10, 1-7@80% 9-10, 1-8@80% 9-10, 1-9@80% 9-10, 1-10@80% 9-10",
 			steps(step -> step + " " + step.getFirstMeasure() + "-" + step.getLastMeasure()));
 	}
@@ -162,7 +162,7 @@ public class TestClickUpLadder {
 	@Test
 	public void aPassageOfBeatsIsReadAgainstItsFirstMeasuresWrittenTempo() throws TGPracticeRefusal {
 		writtenTempo(9, 84);
-		passage(TGPracticeUnitKind.BEAT, 9, 9).ladder(TGClickUpTempoMode.BPM, 42, 42, 5);
+		passage(TGPracticeUnitKind.BEAT, 9, 9).ladder(TGTempoMode.BPM, 42, 42, 5);
 		assertEquals("84 | 1@42 bpm 1/2, 1-2@42 bpm 1/2, 1-3@42 bpm 1/2, 1-4@42 bpm 1/2", TGClickUpLadder.of(settings, song).getWrittenBpm() + " | " + scales());
 	}
 
@@ -204,10 +204,10 @@ public class TestClickUpLadder {
 	public void aLadderStartsAtOneOrMoreAndClimbsByOneOrMoreToAGoalNotBelowItsStart() {
 		assertEquals(String.join("\n", "The ladder starts below 1%.", "The ladder starts below 1 bpm.", "accepted", "The ladder's goal is below its start.",
 			"accepted", "The ladder climbs by less than 1%.", "The ladder climbs by less than 1 bpm.", "accepted"),
-			String.join("\n", ladder(TGClickUpTempoMode.PERCENT, 0, 100, 5).start(), ladder(TGClickUpTempoMode.BPM, 0, 120, 5).start(),
-				ladder(TGClickUpTempoMode.PERCENT, 1, 100, 5).start(), ladder(TGClickUpTempoMode.PERCENT, 80, 79, 5).start(),
-				ladder(TGClickUpTempoMode.PERCENT, 80, 80, 5).start(), ladder(TGClickUpTempoMode.PERCENT, 60, 100, 0).start(),
-				ladder(TGClickUpTempoMode.BPM, 60, 120, 0).start(), ladder(TGClickUpTempoMode.PERCENT, 60, 100, 1).start()));
+			String.join("\n", ladder(TGTempoMode.PERCENT, 0, 100, 5).start(), ladder(TGTempoMode.BPM, 0, 120, 5).start(),
+				ladder(TGTempoMode.PERCENT, 1, 100, 5).start(), ladder(TGTempoMode.PERCENT, 80, 79, 5).start(),
+				ladder(TGTempoMode.PERCENT, 80, 80, 5).start(), ladder(TGTempoMode.PERCENT, 60, 100, 0).start(),
+				ladder(TGTempoMode.BPM, 60, 120, 0).start(), ladder(TGTempoMode.PERCENT, 60, 100, 1).start()));
 	}
 
 	@Test

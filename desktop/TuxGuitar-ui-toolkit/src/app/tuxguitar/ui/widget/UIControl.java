@@ -63,6 +63,9 @@ public interface UIControl extends UIComponent {
 
 	void redraw();
 
+	// puts the control above its siblings, so that where their bounds overlap it is the one seen and clicked
+	void raise();
+
 	UIPopupMenu getPopupMenu();
 
 	boolean isIgnoreEvents();

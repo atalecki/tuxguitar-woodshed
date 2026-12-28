@@ -12,7 +12,11 @@ import org.junit.jupiter.api.Test;
 
 import app.tuxguitar.editor.action.SongActionFixture;
 import app.tuxguitar.player.base.MidiPracticeTurn;
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeRefusal;
+import app.tuxguitar.practice.TGPracticeSession;
+import app.tuxguitar.practice.TGPracticeSettings;
+import app.tuxguitar.practice.TGTempoScale;
 
 /**
  * What an interleaved practice session plays live, followed a stretch at a time from what the transport is told (in the
@@ -129,6 +133,22 @@ public class TestLiveSessionTimeline {
 		assertEquals("true 396900 0 | true 396900 198450", start + " | " + this.follow(9.0, 512));
 	}
 
+	// adapting to my scores, turn B laid after the gap the player held after A (1920 ticks, at A's tempo, 120 bpm: 44100
+	// samples), B at 50% (its Count In and measure 176400 samples each): the timeline holds the gap before B's Count In;
+	// the transport in the gap is on the timeline, and B joins it from the same sample
+	@Test
+	public void theGapBeforeATurnLastsItsTicksAtTheTempoTheTurnBeforeEndedAt() {
+		MidiPracticeTurn gapped = new MidiPracticeTurn(this.turnB.getFirst(), this.turnB.getLast(), this.turnA.getEnd() + 1920, 0, 4, 2, TGTempoScale.percent(50));
+		this.laid = Arrays.asList(this.turnA);
+		this.follow(0, 176400 + 22050);
+		String inTheGap = this.follow(9.0, 512);
+		this.laid = Arrays.asList(this.turnA, gapped);
+		String joined = this.follow(9.0 + after(512), 512);
+		TGTimeline timeline = this.followed.getTimeline();
+
+		assertEquals("false 176400 198450 | true 573300 198962 | 176400 220500", inTheGap + " | " + joined + " | " + timeline.breakStart(1) + " " + timeline.turnStart(1));
+	}
+
 	// the same pass from its tick, after a break of so many ticks, of the session's turn
 	private static MidiPracticeTurn afterBreak(MidiPracticeTurn pass, long rest, int turn) {
 		return new MidiPracticeTurn(pass.getFirst(), pass.getLast(), pass.getStart(), rest, pass.getClicks(), turn, pass.getScale());
@@ -177,5 +197,43 @@ public class TestLiveSessionTimeline {
 		this.laid = new ArrayList<MidiPracticeTurn>();
 
 		assertEquals("true 264600 0", this.follow(20.0, 512));
+	}
+
+	// a pass a session laid knows its turn's plan, and the timeline of its measures with it
+	@Test
+	public void theTimelineKnowsThePlanOfEachPass() throws TGPracticeRefusal {
+		TGPracticePlan plan = planOfMeasures(3);
+		this.laid = Arrays.asList(this.turnA.of(plan), this.turnB);
+		this.follow(0, 512);
+
+		assertEquals("3 false", this.followed.getTimeline().planOf(0).get().getFirstMeasure() + " " + this.followed.getTimeline().planOf(1).isPresent());
+	}
+
+	// the first turn of a session of measure 3 (from 1)
+	private TGPracticePlan planOfMeasures(int measure) throws TGPracticeRefusal {
+		TGPracticeSettings settings = new TGPracticeSettings();
+		settings.setPool(measure, measure);
+		settings.setTurns(1);
+		return TGPracticeSession.start(settings, this.fixture.song).course(1, header -> 0).next();
+	}
+
+	// whether each stretch went on with the timeline the one before it was on: the first does not; one with no change, or
+	// a turn laid meanwhile joining it, does; one after the song stopped, or going back, does not
+	@Test
+	public void aStretchGoesOnWithTheTimelineUnlessItStartsANewOne() {
+		this.laid = Arrays.asList(this.turnA);
+		this.follow(0, 512);
+		String first = String.valueOf(this.followed.goesOn());
+		this.follow(after(512), 512);
+		String same = String.valueOf(this.followed.goesOn());
+		this.laid = Arrays.asList(this.turnA, this.turnB);
+		this.follow(after(1024), 512);
+		String joined = String.valueOf(this.followed.goesOn());
+		this.follow(after(512), 512);
+		String back = String.valueOf(this.followed.goesOn());
+		this.followed.stop();
+		this.follow(after(1024), 512);
+
+		assertEquals("false true true false false", first + " " + same + " " + joined + " " + back + " " + this.followed.goesOn());
 	}
 }

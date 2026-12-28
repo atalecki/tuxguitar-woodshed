@@ -158,6 +158,7 @@ public class TGNoteImpl extends TGNote {
 
 		this.fillBackground(layout, painter, margin, fromX, fromY);
 		layout.setTabNotePathStyle(painter, running);
+		TGNoteOwnColor.over(layout, painter, this, running, true);
 
 		float x1 = fromX - (margin.getLeft() - ghostWidth);
 		float x2 = fromX + (margin.getRight() - ghostWidth);
@@ -202,6 +203,7 @@ public class TGNoteImpl extends TGNote {
 
 	public void paintTablatureNoteValueTextMode(TGLayout layout, UIPainter painter, UIInset margin, float fromX, float fromY, boolean running) {
 		layout.setTabNoteFontStyle(painter, running);
+		TGNoteOwnColor.over(layout, painter, this, running, false);
 
 		String label = this.getNoteLabel(this);
 		float fmWidth = painter.getFMWidth(label);
@@ -216,6 +218,7 @@ public class TGNoteImpl extends TGNote {
 
 		this.fillBackground(layout, painter, margin, fromX, fromY);
 		layout.setTabNoteFontStyle(painter, running);
+		TGNoteOwnColor.over(layout, painter, this, running, false);
 		painter.drawString(label, fromX - margin.getLeft(), fromY + fmMiddleLine);
 	}
 
@@ -321,6 +324,7 @@ public class TGNoteImpl extends TGNote {
 		}
 
 		layout.setScoreNoteStyle(painter,playing);
+		TGNoteOwnColor.over(layout, painter, this, playing, true);
 
 		paintScoreAccidental(layout, painter, x, y1, scale);
 		paintScoreNoteHead(layout, painter, x, y1, scale);
@@ -608,31 +612,31 @@ public class TGNoteImpl extends TGNote {
 	}
 
 	private boolean isLastBeatContainingValue(TGLayout layout, int value) {
-		TGBeat lastBeat = this.getBeatImpl().getPreviousBeat();
+		TGBeat lastBeat = this.getLastBeat(layout);
+		return (lastBeat != null && isContainingValue(layout, lastBeat, value));
+	}
 
-		// get note from last beat if it exists
+	// the beat before this one, in this measure or else the last of the previous measure; null when there is none
+	private TGBeat getLastBeat(TGLayout layout) {
+		TGBeat lastBeat = this.getBeatImpl().getPreviousBeat();
 		if (lastBeat == null && this.getMeasureImpl().getPreviousMeasure() != null) {
 			TGMeasure lastMeasure = this.getMeasureImpl().getPreviousMeasure();
 
 			layout.addUpdateDependant(lastMeasure.getHeader(), this.getMeasureImpl().getHeader());
 
-			// get last beat of measure
 			if (lastMeasure.countBeats() > 0 ) {
 				lastBeat = lastMeasure.getBeat(lastMeasure.countBeats() - 1);
 			}
 		}
+		return lastBeat;
+	}
 
-		// make sure not null
-		if (lastBeat != null) {
-			for(int v = 0 ; v < lastBeat.countVoices(); v ++){
-				TGVoice lastVoice = lastBeat.getVoice(v);
-
-				// loop through last notes until closed hi-hat is found (if it is found)
-				for(int n = 0 ; n < lastVoice.countNotes(); n ++){
-					TGNote note = lastVoice.getNote(n);
-					if (layout.getSongManager().getMeasureManager().getRealNoteValue(note) == value) {
-						return true;
-					}
+	private static boolean isContainingValue(TGLayout layout, TGBeat beat, int value) {
+		for(int v = 0 ; v < beat.countVoices(); v ++){
+			TGVoice voice = beat.getVoice(v);
+			for(int n = 0 ; n < voice.countNotes(); n ++){
+				if (layout.getSongManager().getMeasureManager().getRealNoteValue(voice.getNote(n)) == value) {
+					return true;
 				}
 			}
 		}
@@ -708,15 +712,16 @@ public class TGNoteImpl extends TGNote {
 			paintBend(layout, painter, fromX+spacing, fromY, margin, effect.getBend());
 		}else if(effect.isTremoloBar()){
 			paintTremoloBar(layout, painter, (x + margin.getRight()), y);
-		}else if(effect.isSlide() || effect.isHammer()){
-			float nextFromX = fromX;
-			TGNoteImpl nextNote = (TGNoteImpl)layout.getSongManager().getMeasureManager().getNextNote(getMeasureImpl(),getBeatImpl().getStart(),getVoice().getIndex(),getString());
-			if(effect.isSlide()){
-				paintSlide(layout, painter, nextNote, x, y, nextFromX);
-			}else if(effect.isHammer()){
-				paintHammer(layout, painter, nextNote, x, y, nextFromX);
-			}
+		}else if(effect.isSlide()){
+			paintSlide(layout, painter, getNextNote(layout), x, y, fromX);
+		}else if(effect.isHammer()){
+			paintHammer(layout, painter, getNextNote(layout), x, y, fromX);
 		}
+	}
+
+	// the next note on this string, in this voice
+	private TGNoteImpl getNextNote(TGLayout layout) {
+		return (TGNoteImpl)layout.getSongManager().getMeasureManager().getNextNote(getMeasureImpl(),getBeatImpl().getStart(),getVoice().getIndex(),getString());
 	}
 
 	public float getEffectWidth(TGLayout layout) {

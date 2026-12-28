@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.LongToDoubleFunction;
 
 import app.tuxguitar.audio.TGAudioSession;
@@ -20,6 +21,7 @@ import app.tuxguitar.audio.undo.TGUndoableOnSuccess;
 import app.tuxguitar.editor.undo.impl.track.TGUndoableTrackGenericController;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.player.base.MidiPlayerMode;
+import app.tuxguitar.practice.TGPracticeSink;
 import app.tuxguitar.song.models.TGMeasure;
 import app.tuxguitar.song.models.TGTakeSegment;
 import app.tuxguitar.song.models.TGTrack;
@@ -54,15 +56,20 @@ public class TakeSteps {
 	// nothing armed)
 	@Given("track {int} has a take of {signal} from {position} to {position}")
 	public void hasATake(int number, String signal, SongPosition from, SongPosition to) {
+		hasATake(number, from, to.tick(world.song()), (device, timeline) -> Signals.parse(signal, world.song(), device, from.measure()));
+	}
+
+	// as above, the player playing what the signal gives, on the device and along the timeline of what is played
+	void hasATake(int number, SongPosition from, long stop, BiFunction<TestInterface, TGTimeline, LongToDoubleFunction> signal) {
 		TestInterface device = new TestInterface();
 		device.setSampleRate(world.device().getSampleRate());
 		device.hearNoChain();
-		TGTimeline timeline = new TGTimeline(world.song(), TGSongTime.play(world.song(), new MidiPlayerMode(), from.tick(world.song()), to.tick(world.song()), 1), device.getSampleRate());
+		TGTimeline timeline = new TGTimeline(world.song(), TGSongTime.play(world.song(), new MidiPlayerMode(), from.tick(world.song()), stop, 1), device.getSampleRate());
 		device.setPlayed(timeline);
-		device.play(world.channel(world.track(number)).getAudioInput().getChannel(0), Signals.parse(signal, world.song(), device, from.measure()));
+		device.play(world.channel(world.track(number)).getAudioInput().getChannel(0), signal.apply(device, timeline));
 		TGAudioSession session = TGAudioSession.getInstance(new TGContext());
 		session.setDevice(device);
-		TGRecording recording = new TGRecording(world.fixture().songManager, world.song(), session, 0);
+		TGRecording recording = new TGRecording(world.fixture().songManager, world.song(), session, 0, TGPracticeSink.NONE);
 		recording.record(List.of(world.track(number)), timeline);
 		world.rememberTakes(number);
 	}
@@ -85,6 +92,11 @@ public class TakeSteps {
 	}
 
 	// newest first: "take 2: m2b1 to m4b1, take 1: m1b1 to m3b1"
+	@Then("track {int} has no takes")
+	public void hasNoTakes(int number) {
+		assertEquals(0, TGTakes.list(world.track(number)).size());
+	}
+
 	@Then("track {int}'s takes read {string}")
 	public void takesRead(int number, String expected) {
 		List<String> takes = new ArrayList<String>();
@@ -144,6 +156,7 @@ public class TakeSteps {
 	}
 
 	@Given("I have deleted take {int} of track {int}")
+	@Given("I have deleted take {int} of track {int} from the list")
 	public void haveDeleted(int take, int number) {
 		delete(take, number);
 		assertTrue(world.succeeded());

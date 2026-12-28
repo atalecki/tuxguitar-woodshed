@@ -305,28 +305,32 @@ public class TGSongReaderImpl extends TGStream implements TGSongReader{
 		}
 
 		if(((header & COMPONENT_NOTE) != 0)){
-			TGNote note = this.factory.newNote();
-
-			//leo el valor
-			note.setValue(readByte());
-
-			//leo el velocity
-			note.setVelocity( readByte() );
-
-			//leo la cuerda
-			note.setString(readByte());
-
-			//leo la ligadura
-			note.setTiedNote(((header & COMPONENT_TIEDNOTE) != 0));
-
-			//leo los efectos
-			if(((header & COMPONENT_EFFECT) != 0)){
-				readNoteEffect(note.getEffect());
-			}
-
-			voice.addNote(note);
+			readNote(header, voice);
 		}
 		return beat;
+	}
+
+	private void readNote(int header,TGVoice voice){
+		TGNote note = this.factory.newNote();
+
+		//leo el valor
+		note.setValue(readByte());
+
+		//leo el velocity
+		note.setVelocity( readByte() );
+
+		//leo la cuerda
+		note.setString(readByte());
+
+		//leo la ligadura
+		note.setTiedNote(((header & COMPONENT_TIEDNOTE) != 0));
+
+		//leo los efectos
+		if(((header & COMPONENT_EFFECT) != 0)){
+			readNoteEffect(note.getEffect());
+		}
+
+		voice.addNote(note);
 	}
 
 	private TGString readInstrumentString(int number){

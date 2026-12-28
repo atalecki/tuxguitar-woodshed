@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -122,13 +123,24 @@ public class TimedLiveSteps {
 	// ends that many seconds or more after it
 	@Then("TuxGuitar reports, so many seconds after the first turn started:")
 	public void reportsAfter(List<Map<String, String>> rows) {
+		this.reportsAfter(rows, this::worded);
+	}
+
+	// a counted turn: "turn 1 of 2, play 2 of 3"
+	@Then("TuxGuitar reports, so many seconds after the first turn started, the counted turn:")
+	public void reportsTheCountedTurnAfter(List<Map<String, String>> rows) {
+		this.reportsAfter(rows, shown -> "turn " + shown.getTurn() + " of " + shown.getTurns() + ", play " + shown.getPlay() + " of " + shown.getPlays());
+	}
+
+	// each row's report, worded so, read from the first block that ends that many seconds or more after the first turn started
+	private void reportsAfter(List<Map<String, String>> rows, Function<TGPracticeTurn, String> wording) {
 		long started = live.planned().turnStart(0) + world.chainDelay();
 		List<Optional<TGPracticeTurn>> shown = live.shown();
 		String expected = rows.stream().map(row -> row.get("seconds") + ": " + row.get("report")).collect(Collectors.joining("\n"));
 		String reported = rows.stream().map(row -> {
 			double seconds = Double.parseDouble(row.get("seconds"));
 			int block = (int) Math.ceil((started + seconds * SAMPLE_RATE) / LivePractisingSteps.BLOCK) - 1;
-			return row.get("seconds") + ": " + shown.get(block).map(this::worded).orElse("nothing");
+			return row.get("seconds") + ": " + shown.get(block).map(wording).orElse("nothing");
 		}).collect(Collectors.joining("\n"));
 		assertEquals(expected, reported);
 	}

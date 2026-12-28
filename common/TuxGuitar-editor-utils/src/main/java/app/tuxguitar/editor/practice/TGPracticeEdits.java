@@ -18,6 +18,7 @@ import app.tuxguitar.editor.action.edit.TGUndoAction;
 import app.tuxguitar.editor.undo.TGUndoableEdit;
 import app.tuxguitar.editor.undo.TGUndoableGroup;
 import app.tuxguitar.editor.undo.TGUndoableManager;
+import app.tuxguitar.editor.undo.impl.channel.TGUndoablePluginSettings;
 import app.tuxguitar.editor.undo.impl.custom.TGUndoableDifficulty;
 import app.tuxguitar.editor.undo.impl.marker.TGUndoableMarkerGeneric;
 import app.tuxguitar.editor.undo.impl.track.TGUndoableTrackSoloMute;
@@ -33,17 +34,19 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * What an edit does to the interleaved practice session under way (TGPracticeUnderWay). Flagging a measure, and undoing
  * or redoing a flag, goes on with it when its next cycles can play the weights that makes (the chooser checks it), and
  * counts from the next cycle; else the action is refused saying why (a TGActionException), and changes nothing. Muting
- * or soloing a track and adding, changing or removing a marker, which change no note a turn plays, go on with it, and so
- * do their undo and redo (keeps). Any other edit of the song (an undo step made, undone or redone) ends the session.
+ * or soloing a track, adding, changing or removing a marker, and changing the settings of a plugin already in a sound
+ * chain (a profile loaded, a knob turned, an effect bypassed: TGUndoablePluginSettings), which change no note a turn
+ * plays, go on with it, and so do their undo and redo (keeps). Any other edit of the song (an undo step made, undone or redone) ends the session.
  * One per context, installed by the app, which also asks it which edits to refuse while playing (disables) and which
  * items to grey out (greys): during a session only flags, the undo and redo of an edit it keeps, and moves of the caret
  * go through.
  */
 public final class TGPracticeEdits implements TGActionInterceptor {
 
-	// the undoable edits a session goes on through: a flag (checked, see intercept), mute and solo, a marker
+	// the undoable edits a session goes on through: a flag (checked, see intercept), mute and solo, a marker, a plugin's
+	// settings
 	private static final List<Class<? extends TGUndoableEdit>> KEPT = Arrays.asList(TGUndoableDifficulty.class, TGUndoableTrackSoloMute.class,
-		TGUndoableMarkerGeneric.class);
+		TGUndoableMarkerGeneric.class, TGUndoablePluginSettings.class);
 
 	private final TGContext context;
 

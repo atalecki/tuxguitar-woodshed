@@ -18,7 +18,7 @@ import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeTurn;
 import app.tuxguitar.practice.TGPracticeUnit;
 import app.tuxguitar.practice.TGPracticeUnitKind;
-import app.tuxguitar.practice.TGTempoScale;
+import app.tuxguitar.practice.TGTempoMode;
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGSong;
@@ -71,14 +71,31 @@ public class TestMidiPractice {
 
 	// the session as set, at the percent, started from tick 960; each turn added is kept, and written as practice() says
 	private MidiPractice practice(TGPracticeSettings settings, int percent) throws TGPracticeRefusal {
+		settings.setTempoMode(TGTempoMode.PERCENT);
+		settings.setTempo(percent);
 		session = TGPracticeSession.start(settings, song);
 		ToIntFunction<TGMeasureHeader> clicks = header -> header.getTimeSignature().getNumerator();
-		MidiPractice practice = new MidiPractice(session.course(SEED, clicks, TGTempoScale.percent(percent)), song);
+		MidiPractice practice = new MidiPractice(session.course(SEED, clicks), song);
 		practice.start(960, (turn, setup) -> {
 			passes.add(turn);
 			added.add(turn.getFirst().getNumber() + "-" + turn.getLast().getNumber() + "@" + turn.getStart() + (setup ? " setup" : ""));
 		});
 		return practice;
+	}
+
+	// a pass's measures are told once they have sounded to their end; told up to a tick, a measure that ended on it is
+	// not told again from there
+	@Test
+	public void aMeasureThatEndedWhereTheTellingStoppedIsNotToldAgain() throws TGPracticeRefusal {
+		practice(1);
+		MidiPracticeTurn pass = passes.get(0);
+		List<Integer> told = new ArrayList<Integer>();
+		String measures = "[" + pass.getFirst().getNumber() + ", " + pass.getLast().getNumber() + "]";
+
+		pass.sounded(0, pass.getEnd(), (measure, tempoPercent, millis) -> told.add(measure));
+		assertEquals(measures, told.toString());
+		pass.sounded(pass.getEnd(), pass.getEnd() + 960, (measure, tempoPercent, millis) -> told.add(measure));
+		assertEquals(measures, told.toString());
 	}
 
 	// lines 1 to 4, timed: turns of 1 minute, breaks of 10 seconds, sessions of so many minutes
@@ -275,6 +292,19 @@ public class TestMidiPractice {
 		assertEquals("turn 1 " + chosen(1).get(0) + " 0 of 3", shown(practice.turn(1000)));
 	}
 
+	// 3 plays per turn: turn 1's Count In from 960, its plays from 4800, 12480 and 20160; turn 2's Count In from 27840
+	@Test
+	public void aCountedTurnOfSeveralPlaysIsReportedWithThePlayItIsIn() throws TGPracticeRefusal {
+		TGPracticeSettings settings = lines();
+		settings.setTurns(2);
+		settings.setPlaysPerTurn(3);
+		MidiPractice practice = practice(settings, 100);
+		practice.follow(960);
+		assertEquals("1 play 1 of 3, 1 play 1 of 3, 1 play 2 of 3, 1 play 3 of 3, 2 play 1 of 3",
+			IntStream.of(1000, 12479, 12480, 27839, 27840).mapToObj(tick -> practice.turn(tick)).map(turn -> turn.getTurn() + " play " + turn.getPlay() + " of " + turn.getPlays())
+				.collect(Collectors.joining(", ")));
+	}
+
 	// all through the break the song plays the next turn's first measure's first tick
 	@Test
 	public void throughTheBreakTheSongTickIsTheNextTurnsFirst() throws TGPracticeRefusal {
@@ -293,6 +323,25 @@ public class TestMidiPractice {
 		playAfterPause(practice, 20160 + 100);
 		practice.follow(960);
 		assertEquals("1:960+0/4, 1:12480+0/0, 2:104640+19200/4 28 1", passes(0, 1, 13) + " " + passes.size() + " " + practice.turnAt(104000));
+	}
+
+	// each pass laid knows the plan of its turn (what names the turn): turn 1's passes turn 1's, turn 2's its own; a pass
+	// played again after a pause keeps it
+	@Test
+	public void eachPassKnowsItsTurnsPlan() throws TGPracticeRefusal {
+		MidiPractice practice = timed(false, 100);
+		practice.follow(960);
+		String laid = planned(0, 14, 15);
+		playAfterPause(practice, 20160 + 100);
+		int first = (chosen(2).get(0) + 1) / 2;
+		int second = (chosen(2).get(1) + 1) / 2;
+		assertEquals("line " + first + "-1 x2, line " + first + "-1 x2, line " + second + "-2 x2 | line " + first + "-1 x2", laid + " | " + planned(0));
+	}
+
+	// the plans of the passes laid, by index: "line <from>-<turn> x<units per block>", comma separated
+	private String planned(int... indexes) {
+		return IntStream.of(indexes).mapToObj(passes::get).map(pass -> pass.getPlan().map(plan -> plan.getFrom().getKind().getName() + " " + plan.getFrom().getNumber() + "-"
+			+ pass.getTurn() + " x" + (plan.getLastMeasure() - plan.getFirstMeasure() + 1)).orElse("none")).collect(Collectors.joining(", "));
 	}
 
 	// paused in the break before turn 2: Play plays turn 2's Count In at once, and the session ends after it

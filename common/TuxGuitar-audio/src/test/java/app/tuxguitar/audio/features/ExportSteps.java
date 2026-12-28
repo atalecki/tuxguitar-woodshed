@@ -56,7 +56,7 @@ public class ExportSteps {
 		String bits = (samples == TGExportFormat.Samples.FLOAT_32 ? "32 bits PCM_FLOAT" : samples.name().substring(4) + " bits PCM_SIGNED");
 		assertEquals(type + " " + sampleRate + " Hz " + bits, file.describe());
 		float[][] read = file.getSamples();
-		TGRender render = new TGRender(TGAudioExporter.timeline(world.song(), sampleRate), Collections.emptyMap(), new float[2][read[0].length], read, 0, 0);
+		TGRender render = new TGRender(TGAudioExporter.timeline(world.song(), sampleRate), Collections.emptyMap(), new float[2][read[0].length], read, 0, 0, app.tuxguitar.audio.TGClicks.NONE, java.util.Set.of());
 		world.setExported(new Heard(render, world.song()));
 	}
 

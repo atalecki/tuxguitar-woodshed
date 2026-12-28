@@ -56,30 +56,31 @@ public class TGTrackManager {
 	// if a note in following voice is tied to current note and tie is valid, returns this note
 	// else null
 	public TGNote getNextTiedNote(TGNote note) {
-		TGVoice nextVoice = getSongManager().getMeasureManager().getNextVoice(
-				note.getVoice().getBeat().getMeasure().getBeats(), note.getVoice().getBeat(), note.getVoice().getIndex());
-		if (nextVoice == null) {
-			TGMeasure nextMeasure = getNextMeasure(note.getVoice().getBeat().getMeasure());
-			if (nextMeasure == null) {
-				return null;
-			}
-			nextVoice = getSongManager().getMeasureManager().getFirstVoice(
-					nextMeasure.getBeats(), note.getVoice().getIndex());
-		}
+		TGVoice nextVoice = getNextVoice(note.getVoice());
 		if (nextVoice == null) {
 			return null;
 		}
 		// look for a valid tied note
-		TGNote nextTiedNote = null;
 		for (TGNote nextNote : nextVoice.getNotes()) {
 			if (nextNote.isTiedNote() && (nextNote.getString() == note.getString()) && (nextNote.getValue() == note.getValue())) {
-				nextTiedNote = nextNote;
-				break;
+				return nextNote;
 			}
 		}
-		return nextTiedNote;
+		return null;
 	}
-	
+
+	// the voice of same index that follows, in this measure or in the next one only
+	private TGVoice getNextVoice(TGVoice voice) {
+		TGMeasureManager measureManager = getSongManager().getMeasureManager();
+		TGMeasure measure = voice.getBeat().getMeasure();
+		TGVoice nextVoice = measureManager.getNextVoice(measure.getBeats(), voice.getBeat(), voice.getIndex());
+		if (nextVoice != null) {
+			return nextVoice;
+		}
+		TGMeasure nextMeasure = getNextMeasure(measure);
+		return (nextMeasure == null ? null : measureManager.getFirstVoice(nextMeasure.getBeats(), voice.getIndex()));
+	}
+
 	// look for a previous note to be tied to
 	public TGNote getPreviousNoteForTie(TGNote note) {
 		return this.getPreviousNoteForTie(note.getVoice(), note.getString(), note.getValue());
@@ -594,7 +595,7 @@ public class TGTrackManager {
 	}
 
 	public void allocateNotesToStrings(List<Integer> fromStringValues, List<TGBeat> beats, List<TGString> toStrings, int maxFret) {
-		if (fromStringValues==null || fromStringValues.isEmpty() || beats==null || beats.isEmpty() || toStrings==null || toStrings.isEmpty()) {
+		if (isNullOrEmpty(fromStringValues) || isNullOrEmpty(beats) || isNullOrEmpty(toStrings)) {
 			return;
 		}
 		// don't move any note if tuning did not change
@@ -605,6 +606,10 @@ public class TGTrackManager {
 			beat.removeChord();
 			allocateNotesToStrings(fromStringValues, beat, toStrings, maxFret);
 		}
+	}
+
+	private static boolean isNullOrEmpty(List<?> list) {
+		return list == null || list.isEmpty();
 	}
 
 	private void allocateNotesToStrings(List<Integer> fromStringValues, TGBeat beat, List<TGString> toStrings, int maxFret) {

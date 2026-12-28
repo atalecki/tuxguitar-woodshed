@@ -25,12 +25,14 @@ public class TestPracticeCourse {
 	public TestPracticeCourse() {
 		settings.setPool(1, 4);
 		settings.setTurns(6);
+		settings.setTempoMode(TGTempoMode.PERCENT);
+		settings.setTempo(80);
 	}
 
 	// the course of a new session as set, at 80%
 	private TGPracticeCourse course() throws TGPracticeRefusal {
 		session = TGPracticeSession.start(settings, PracticeSongs.song(8));
-		return session.course(SEED, header -> 0, TGTempoScale.percent(80));
+		return session.course(SEED, header -> 0);
 	}
 
 	// "Measure 3@4/5", " last" after the last
@@ -69,13 +71,16 @@ public class TestPracticeCourse {
 	// the clicks a new session's course counts in before measure 3, the function saying 2 more than its number
 	private int clicksBeforeMeasure3() throws TGPracticeRefusal {
 		TGSong song = PracticeSongs.song(8);
-		return TGPracticeSession.start(settings, song).course(SEED, header -> header.getNumber() + 2, TGTempoScale.percent(80)).clicks(song.getMeasureHeader(2));
+		return TGPracticeSession.start(settings, song).course(SEED, header -> header.getNumber() + 2).clicks(song.getMeasureHeader(2));
 	}
 
-	// a turn chosen at random is no step to go back to: Repeat step and Previous step have nothing to go back over
+	// a turn chosen at random is no step to go back to: Repeat step and Previous step have nothing to go back over; the
+	// turns are chosen whatever the scores
 	@Test
-	public void aCourseOfRandomTurnsHasNoSteps() throws TGPracticeRefusal {
-		assertEquals("no steps", course().getSteps().map(steps -> "steps").orElse("no steps"));
+	public void aCourseOfRandomTurnsHasNoStepsAndDoesNotAdapt() throws TGPracticeRefusal {
+		TGPracticeCourse course = course();
+		assertEquals("no steps, not adapting", course.getSteps().map(steps -> "steps").orElse("no steps") + ", "
+			+ course.getAdapting().map(adapting -> "adapting").orElse("not adapting"));
 	}
 
 	@Test

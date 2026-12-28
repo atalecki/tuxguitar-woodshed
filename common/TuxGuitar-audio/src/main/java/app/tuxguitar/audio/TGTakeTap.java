@@ -18,7 +18,7 @@ import app.tuxguitar.song.models.TGTrack;
  * it was recorded at, time-stretched otherwise. Where it goes from one take to another, the newer take's side
  * crossfades over 256 samples; at a jump in song time or where a take is cut, the audio before fades out (a monitored
 input going on after a jump does not: the input never jumps); against
- * silence, nothing fades. The tap has two sides: a mono take or input sounds on both, a stereo one on its own.
+ * silence, nothing fades. A take preferred (one listened to) plays over the others where it covers, as if chosen. The tap has two sides: a mono take or input sounds on both, a stereo one on its own.
  */
 public final class TGTakeTap {
 
@@ -28,20 +28,21 @@ public final class TGTakeTap {
 		this.pieces = pieces;
 	}
 
-	// sources: what the track sounds in each played measure; input: the monitored input's sides on the output clock,
-	// as long as the timeline (or null when no measure plays it); the tap's left and right sides
-	public static float[][] render(TGTrack track, TGTimeline timeline, TGTimeStretcher stretcher, TGTrackSource[] sources, float[][] input) {
+	// preferred: the take that plays over the others where it covers (one listened to; none: null); sources: what the
+	// track sounds in each played measure; input: the monitored input's sides on the output clock, as long as the
+	// timeline (or null when no measure plays it); the tap's left and right sides
+	public static float[][] render(TGTrack track, TGTimeline timeline, TGTimeStretcher stretcher, TGTake preferred, TGTrackSource[] sources, float[][] input) {
 		float[][] tap = new float[2][(int) timeline.length()];
-		of(track, timeline, stretcher, sources, new TGTapInput(0, input), new TGStretches()).render(tap, 0);
+		of(track, timeline, stretcher, preferred, sources, new TGTapInput(0, input), new TGStretches()).render(tap, 0);
 		return tap;
 	}
 
 	// the same, to be rendered a block at a time (live; the input as the block being rendered delivers it), with the
 	// stretches and take samples the last tap built with them had (kept: a stretch is made when first asked for, by a
 	// block that reaches it or ahead of it)
-	static TGTakeTap of(TGTrack track, TGTimeline timeline, TGTimeStretcher stretcher, TGTrackSource[] sources, TGTapInput input, TGStretches kept) {
+	static TGTakeTap of(TGTrack track, TGTimeline timeline, TGTimeStretcher stretcher, TGTake preferred, TGTrackSource[] sources, TGTapInput input, TGStretches kept) {
 		return kept.build(() -> {
-			List<TGTakePiece> pieces = pieces(track, timeline, stretcher, sources, input, kept);
+			List<TGTakePiece> pieces = pieces(track, timeline, new Preferring(preferred, stretcher), sources, input, kept);
 			fade(pieces);
 			lead(pieces);
 			return new TGTakeTap(pieces);
@@ -79,12 +80,12 @@ public final class TGTakeTap {
 		}
 	}
 
-	private static List<TGTakePiece> pieces(TGTrack track, TGTimeline timeline, TGTimeStretcher stretcher, TGTrackSource[] sources, TGTapInput input, TGStretches kept) {
+	private static List<TGTakePiece> pieces(TGTrack track, TGTimeline timeline, Preferring playing, TGTrackSource[] sources, TGTapInput input, TGStretches kept) {
 		List<TGTakePiece> pieces = new ArrayList<TGTakePiece>();
 		for (int i = 0; i < timeline.count(); i++) {
 			TGPlayedMeasure played = timeline.get(i);
 			TGMeasure measure = track.getMeasure(played.getHeader().getNumber() - 1);
-			Measure cut = new Measure(timeline, i, measure, stretcher, kept);
+			Measure cut = new Measure(timeline, i, measure, playing, kept);
 			if (sources[i] == TGTrackSource.TAKES) {
 				pieces.addAll(cut.pieces());
 			} else {
@@ -131,21 +132,34 @@ public final class TGTakeTap {
 		}
 	}
 
+	// the take preferred (none: null) and the time stretcher, as the measures play them
+	private static final class Preferring {
+		private final TGTake preferred;
+		private final TGTimeStretcher stretcher;
+
+		Preferring(TGTake preferred, TGTimeStretcher stretcher) {
+			this.preferred = preferred;
+			this.stretcher = stretcher;
+		}
+	}
+
 	// a played measure of the track, cut into pieces where the take that plays changes
 	private static final class Measure {
 		private final TGTimeline timeline;
 		private final int index;
 		private final TGMeasure measure;
 		private final TGPlayedMeasure played;
+		private final TGTake preferred;
 		private final TGTimeStretcher stretcher;
 		private final TGStretches kept;
 
-		Measure(TGTimeline timeline, int index, TGMeasure measure, TGTimeStretcher stretcher, TGStretches kept) {
+		Measure(TGTimeline timeline, int index, TGMeasure measure, Preferring playing, TGStretches kept) {
 			this.timeline = timeline;
 			this.index = index;
 			this.measure = measure;
 			this.played = timeline.get(index);
-			this.stretcher = stretcher;
+			this.preferred = playing.preferred;
+			this.stretcher = playing.stretcher;
 			this.kept = kept;
 		}
 
@@ -153,7 +167,7 @@ public final class TGTakeTap {
 		List<TGTakePiece> pieces() {
 			List<TGTakePiece> pieces = new ArrayList<TGTakePiece>();
 			long tick = this.played.getFrom();
-			for (TGTakeClip clip : TGTakePlayback.clips(this.measure)) {
+			for (TGTakeClip clip : TGTakePlayback.clips(this.measure, this.preferred)) {
 				long from = Math.max(clip.getStart(), this.played.getFrom());
 				long to = Math.min(clip.getEnd(), this.played.getTo());
 				if (to > from) {
@@ -190,7 +204,7 @@ public final class TGTakeTap {
 			int length = (int) (end - start);
 			Supplier<float[][]> audio = (clip.getTempo() == this.played.getTempo() ? null
 				: this.kept.stretch(clip.getSource(), this.timeline.getSampleRate(), takeStart, takeEnd, length, () -> this.stretch(source, takeStart, takeEnd, length)));
-			boolean chosen = (this.measure.getChosenTake() == take);
+			boolean chosen = (this.measure.getChosenTake() == take || this.preferred == take);
 			return new TGTakePiece(start, end, this.jumpsTo(from), take, chosen, takeStart, takeEnd, source, audio, this.under(from, to));
 		}
 

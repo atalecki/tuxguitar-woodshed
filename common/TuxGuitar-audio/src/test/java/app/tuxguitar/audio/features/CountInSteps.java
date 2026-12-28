@@ -37,6 +37,7 @@ public class CountInSteps {
 	}
 
 	@Given("I have turned Count In on")
+	@Given("I have turned on Count In")
 	public void turnCountInOn() {
 		world.execute(new TGTransportCountDownAction(world.fixture().context));
 		assertTrue(player().getCountDown().isEnabled());

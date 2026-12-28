@@ -14,13 +14,16 @@ import java.util.function.ToIntBiFunction;
 import app.tuxguitar.document.TGDocumentManager;
 import app.tuxguitar.event.TGEventListener;
 import app.tuxguitar.event.TGEventManager;
+import app.tuxguitar.practice.TGPassScore;
 import app.tuxguitar.practice.TGPracticeCourse;
+import app.tuxguitar.practice.TGPracticePlan;
 import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSteps;
 import app.tuxguitar.practice.TGPracticeTurn;
 import app.tuxguitar.practice.TGPracticeUnderWay;
 import app.tuxguitar.practice.TGTempoScale;
+import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGBeat;
 import app.tuxguitar.song.models.TGChannel;
@@ -36,9 +39,12 @@ import app.tuxguitar.thread.TGThreadManager;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.TGLock;
 import app.tuxguitar.util.TGMessagesManager;
+import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 public class MidiPlayer{
+
+	private static final TGLog LOG = TGLog.get(MidiPlayer.class);
 
 	public static final int MAX_VOLUME = 10;
 	private static final long TIMER_DELAY = 10;
@@ -187,9 +193,10 @@ public class MidiPlayer{
 	}
 
 	// plays the session from its first turn, its turns chosen from the seed (see MidiPractice), each its own Count In as
-	// long as the player's Count In, which need not be on, at the percent the mode starts at (see practise(TGPracticeCourse))
+	// long as the player's Count In, which need not be on, at the session's own tempo, whatever the mode's Percentage of
+	// Tempo (see practise(TGPracticeCourse))
 	public void practise(TGPracticeSession session, long seed) throws MidiPlayerException, TGPracticeRefusal {
-		this.practise(session.course(seed, this.getCountDown()::clicks, TGTempoScale.percent(this.getMode().getStartPercent())));
+		this.practise(session.course(seed, this.getCountDown()::clicks));
 	}
 
 	// plays the course from its first turn, each turn at its own tempo scale (see MidiPractice); Play looped and the
@@ -203,7 +210,7 @@ public class MidiPlayer{
 		}
 		this.runLocked(() -> {
 			this.stop();
-			this.practice = new MidiPractice(course, this.getSong());
+			this.practice = new MidiPractice(course, this.getSong(), TGPracticeJournal.getInstance(this.context).sink(this.getSong()), plan -> this.overdue(course, plan));
 			TGPracticeUnderWay.getInstance(this.context).begin(course);
 		});
 		this.play();
@@ -257,6 +264,12 @@ public class MidiPlayer{
 		return this.readLocked(() -> (this.isPractising() ? Optional.of(this.practice.turn(this.tickPosition)) : Optional.empty()));
 	}
 
+	// the break the session's player counts down now, as the app shows it (the break before turn 2, 0:12 left); none
+	// while a turn plays, while paused, or without a session
+	public Optional<TGPracticeTurn> getRest() {
+		return this.readLocked(() -> (this.isRunning() ? this.getPracticeTurn().filter(TGPracticeTurn::isBreak) : Optional.<TGPracticeTurn>empty()));
+	}
+
 	// the tempo scale the song is heard at now, as the app shows the tempo: in a session, the scale of the turn the
 	// player is in (a click-up step's); else the Percentage of Tempo in effect
 	public TGTempoScale getHeardScale() {
@@ -268,6 +281,13 @@ public class MidiPlayer{
 	public List<MidiPracticeTurn> getPracticeTurns() {
 		MidiPractice playing = this.practice;
 		return (playing != null ? playing.getLaid() : Collections.<MidiPracticeTurn>emptyList());
+	}
+
+	// a turn of the course still undecided long after its end sounded counts as made: the app shows its last score as not
+	// scored
+	private void overdue(TGPracticeCourse course, TGPracticePlan plan) {
+		LOG.warn("a pass of interleaved click-up was not scored in time: it counts as made");
+		TGPracticeUnderWay.getInstance(this.context).setLastScore(course, TGPassScore.notScored(plan));
 	}
 
 	// a pause keeps the session
@@ -459,13 +479,24 @@ public class MidiPlayer{
 		return itself;
 	}
 
-	// a session that ended stops the player (an edit ends it); else its next turn is added once the one before has
-	// started
+	// a session that ended stops the player (an edit ends it); else the practice history is told the measures that
+	// have sounded (its journal's sink for the song, as the session started), and its next turn is added once the one
+	// before has started; a session over (its course decided no turn follows, the last one sounded) finishes as at its
+	// sequence's end
 	private void followPractice() throws MidiPlayerException {
 		if( this.practice != null && this.practice.getCourse().isEnded() ){
 			this.stop();
 		} else if( this.practice != null ){
-			this.practice.follow(this.getSequencer().getScheduledTickPosition());
+			this.practice.sounded(this.tickPosition);
+			this.followPractice(this.practice);
+		}
+	}
+
+	private void followPractice(MidiPractice playing) throws MidiPlayerException {
+		if( playing.isOver(this.tickPosition) ){
+			this.finish();
+		} else {
+			playing.follow(this.getSequencer().getScheduledTickPosition());
 		}
 	}
 
@@ -552,9 +583,18 @@ public class MidiPlayer{
 
 				return;
 			}
+			this.soundedToTheEnd();
 			this.reset();
 		} finally {
 			this.unlock();
+		}
+	}
+
+	// a session whose sequence has played to its end (the play loop last looked a moment before it): the measures up to
+	// there have sounded
+	private void soundedToTheEnd() {
+		if( this.practice != null ){
+			this.practice.soundedToTheEnd();
 		}
 	}
 
@@ -805,7 +845,19 @@ public class MidiPlayer{
 	private MidiSequenceParser startPractice() throws MidiPlayerException {
 		MidiSequenceHandler sequence = getSequencer().createSequence(this.sequenceTracks());
 		MidiSequenceParser parser = this.parser();
-		this.practice.play(this.tickPosition, TGDuration.QUARTER_TIME, (turn, setup) -> parser.parseTurn(sequence, turn, setup));
+		this.practice.play(this.tickPosition, TGDuration.QUARTER_TIME, new MidiPractice.Sequence() {
+			public void lay(MidiPracticeTurn turn, boolean setup) {
+				parser.parseTurn(sequence, turn, setup);
+			}
+
+			public void holdAfter(MidiPracticeTurn pass, long tick) {
+				parser.parseHold(sequence, pass, tick);
+			}
+
+			public void holdTo(long tick) {
+				sequence.holdTo(tick);
+			}
+		});
 		return parser;
 	}
 

@@ -26,7 +26,8 @@ import app.tuxguitar.util.TGContext;
  * TGMidiTaps) and the drum tap (the Count In and the Metronome, the built-in click, see
  * TGDrumTap), then the output mix, where each channel heard is scaled by its Volume and Balance (today's
  * constant-power law), and the drum tap by those of the song's percussion channel (a new channel's without one).
- * Muted tracks, and tracks other than the soloed ones, are not heard. With a MIDI Port other than the TuxGuitar Synthesizer nothing is heard here: audio tracks and the drums need
+ * Muted tracks, and tracks other than the soloed ones, are not heard; while I listen to a take (TGAudition, not in an
+ * export) its track plays it, heard even muted, and alone no other track is heard. With a MIDI Port other than the TuxGuitar Synthesizer nothing is heard here: audio tracks and the drums need
  * it, and the other tracks and today's Count In play on that port. Plugin delay compensation delays each tap, the
  * drum tap included, to the slowest chain where it joins the mix (the drums, adding no latency, set none): offline each
  * tap is read its own latency later, and the render keeps the latency the output sounds with.
@@ -76,7 +77,9 @@ public final class TGRenderer {
 		}
 		float[][] drums = new float[2][count];
 		float[][] output = new float[2][count];
-		return new TGRender(stopped, taps, drums, output, 0, this.mix(taps, tails, drums, output));
+		Set<Integer> heard = new HashSet<Integer>();
+		int tail = this.mix(taps, tails, drums, output, TGAudition.NONE, heard);
+		return new TGRender(stopped, taps, drums, output, 0, tail, TGClicks.NONE, heard);
 	}
 
 	// a tap's left and right sides: a mono input sounds on both
@@ -92,6 +95,8 @@ public final class TGRenderer {
 		float[][] output = new float[2][(int) timeline.length()];
 		int latency = 0;
 		int tail = 0;
+		Set<Integer> heard = new HashSet<Integer>();
+		TGAudition audition = (live ? this.session.getAudition() : TGAudition.NONE);
 		if (synthesizer) {
 			List<TGTrack> audioTracks = this.audioTracks();
 			Set<Integer> audioChannels = new HashSet<Integer>();
@@ -108,13 +113,13 @@ public final class TGRenderer {
 			audioTracks.forEach(track -> effects.put(track, TGEffects.open(this.context, TGSoundChain.get(this.channel(track)), timeline.getSampleRate())));
 			latency = latency(midi.values(), effects.values());
 			for (TGTrack track : audioTracks) {
-				TGTap tap = this.tap(track, timeline, recording, live, latency, effects.get(track));
+				TGTap tap = this.tap(track, timeline, new Playing(recording, live, audition), latency, effects.get(track));
 				taps.put(track.getChannelId(), tap.getSamples());
 				tails.put(track.getChannelId(), tap.getTail());
 			}
-			tail = this.mix(taps, tails, drums, output);
+			tail = this.mix(taps, tails, drums, output, audition, heard);
 		}
-		return new TGRender(timeline, taps, drums, output, latency, tail, metronome);
+		return new TGRender(timeline, taps, drums, output, latency, tail, metronome, heard);
 	}
 
 	// the Metronome clicks while playing or recording with it on; an export leaves it out
@@ -146,14 +151,28 @@ public final class TGRenderer {
 		return latency;
 	}
 
+	// whether it records, whether it plays live (not an export), and what is listened to (NONE in an export)
+	private static final class Playing {
+		private final boolean recording;
+		private final boolean live;
+		private final TGAudition audition;
+
+		Playing(boolean recording, boolean live, TGAudition audition) {
+			this.recording = recording;
+			this.live = live;
+			this.audition = audition;
+		}
+	}
+
 	// the track's takes or input, through its effects
-	private TGTap tap(TGTrack track, TGTimeline timeline, boolean recording, boolean live, int latency, TGEffects effects) {
-		TGTrackSource[] sources = TGTrackSource.of(this.session, this.song, track, timeline, recording, live && this.session.isArmed(track));
+	private TGTap tap(TGTrack track, TGTimeline timeline, Playing playing, int latency, TGEffects effects) {
+		TGTrackSource[] usually = TGTrackSource.of(this.session, this.song, track, timeline, playing.recording, playing.live && this.session.isArmed(track));
+		TGTrackSource[] sources = playing.audition.sources(track, usually);
 		float[][] input = (Arrays.asList(sources).contains(TGTrackSource.INPUT) ? this.input(track, timeline, latency - effects.getLatency()) : null);
 		TGTimeStretcher stretcher = new TGWsolaStretcher(timeline.getSampleRate());
-		TGLivePlugins plugins = this.plugins(live);
+		TGLivePlugins plugins = this.plugins(playing.live);
 		effects.bind(plugins, track.getChannelId());
-		TGTap tap = effects.process(TGTakeTap.render(track, timeline, stretcher, sources, input), timeline);
+		TGTap tap = effects.process(TGTakeTap.render(track, timeline, stretcher, playing.audition.preferred(track), sources, input), timeline);
 		effects.close();
 		plugins.unbind(track.getChannelId());
 		return tap;
@@ -171,17 +190,18 @@ public final class TGRenderer {
 		return this.session.getDevice().capture(this.channel(track).getAudioInput(), timeline.getClock() + delay, (int) timeline.length());
 	}
 
-	// the output; the longest tail of the taps heard
-	private int mix(Map<Integer, float[][]> taps, Map<Integer, Integer> tails, float[][] drums, float[][] output) {
+	// the output, each channel heard (as listening hears it) added to heard; the longest tail of the taps heard
+	private int mix(Map<Integer, float[][]> taps, Map<Integer, Integer> tails, float[][] drums, float[][] output, TGAudition audition, Set<Integer> heard) {
 		boolean solo = this.anySolo();
 		int tail = 0;
 		Iterator<TGTrack> tracks = this.song.getTracks();
 		while (tracks.hasNext()) {
 			TGTrack track = tracks.next();
 			float[][] tap = taps.get(track.getChannelId());
-			if (tap != null && !track.isMute() && (!solo || track.isSolo())) {
+			if (tap != null && audition.hears(track, !track.isMute() && (!solo || track.isSolo()))) {
 				add(tap, gains(this.channel(track)), output);
 				tail = Math.max(tail, tails.get(track.getChannelId()));
+				heard.add(track.getChannelId());
 			}
 		}
 		add(drums, gains(this.drumChannel()), output);

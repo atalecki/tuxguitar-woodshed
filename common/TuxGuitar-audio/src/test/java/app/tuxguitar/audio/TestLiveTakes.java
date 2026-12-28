@@ -260,4 +260,33 @@ public class TestLiveTakes {
 
 		assertEquals("2 stretches of 2 samples", this.stretches.size() + " stretches of " + this.given.size() + " samples");
 	}
+
+	// the first block's output, from measure 1 at 100%, a sample in
+	private float firstBlock() {
+		this.loopedAt(100);
+		this.mode.setLoop(false);
+		TGTimeline device = new TGTimeline(this.fixture.song, TGSongTime.play(this.fixture.song, this.mode, this.fixture.song.getMeasureHeader(0).getStart(), Long.MAX_VALUE, 1), 44100);
+		float[][] block = new float[2][FRAMES];
+		device.tell(this.transport, 0, FRAMES);
+		this.takes.process(block);
+		this.catchUp();
+		this.transport.stop();
+		this.takes.process(new float[2][FRAMES]);
+		return block[0][100];
+	}
+
+	// a practice session that records live: its armed track, monitoring Off, is silent as while recording (its input not
+	// heard, its takes not played); without one it plays its takes
+	@Test
+	public void aSessionThatRecordsMonitorsAnArmedTrackAsARecordingDoes() {
+		TGAudioSession session = TGAudioSession.getInstance(this.fixture.context);
+		session.arm(this.track);
+		session.setMonitoring(this.track, TGMonitoring.OFF);
+		float playing = this.firstBlock();
+		session.setPracticeRecording(true);
+		float recording = this.firstBlock();
+		session.setPracticeRecording(false);
+
+		assertEquals("1.0 0.0", playing + " " + recording);
+	}
 }

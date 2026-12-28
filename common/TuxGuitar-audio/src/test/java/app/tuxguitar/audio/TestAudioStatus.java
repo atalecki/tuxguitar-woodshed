@@ -14,7 +14,6 @@ import app.tuxguitar.practice.TGPracticeRefusal;
 import app.tuxguitar.practice.TGPracticeSession;
 import app.tuxguitar.practice.TGPracticeSettings;
 import app.tuxguitar.practice.TGPracticeUnderWay;
-import app.tuxguitar.practice.TGTempoScale;
 import app.tuxguitar.song.models.TGAudioInput;
 import app.tuxguitar.song.models.TGTrack;
 
@@ -128,7 +127,7 @@ class TestAudioStatus {
 		TGPracticeSettings settings = new TGPracticeSettings();
 		settings.setPool(1, 1);
 		settings.setTurns(1);
-		TGPracticeUnderWay.getInstance(this.fixture.context).begin(TGPracticeSession.start(settings, this.fixture.song).course(1, header -> 0, TGTempoScale.percent(100)));
+		TGPracticeUnderWay.getInstance(this.fixture.context).begin(TGPracticeSession.start(settings, this.fixture.song).course(1, header -> 0));
 	}
 
 	// whether a practice session refuses Record, and why it says

@@ -65,6 +65,11 @@ final class TGPracticeRandomCourse implements TGPracticeCourse {
 		return Optional.empty();
 	}
 
+	// the random choice is planned whatever the scores
+	public Optional<TGPracticeAdapting> getAdapting() {
+		return Optional.empty();
+	}
+
 	private TGPracticeSession session() {
 		return this.chooser.getSession();
 	}

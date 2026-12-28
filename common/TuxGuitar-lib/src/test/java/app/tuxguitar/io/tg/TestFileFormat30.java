@@ -1,6 +1,8 @@
 package app.tuxguitar.io.tg;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -32,18 +34,22 @@ import app.tuxguitar.practice.PracticeRefusals;
 import app.tuxguitar.song.factory.TGFactory;
 import app.tuxguitar.song.managers.TGSongManager;
 import app.tuxguitar.song.models.TGAudioInput;
+import app.tuxguitar.song.models.TGExtraNote;
 import app.tuxguitar.song.models.TGMeasure;
+import app.tuxguitar.song.models.TGNoteVerdict;
+import app.tuxguitar.song.models.TGScoredNote;
 import app.tuxguitar.song.models.TGSong;
 import app.tuxguitar.song.models.TGTake;
 import app.tuxguitar.song.models.TGTakeClip;
+import app.tuxguitar.song.models.TGTakeScore;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.util.TGMessagesManager;
 
 /**
  * File format 3.0: a song with an audio channel keeps its takes (each one an entry of the file, encoded by the take
  * codec TuxGuitar's audio support gives), where they play, the takes chosen, each audio track's next take number and
- * each audio channel's input channels. A reader without a take codec (format 2.0: today's reader, Android's) refuses
- * such a file as one of a newer version.
+ * each audio channel's input channels, and the results of its takes. A reader without a take codec (format 2.0: today's
+ * reader, Android's) refuses such a file as one of a newer version.
  *
  * The song has 3 measures of 4/4; track 2 records input channel 1 (mono), track 3 the pair 2 and 1 (stereo).
  */
@@ -216,6 +222,14 @@ public class TestFileFormat30 {
 			clips(measure(reopened, 2, 1)) + " | " + clips(measure(reopened, 2, 3)) + " | take " + measure(reopened, 2, 3).getChosenTake().getNumber());
 	}
 
+	// the id the song's practice history is kept under is saved in format 3.0 as in 2.0
+	@Test
+	public void aSongWithAudioKeepsItsProgressId() throws Exception {
+		this.song.setProgressId("at-722e9114798aef4933462a976b64601f");
+
+		assertEquals("at-722e9114798aef4933462a976b64601f", reopened().getProgressId());
+	}
+
 	// takes are shared, never copied: one take in two measures, and in a cloned track, is one take after reopening
 	@Test
 	public void aTakeSharedByMeasuresAndTracksStaysShared() throws Exception {
@@ -227,6 +241,49 @@ public class TestFileFormat30 {
 
 		assertSame(take, measure(reopened, 2, 2).getTakeClips().get(0).getTake());
 		assertSame(take, measure(reopened, 3, 1).getTakeClips().get(0).getSource());
+	}
+
+	private static String recordedAt(TGTake take) {
+		return (take.getRecordedAt().isPresent() ? String.valueOf(take.getRecordedAt().getAsLong()) : "none");
+	}
+
+	// when a take was recorded is an attribute of its TGTake node (a reader that does not know it reads the node's id and
+	// number as before); a take without one, as a TuxGuitar that did not keep it saved, comes back without
+	@Test
+	public void whenEachTakeWasRecordedComesBackAndATakeWithoutOneHasNone() throws Exception {
+		measure(this.song, 2, 1).addTakeClip(new TGTakeClip(this.first.recordedAt(1795421700000L), 0, 3840, 0, 120.0));
+		measure(this.song, 3, 2).addTakeClip(new TGTakeClip(this.second, 960, 1920, 0, 96.5));
+		byte[] file = write(this.song, new TextCodec());
+		TGSong reopened = read(file, new TextCodec());
+		String content = new String(unzip(file).get("content.xml"), StandardCharsets.UTF_8);
+
+		assertEquals("1795421700000 none | true", recordedAt(measure(reopened, 2, 1).getTakeClips().get(0).getTake()) + " "
+			+ recordedAt(measure(reopened, 3, 2).getTakeClips().get(0).getTake()) + " | " + content.contains("<TGTake id=\"1\" number=\"1\" recordedAt=\"1795421700000\"/>"));
+	}
+
+	// a take kept aside (by a practice session) is an attribute of its TGTake node, so it still plays only where chosen
+	// once read; any other take has none and comes back as it was
+	@Test
+	public void aTakeKeptAsideComesBackAside() throws Exception {
+		measure(this.song, 2, 1).addTakeClip(new TGTakeClip(this.first.aside(), 0, 3840, 0, 120.0));
+		measure(this.song, 3, 2).addTakeClip(new TGTakeClip(this.second, 960, 1920, 0, 96.5));
+		byte[] file = write(this.song, new TextCodec());
+		TGSong reopened = read(file, new TextCodec());
+		String content = new String(unzip(file).get("content.xml"), StandardCharsets.UTF_8);
+
+		assertEquals("true false | true 1", measure(reopened, 2, 1).getTakeClips().get(0).getTake().isAside() + " "
+			+ measure(reopened, 3, 2).getTakeClips().get(0).getTake().isAside() + " | " + content.contains("<TGTake aside=\"true\" id=\"1\" number=\"1\"/>") + " "
+			+ (content.split("aside=", -1).length - 1));
+	}
+
+	// checked where it comes in: a time that is not a whole number (another program's, a later TuxGuitar's) is none, and
+	// the take opens without it
+	@Test
+	public void aRecordedTimeThatIsNotAWholeNumberOpensAsNone() throws Exception {
+		measure(this.song, 2, 1).addTakeClip(new TGTakeClip(this.first.recordedAt(1795421700000L), 0, 3840, 0, 120.0));
+		TGSong reopened = read(renamed(write(this.song, new TextCodec()), "recordedAt=\"1795421700000\"", "recordedAt=\"2026-11-23\""), new TextCodec());
+
+		assertEquals("none 1/1 0-3840 from 0 at 120.0", recordedAt(measure(reopened, 2, 1).getTakeClips().get(0).getTake()) + " " + clips(measure(reopened, 2, 1)));
 	}
 
 	@Test
@@ -361,6 +418,127 @@ public class TestFileFormat30 {
 		assertEquals("same entry: true | [] | take 1 at 44100: [0.25 -0.5 0.125] | 1/1 0-3840 from 0 at 120.0",
 			"same entry: " + Arrays.equals(unzip(file).get("takes/1.take"), unzip(saved).get("takes/1.take")) + " | "
 				+ reopened.getWarnings() + " | " + samples(measure.getTakeClips().get(0).getSource()) + " | " + clips(measure));
+	}
+
+	// ---- the results of takes ----
+
+	// a result with a verdict of each kind (a wrong pitch of each why), two extra notes and what the tab held in two
+	// measures, numbers that are not round among them
+	private static TGTakeScore result(String preset) {
+		List<TGNoteVerdict> verdicts = Arrays.asList(TGNoteVerdict.played(new TGScoredNote(1, 0, 1, 0, false, 64, true, false), -12.3, 0.875, 0.98, 1.0 / 3),
+			TGNoteVerdict.wrongPitch(new TGScoredNote(1, 480, 1, 4, true, 68, false, false), TGNoteVerdict.WrongPitch.PLAYED, 6712, 6800),
+			TGNoteVerdict.wrongPitch(new TGScoredNote(1, 960, 2, 1, false, 60, true, false), TGNoteVerdict.WrongPitch.BENT, 6650, 6200),
+			TGNoteVerdict.wrongPitch(new TGScoredNote(1, 1920, 3, 2, false, 57, false, false), TGNoteVerdict.WrongPitch.TRILL_WITHOUT, 5900, 5700),
+			TGNoteVerdict.missed(new TGScoredNote(2, 0, 6, 0, false, 40, true, false)),
+			TGNoteVerdict.notScored(new TGScoredNote(2, 960, 5, 3, false, 48, false, true)));
+		Map<Integer, String> digests = new LinkedHashMap<Integer, String>();
+		digests.put(2, "fedcba9876543210");
+		digests.put(1, "0123456789abcdef");
+		return new TGTakeScore(1, preset, 1795432500000L, -19.75, verdicts, Arrays.asList(new TGExtraNote(2, 1920, 100.4, 6900), new TGExtraNote(3, 0, 0.1, -5150)),
+			digests);
+	}
+
+	// everything a result holds, as text
+	private static String text(TGTakeScore score) {
+		StringJoiner text = new StringJoiner(" | ");
+		text.add(score.getTabTrack() + " " + score.getPreset() + " " + score.getScoredAt() + " " + score.getTuning() + " " + score.getTabDigests());
+		score.getVerdicts().forEach(verdict -> text.add(text(verdict)));
+		score.getExtraNotes().forEach(extra -> text.add(extra.getMeasure() + " " + extra.getBeat() + " " + extra.getOffset() + " " + extra.getCents()));
+		return text.toString();
+	}
+
+	private static String text(TGNoteVerdict verdict) {
+		TGScoredNote note = verdict.getNote();
+		String text = verdict.getKind() + " " + note.getMeasure() + " " + note.getBeat() + " " + note.getString() + ":" + note.getFret() + " " + note.isGrace() + " "
+			+ note.getKey() + " " + note.isJudgedOnLength() + " " + note.isTimingOnly();
+		if (verdict instanceof TGNoteVerdict.Played) {
+			TGNoteVerdict.Played played = (TGNoteVerdict.Played) verdict;
+			return text + " " + played.getOffset() + " " + played.getTimingCredit() + " " + played.getHeld() + " " + played.getLengthCredit();
+		}
+		if (verdict instanceof TGNoteVerdict.WrongPitched) {
+			TGNoteVerdict.WrongPitched wrong = (TGNoteVerdict.WrongPitched) verdict;
+			return text + " " + wrong.getWhy() + " " + wrong.getPlayedCents() + " " + wrong.getExpectedCents();
+		}
+		return text;
+	}
+
+	// take 1 plays measure 1 of track 2, take 2 measure 2 of track 3; each track keeps a result of its take
+	private void scoreBothTakes() {
+		measure(this.song, 2, 1).addTakeClip(new TGTakeClip(this.first, 0, 3840, 0, 120.0));
+		measure(this.song, 3, 2).addTakeClip(new TGTakeClip(this.second, 0, 3840, 0, 120.0));
+		track(this.song, 2).setTakeScore(this.first, result("Strict"));
+		track(this.song, 3).setTakeScore(this.second, result("Relaxed"));
+	}
+
+	// the take of the first clip of the measure
+	private static TGTake takeOf(TGMeasure measure) {
+		return measure.getTakeClips().get(0).getTake();
+	}
+
+	@Test
+	public void eachTakesResultComesBackWithItsTrackWithEveryVerdictExtraNoteAndDigest() throws Exception {
+		scoreBothTakes();
+		TGSong reopened = reopened();
+		TGTake first = takeOf(measure(reopened, 2, 1));
+		TGTake second = takeOf(measure(reopened, 3, 2));
+
+		assertNotNull(track(reopened, 2).getTakeScore(first));
+		assertEquals(text(result("Strict")), text(track(reopened, 2).getTakeScore(first)));
+		assertEquals(text(result("Relaxed")), text(track(reopened, 3).getTakeScore(second)));
+		assertNull(track(reopened, 3).getTakeScore(first));
+	}
+
+	// a take that no measure plays is not saved, nor is its result
+	@Test
+	public void theResultOfATakeNoMeasurePlaysIsNotSaved() throws Exception {
+		track(this.song, 2).setTakeScore(this.first, result("Normal"));
+		String content = new String(unzip(write(this.song, new TextCodec())).get("content.xml"), StandardCharsets.UTF_8);
+
+		assertEquals(false, content.contains("TGTakeScore"), content);
+	}
+
+	// a reader that does not know results (one older than them) skips their nodes, as it skips any node it does not know:
+	// the song opens with its takes, without results
+	@Test
+	public void aReaderThatDoesNotKnowResultsOpensTheSongWithItsTakesWithoutThem() throws Exception {
+		scoreBothTakes();
+		TGSong reopened = read(renamed(write(this.song, new TextCodec()), "TGTakeScore", "TGOlderUnknown"), new TextCodec());
+
+		assertEquals("1/1 0-3840 from 0 at 120.0 | null", clips(measure(reopened, 2, 1)) + " | " + track(reopened, 2).getTakeScore(takeOf(measure(reopened, 2, 1))));
+	}
+
+	// a later TuxGuitar may add nodes and values: nodes inside a result it does not know are skipped, a value it does not
+	// know leaves that result out
+	@Test
+	public void aResultWithNodesTheReaderDoesNotKnowReadsAsItWasOneWithAValueItDoesNotKnowIsLeftOut() throws Exception {
+		scoreBothTakes();
+		byte[] file = write(this.song, new TextCodec());
+		TGSong later = read(renamed(file, "<TGTabDigest ", "<TGLater value=\"1\"/><TGTabDigest "), new TextCodec());
+		TGSong unknownKind = read(renamed(file, "kind=\"MISSED\"", "kind=\"LATER\""), new TextCodec());
+		TGSong unknownTruth = read(renamed(file, "grace=\"true\"", "grace=\"yes\""), new TextCodec());
+
+		assertEquals(text(result("Strict")), text(track(later, 2).getTakeScore(takeOf(measure(later, 2, 1)))));
+		assertEquals("null null 1/1 0-3840 from 0 at 120.0", track(unknownKind, 2).getTakeScore(takeOf(measure(unknownKind, 2, 1))) + " "
+			+ track(unknownTruth, 2).getTakeScore(takeOf(measure(unknownTruth, 2, 1))) + " " + clips(measure(unknownKind, 2, 1)));
+	}
+
+	// a result naming a take the file does not have is left out
+	@Test
+	public void aResultOfATakeTheFileDoesNotHaveIsLeftOut() throws Exception {
+		scoreBothTakes();
+		TGSong reopened = read(renamed(write(this.song, new TextCodec()), " take=\"1\" tuning=", " take=\"9\" tuning="), new TextCodec());
+
+		assertEquals("null true", track(reopened, 2).getTakeScore(takeOf(measure(reopened, 2, 1))) + " "
+			+ (track(reopened, 3).getTakeScore(takeOf(measure(reopened, 3, 2))) != null));
+	}
+
+	// the file with each text in content.xml replaced by another
+	private static byte[] renamed(byte[] file, String text, String by) throws IOException {
+		Map<String, byte[]> entries = unzip(file);
+		String content = new String(entries.get("content.xml"), StandardCharsets.UTF_8);
+		assertEquals(true, content.contains(text), text);
+		entries.put("content.xml", content.replace(text, by).getBytes(StandardCharsets.UTF_8));
+		return rezip(entries);
 	}
 
 	// the reader's warnings opening the file, joined

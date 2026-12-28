@@ -22,6 +22,7 @@ import app.tuxguitar.ui.layout.UITableLayout;
 import app.tuxguitar.ui.resource.UICursor;
 import app.tuxguitar.ui.resource.UIRectangle;
 import app.tuxguitar.ui.resource.UISize;
+import app.tuxguitar.ui.widget.UICanvas;
 import app.tuxguitar.ui.widget.UIPanel;
 import app.tuxguitar.ui.widget.UIWindow;
 import app.tuxguitar.util.TGContext;
@@ -109,8 +110,10 @@ public class TGWindow implements TGEventListener {
 		tgFretBoardEditor.createFretBoard(bottom, tgConfig.getBooleanValue(TGConfigKeys.SHOW_FRETBOARD));
 		TGStatusLine.getInstance(this.context).create(uiFactory, bottom, 2);
 
+		UICanvas rest = TGRestOverlay.create(this.context, uiFactory, this.window);
+
 		// Layout
-		this.window.setLayout(new TGWindowLayout(tgToolBar.getControl(), topContainer, tgWindowDivider.getControl(), tgTableViewer.getControl(), bottom));
+		this.window.setLayout(new TGWindowLayout(tgToolBar.getControl(), topContainer, tgWindowDivider.getControl(), tgTableViewer.getControl(), bottom, rest));
 	}
 
 	private void loadInitialBounds() {

@@ -44,7 +44,7 @@ public abstract class TGTransportStartAction<S> extends TGActionBase {
 		S settings = context.getAttribute(this.attribute);
 		last(getContext(), getName(), this.first).set(settings);
 		try {
-			this.start(settings, TGDocumentManager.getInstance(getContext()).getSong(), MidiPlayer.getInstance(getContext()));
+			this.start(context, settings, TGDocumentManager.getInstance(getContext()).getSong(), MidiPlayer.getInstance(getContext()));
 			context.setAttribute(ATTRIBUTE_SUCCESS, Boolean.TRUE);
 		} catch (TGPracticeRefusal refusal) {
 			throw new TGActionException(refusal.getMessage());
@@ -53,6 +53,6 @@ public abstract class TGTransportStartAction<S> extends TGActionBase {
 		}
 	}
 
-	// the player plays the song's practice, as set
-	protected abstract void start(S settings, TGSong song, MidiPlayer player) throws TGPracticeRefusal, MidiPlayerException;
+	// the player plays the song's practice, as set (and as the context says)
+	protected abstract void start(TGActionContext context, S settings, TGSong song, MidiPlayer player) throws TGPracticeRefusal, MidiPlayerException;
 }

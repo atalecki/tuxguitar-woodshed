@@ -11,7 +11,8 @@ import app.tuxguitar.song.models.TGSong;
 
 /**
  * A unit of the song: its kind, its number (from 1) and the measures it holds, first to last (from 1). A beat's number
- * is its beat in its measure, the one measure it holds. Two units are the same when all four are.
+ * is its beat in its measure, the one measure it holds. Two units are the same when all four are. A marked section has
+ * a title too, its marker's, which names it (the others have none).
  */
 public final class TGPracticeUnit {
 
@@ -19,12 +20,23 @@ public final class TGPracticeUnit {
 	private final int number;
 	private final int first;
 	private final int last;
+	private final String title;
 
 	TGPracticeUnit(TGPracticeUnitKind kind, int number, int first, int last) {
+		this(kind, number, first, last, null);
+	}
+
+	private TGPracticeUnit(TGPracticeUnitKind kind, int number, int first, int last, String title) {
 		this.kind = kind;
 		this.number = number;
 		this.first = first;
 		this.last = last;
+		this.title = title;
+	}
+
+	// the marked section with that number (from 1) and title, holding the measures first to last
+	static TGPracticeUnit section(int number, String title, int first, int last) {
+		return new TGPracticeUnit(TGPracticeUnitKind.SECTION, number, first, last, title);
 	}
 
 	// how many beats the measure the header heads has: as many as its time signature's numerator
@@ -59,6 +71,11 @@ public final class TGPracticeUnit {
 
 	public int getLast() {
 		return this.last;
+	}
+
+	// a marked section's title, which names it; null for any other unit
+	public String getTitle() {
+		return this.title;
 	}
 
 	// as difficult as its most difficult measure, each measure as difficult as the function of its number (from 1) says

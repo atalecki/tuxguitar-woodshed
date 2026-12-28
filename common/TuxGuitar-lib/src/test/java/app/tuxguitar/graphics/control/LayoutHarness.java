@@ -59,6 +59,9 @@ public class LayoutHarness implements TGPrintDocument {
 	public int loopEnd = -1;
 	public int playingMeasure = -1;
 
+	// each note's own colour, as the controller gives it (none: null)
+	public java.util.function.Function<TGNote, app.tuxguitar.ui.resource.UIColor> noteColors = note -> null;
+
 	public TGMeasureImpl measure() {
 		return measure(0);
 	}
@@ -207,6 +210,10 @@ public class LayoutHarness implements TGPrintDocument {
 
 		public boolean isRunning(TGMeasure measure) {
 			return (measure.getNumber() == playingMeasure);
+		}
+
+		public app.tuxguitar.ui.resource.UIColor getNoteColor(TGNote note) {
+			return noteColors.apply(note);
 		}
 	}
 

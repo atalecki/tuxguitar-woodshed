@@ -57,6 +57,7 @@
 		<module>../../../common/TuxGuitar-audio-device</module>
 		<module>../../../common/TuxGuitar-vst3</module>
 		<module>../../../common/TuxGuitar-audio</module>
+		<module>../../../common/TuxGuitar-audio-detector-basicpitch</module>
 		<module>../../TuxGuitar-audio-ui</module>
 		<module>../../TuxGuitar-debug-helper</module>
 		<module>../../TuxGuitar-tray-swt</module>
@@ -343,6 +344,13 @@
 								</artifactItem>
 								<artifactItem>
 									<groupId>${project.groupId}</groupId>
+									<artifactId>tuxguitar-audio-detector-basicpitch</artifactId>
+									<version>${project.version}</version>
+									<destFileName>tuxguitar-audio-detector-basicpitch.jar</destFileName>
+									<outputDirectory>${project.build.directory}/${project.finalName}/note-detector</outputDirectory>
+								</artifactItem>
+								<artifactItem>
+									<groupId>${project.groupId}</groupId>
 									<artifactId>tuxguitar-debug-helper</artifactId>
 									<destFileName>tuxguitar-debug-helper.jar</destFileName>
 									<outputDirectory>${project.build.directory}/${project.finalName}/share/plugins</outputDirectory>
@@ -400,6 +408,13 @@
 								<copy todir="${project.build.directory}/${project.finalName}/profiles" overwrite="true">
 									<fileset dir="${project.rootPath}/../common/TuxGuitar-vst3/native-build/plugins/profiles" />
 								</copy>
+								<!-- the note detector's code (TuxGuitar-audio-detector-basicpitch, with a port of Basic Pitch: Apache-2.0), in
+									note-detector under TuxGuitar's home, never on the class path: scoring loads it there with the ONNX Runtime it
+									downloads (TGDetectorInstall); Basic Pitch's licence and NOTICE beside it, NOTE-DETECTOR-NOTICE.txt with the
+									other notices -->
+								<copy file="${project.rootPath}/../common/TuxGuitar-audio-detector-basicpitch/legal/LICENSE" tofile="${project.build.directory}/${project.finalName}/note-detector/BASIC-PITCH-LICENSE.txt" overwrite="true" />
+								<copy file="${project.rootPath}/../common/TuxGuitar-audio-detector-basicpitch/legal/NOTICE" tofile="${project.build.directory}/${project.finalName}/note-detector/BASIC-PITCH-NOTICE.txt" overwrite="true" />
+								<copy file="${project.rootPath}/../common/TuxGuitar-audio-detector-basicpitch/legal/NOTE-DETECTOR-NOTICE.txt" todir="${project.build.directory}/${project.finalName}" overwrite="true" />
 								<copy todir="${project.build.directory}/${project.finalName}/share" overwrite="true">
 									<fileset dir="${project.rootPath}/TuxGuitar/share/" />
 								</copy>
