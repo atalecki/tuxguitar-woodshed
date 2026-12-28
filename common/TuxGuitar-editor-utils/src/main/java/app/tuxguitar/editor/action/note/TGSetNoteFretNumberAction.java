@@ -41,12 +41,10 @@ public class TGSetNoteFretNumberAction extends TGActionBase  {
 		long time = this.currentTimeMillis();
 
 		if( this.number < 10 ){
-			if( lastAddedStart == preciseStart && lastAddedString == string.getNumber() ){
-				if( lastAddedFret > 0 && lastAddedFret < 10 && time <  ( lastAddedTime + DELAY ) ){
-					int newFret = ( ( lastAddedFret * 10 ) + fret );
-					if( newFret <= track.getMaxFret() || track.isPercussion() ){
-						fret = newFret;
-					}
+			if( this.followsLastDigit(preciseStart, string.getNumber(), time) ){
+				int newFret = ( ( lastAddedFret * 10 ) + fret );
+				if( newFret <= track.getMaxFret() || track.isPercussion() ){
+					fret = newFret;
 				}
 			}
 			lastAddedTime = time;
@@ -60,6 +58,12 @@ public class TGSetNoteFretNumberAction extends TGActionBase  {
 		note.setValue(fret);
 		songManager.getMeasureManager().addNote(beat, note, voice.getIndex());
 		context.setAttribute(ATTRIBUTE_SUCCESS, Boolean.TRUE);
+	}
+
+	// whether a digit typed now can be the second one of a fret: the last digit was typed at the same place, just before
+	private boolean followsLastDigit(long preciseStart, int string, long time){
+		return lastAddedStart == preciseStart && lastAddedString == string
+				&& lastAddedFret > 0 && lastAddedFret < 10 && time < ( lastAddedTime + DELAY );
 	}
 
 	protected long currentTimeMillis(){
