@@ -70,6 +70,16 @@ public class TestMusicKeyUtils {
 	}
 
 	@Test
+	public void testNotesInvalidKeySignature() {
+		for (int keySignature : new int[] {-1, 15}) {
+			assertNull(TGMusicKeyUtils.noteFullName(60,keySignature));
+			assertNull(TGMusicKeyUtils.noteName(60,keySignature));
+			assertNull(TGMusicKeyUtils.noteShortName(60,keySignature));
+			assertEquals(0, TGMusicKeyUtils.noteIndex(69,keySignature));
+		}
+	}
+
+	@Test
 	public void testNotesOctave() {
 		assertEquals(3, TGMusicKeyUtils.noteOctave(59));
 		assertEquals(4, TGMusicKeyUtils.noteOctave(60));
