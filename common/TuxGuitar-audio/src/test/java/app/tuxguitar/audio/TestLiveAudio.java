@@ -120,6 +120,15 @@ class TestLiveAudio {
 	}
 
 	@Test
+	void theInputDeviceIsNamedWhileItIsOpen() {
+		String before = this.audio.getInputName();
+		open(settings("ASIO", "Interface", 2, 0));
+		String opened = this.audio.getInputName();
+		this.audio.close();
+		assertEquals("[] [Interface (ASIO)] []", "[" + before + "] [" + opened + "] [" + this.audio.getInputName() + "]");
+	}
+
+	@Test
 	void aNativeLibraryMissingFromItsFolderIsTheProblemAndOpensNothing() {
 		File folder = new File("target/no-native-library");
 		this.audio.load(folder);

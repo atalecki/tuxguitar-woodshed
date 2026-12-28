@@ -57,6 +57,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 	private TGLiveInput input;
 	// the output device open: "<name> (<host API>)"
 	private String output;
+	// the input device open, named so; "" without a device
+	private String inputName = "";
 	private String problem;
 	private boolean installed;
 	// what the last scan of the VST3 folders found (a scan runs off the app's UI thread, which reads it)
@@ -209,6 +211,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 		int output = settings.chooseOutput(backend);
 		this.device = TGLiveDevice.open(backend, input, settings.countInputChannels(backend, input), output, TGAudioBuffer.SAMPLE_RATE);
 		this.output = named(backend, output);
+		this.inputName = named(backend, input);
 		this.input = TGLiveInput.install(this.context, this.device);
 		TGAudioSession.getInstance(this.context).setDevice(this.device);
 		this.problem = null;
@@ -247,6 +250,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 			this.device.close();
 			TGAudioSession.getInstance(this.context).setDevice(null);
 			this.device = null;
+			this.inputName = "";
 			LOG.info("audio devices closed: " + this.output);
 		}
 	}
@@ -259,6 +263,11 @@ public final class TGLiveAudio implements TGSynthOutput {
 	// the input channels opened on the device, which tracks record from; none without a device
 	public synchronized int countInputChannels() {
 		return (this.device != null ? this.device.getInputChannels() : 0);
+	}
+
+	// the input device open: "<name> (<host API>)"; "" without a device
+	public synchronized String getInputName() {
+		return this.inputName;
 	}
 
 	// the synthesizer opening plays through the device, if there is one; either way its chains' plugins are the live
