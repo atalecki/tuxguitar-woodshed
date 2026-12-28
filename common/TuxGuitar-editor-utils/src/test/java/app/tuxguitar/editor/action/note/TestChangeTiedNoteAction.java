@@ -63,7 +63,11 @@ public class TestChangeTiedNoteAction {
 	}
 
 	private static String tieAndHarmonic(TGNote note) {
-		return (note.isTiedNote() ? "~" : "") + (note.getEffect().isHarmonic() ? "h" : "");
+		return mark(note.isTiedNote(), "~") + mark(note.getEffect().isHarmonic(), "h");
+	}
+
+	private static String mark(boolean shown, String mark) {
+		return (shown ? mark : "");
 	}
 
 	// a table case: the notes are put in the song, giving the caret beat, which reads as expected once tied
