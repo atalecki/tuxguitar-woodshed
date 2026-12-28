@@ -78,6 +78,12 @@ public class TestMusicKeyUtils {
 		assertEquals(0,TGMusicKeyUtils.noteOctave(-1));
 		assertEquals(0,TGMusicKeyUtils.noteOctave(11));
 		assertEquals(0,TGMusicKeyUtils.noteOctave(128));
+		// lowest and highest notes
+		assertEquals(-1,TGMusicKeyUtils.noteOctave(12,7));	// B#-1
+		assertEquals(9,TGMusicKeyUtils.noteOctave(127));
+		// invalid key signatures
+		assertEquals(0,TGMusicKeyUtils.noteOctave(60,-1));
+		assertEquals(0,TGMusicKeyUtils.noteOctave(60,15));
 
 		// C4==B#3
 		assertEquals(4, TGMusicKeyUtils.noteOctave(60,6));
