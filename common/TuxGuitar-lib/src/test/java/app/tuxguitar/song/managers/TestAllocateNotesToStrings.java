@@ -1,9 +1,12 @@
 package app.tuxguitar.song.managers;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -28,6 +31,26 @@ public class TestAllocateNotesToStrings {
 	public void noNoteMovesWhenTheTuningDidNotChange() {
 		// fret 30 is above the highest fret: any allocation would drop the note
 		assertEquals("s1f30", retune("s1f30", Arrays.asList(55, 50), MAX_FRET, 55, 50));
+	}
+
+	@Test
+	public void noNoteMovesWithoutAnOldOrANewTuning() {
+		assertEquals("s1f30", retune("s1f30", null, MAX_FRET, 55));
+		assertEquals("s1f30", retune("s1f30", Collections.emptyList(), MAX_FRET, 55));
+		assertEquals("s1f30", retune("s1f30", STANDARD, MAX_FRET));
+	}
+
+	@Test
+	public void withoutBeatsOrANewTuningNothingIsAllocated() {
+		TGTrackManager manager = new TGTrackManager(new TGSongManager());
+		TGBeat beat = factory.newBeat();
+		beat.setChord(factory.newChord(6));
+
+		List<TGString> strings = Arrays.asList(TGSongManager.newString(factory, 1, 55));
+		assertDoesNotThrow(() -> manager.allocateNotesToStrings(STANDARD, null, strings, MAX_FRET));
+		assertDoesNotThrow(() -> manager.allocateNotesToStrings(STANDARD, Collections.emptyList(), strings, MAX_FRET));
+		manager.allocateNotesToStrings(STANDARD, Arrays.asList(beat), null, MAX_FRET);
+		assertTrue(beat.isChordBeat());
 	}
 
 	private static final List<Integer> STANDARD = Arrays.asList(64, 59, 55, 50, 45, 40);
