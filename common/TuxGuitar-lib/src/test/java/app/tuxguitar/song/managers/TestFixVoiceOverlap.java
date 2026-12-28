@@ -65,6 +65,7 @@ public class TestFixVoiceOverlap {
 	public void aVoiceOverlappingTheNextOneIsShortenedToEndWhereItStarts() {
 		assertEquals("4@0.0 4@1.0 4@2.0 4@3.0", fixed("4@0 4@1 4@2 4@3"));
 		assertEquals("4@0.0 4@1.0 2@2.0", fixed("2@0 4@1 2@2"));
+		assertEquals("4@0.0 4@1.0 4@2.0", fixed("4@0 2@1 4@2"));
 		// then the later beats are realigned past the voices still sounding:
 		// the quarter moves to where the second whole ends, past the measure end
 		assertEquals("4@0.0 1@1.0 4@5.0", fixed("1@0 1@1 4@2"));

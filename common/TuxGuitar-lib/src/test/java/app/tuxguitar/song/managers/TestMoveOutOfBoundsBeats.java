@@ -95,12 +95,22 @@ public class TestMoveOutOfBoundsBeats {
 		note(0, 0, TGDuration.QUARTER, false, 1);
 		note(0, QUARTER, TGDuration.QUARTER, false, 2);
 		note(0, 2 * QUARTER, TGDuration.HALF, false, 3);
-		beat(0, 3 * QUARTER, TGDuration.WHOLE, false).setEmpty(true);
+		beat(0, 3 * QUARTER, TGDuration.QUARTER, false).setEmpty(true);
 		List<TGBeat> before = new ArrayList<TGBeat>(track.getMeasure(0).getBeats());
 
 		manager.moveOutOfBoundsBeatsToNewMeasure(track.getMeasure(0));
 
 		assertEquals(before, track.getMeasure(0).getBeats());
+	}
+
+	@Test
+	public void aBeatCutAtTheMeasureEndIsPutAfterThoseLeftInPlace() {
+		TGBeat cut = measures(2).note(0, 3 * QUARTER, TGDuration.HALF, false, 3).getBeat();
+		TGBeat left = note(0, 0, TGDuration.QUARTER, false, 1).getBeat();
+
+		manager.moveOutOfBoundsBeatsToNewMeasure(track.getMeasure(0));
+
+		assertEquals(List.of(left, cut), track.getMeasure(0).getBeats());
 	}
 
 	@Test
