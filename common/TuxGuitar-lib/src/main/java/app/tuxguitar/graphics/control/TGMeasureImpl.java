@@ -689,19 +689,25 @@ public class TGMeasureImpl extends TGMeasure{
 
 	private void checkValue(TGLayout layout, TGNoteImpl note, int direction){
 		float y = note.getScorePosY();
-		float upOffset = TGBeatGroup.getUpOffset(layout);
-		float downOffset = TGBeatGroup.getDownOffset(layout);
-
-		if(direction == TGBeatGroup.DIRECTION_UP && y > this.maxY ){
-			this.maxY = y;
-		}else if(direction == TGBeatGroup.DIRECTION_DOWN && (y + downOffset) > this.maxY ){
-			this.maxY = (y + downOffset + 2f);
+		if(direction == TGBeatGroup.DIRECTION_UP){
+			this.extendAbove(y - TGBeatGroup.getUpOffset(layout), 2f);
+			this.extendBelow(y, 0f);
+		}else{
+			this.extendAbove(y, 0f);
+			this.extendBelow(y + TGBeatGroup.getDownOffset(layout), 2f);
 		}
+	}
 
-		if(direction == TGBeatGroup.DIRECTION_UP && (y - upOffset) < this.minY ){
-			this.minY = (y - upOffset - 2f);
-		}else if(direction == TGBeatGroup.DIRECTION_DOWN && y < this.minY ){
-			this.minY = y;
+	// the margin is added only when the measure does not reach y yet
+	private void extendAbove(float y, float margin){
+		if( y < this.minY ){
+			this.minY = (y - margin);
+		}
+	}
+
+	private void extendBelow(float y, float margin){
+		if( y > this.maxY ){
+			this.maxY = (y + margin);
 		}
 	}
 
