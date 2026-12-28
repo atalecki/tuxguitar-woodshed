@@ -2,7 +2,6 @@ package app.tuxguitar.song.managers;
 
 import static app.tuxguitar.song.managers.MeasureFixture.QUARTER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -288,15 +287,19 @@ public class TestVoiceTiming {
 		assertEquals("0:n2|_ 2:r2|_", repaired(0, 2, 0, 2 * QUARTER + 1, 4, 0));
 	}
 
-	// odd, kept as it is: fixing a voice whose every beat has to be removed fails
+	// a voice whose every beat has to be removed is left empty; the measure keeps its other voice, or gets rests
 	@Test
-	public void aVoiceLeftWithoutBeatsCannotBeRepaired() {
-		assertThrows(NullPointerException.class, () -> new TestVoiceTiming().repaired(0, 1, 0, 4 * QUARTER, 4, 1));
-		assertThrows(NullPointerException.class, () -> new TestVoiceTiming().repaired(4 * QUARTER, 4, 0));
+	public void aVoiceLeftWithoutBeatsIsEmptied() {
+		assertEquals("0:n1|_", new TestVoiceTiming().repaired(0, 1, 0, 4 * QUARTER, 4, 1));
+		assertEquals("0:r1|_", new TestVoiceTiming().repaired(4 * QUARTER, 4, 0));
+	}
 
+	@Test
+	public void aVoiceWhoseOnlyBeatCannotBeCompletedIsReplacedByRests() {
 		fixture.measure.getHeader().getTimeSignature().setNumerator(5);
 		dottedSixtyFourth(0);
-		assertThrows(NullPointerException.class, () -> repaired());
+
+		assertEquals("0:r4|_ 1:r4|_ 2:r4|_ 3:r4|_ 4:r4|_", repaired());
 	}
 
 	// --- major errors: a voice duration error anywhere in the track (TGTrackManager) or the song (TGSongManager) ---
