@@ -1844,44 +1844,28 @@ public class TGMeasureManager {
 		}
 	}
 
+	// replaces the rests after the voice with rests of its duration, as far as they fit
+	// all computations done with precise time
 	public void tryChangeSilenceAfter(TGMeasure measure,TGVoice voice){
-		// delete all rests until next note (or end of measure)
-		// all computations done with precise time
-		List<TGBeat> beatsToDelete = new ArrayList<TGBeat>();
-		long endInterval = measure.getPreciseStart() + measure.getPreciseLength();
+		long endInterval = removeRestsUntilNextNote(measure, voice);
+		long start = getPreciseEnd(voice.getBeat(), voice.getDuration());
+		createSilences(measure, start, endInterval - start, measure.getPreciseLength(), voice.getDuration(), voice.getIndex());
+	}
+
+	// removes the rests following the voice; returns the start of the note that stops them (or end of measure)
+	private long removeRestsUntilNextNote(TGMeasure measure, TGVoice voice){
 		long beatStart = voice.getBeat().getPreciseStart();
-		for (TGBeat b : measure.getBeats()) {
-			if (b.getPreciseStart() > beatStart) {
-				TGVoice tmpVoice = b.getVoice(voice.getIndex());
-				if ((tmpVoice!=null) && !tmpVoice.isEmpty()) {
-					if (tmpVoice.isRestVoice()) {
-						tmpVoice.setEmpty(true);
-						// check if beat needs to be deleted or not
-						boolean isEmptyBeat = true;
-						for (int v=0; v<b.countVoices(); v++) {
-							isEmptyBeat &= (b.getVoice(v).isEmpty());
-						}
-						if (isEmptyBeat) {
-							beatsToDelete.add(b);
-						}
-					} else {
-						endInterval = b.getPreciseStart();
-						break;
-					}
+		// iterate on a copy: beats left without voice are removed from the measure
+		for (TGBeat beat : new ArrayList<TGBeat>(measure.getBeats())) {
+			TGVoice nextVoice = beat.getVoice(voice.getIndex());
+			if (beat.getPreciseStart() > beatStart && !nextVoice.isEmpty()) {
+				if (!nextVoice.isRestVoice()) {
+					return beat.getPreciseStart();
 				}
+				this.removeVoice(nextVoice);
 			}
 		}
-		// delete eventually empty beats just created
-		while (!beatsToDelete.isEmpty()) {
-			measure.removeBeat(beatsToDelete.get(0));
-			beatsToDelete.remove(0);
-		}
-
-		// fill interval with rest, with preferred duration
-		long start = beatStart + voice.getDuration().getPreciseTime();
-		long length = endInterval - start;
-		createSilences(measure, start, length, measure.getPreciseLength(), voice.getDuration(), voice.getIndex());
-
+		return getMeasurePreciseEnd(measure);
 	}
 
 	private void moveVoicesPrecise(List<TGVoice> voices,long thePreciseMove){
