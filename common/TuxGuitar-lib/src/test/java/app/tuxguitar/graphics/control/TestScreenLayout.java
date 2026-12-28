@@ -297,6 +297,12 @@ public class TestScreenLayout {
 	}
 
 	@Test
+	public void horizontalShowsNothingWhenNoTrackIsSelected() {
+		trackSelection = 0;
+		assertEquals("size=0.0x5.0 lines=[] scroll=[] calls=0\n", horizontal(SCORE | TAB, area(0, 0, 400, 2000)));
+	}
+
+	@Test
 	public void horizontalDoesNotWidenASongThatFits() {
 		assertEquals(""
 			+ "size=625.0x187.0 lines=[] scroll=[2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000] calls=1188\n"

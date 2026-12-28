@@ -86,6 +86,17 @@ public class TestPercussionNoteHeads {
 	}
 
 	@Test
+	public void theOnlyBeatOfTheMeasureBeforeCountsToo() {
+		percussion();
+		TGNoteImpl first = harness.note(0, TGDuration.WHOLE, 0, 1, 42);
+		harness.songManager.addNewMeasureBeforeEnd(harness.song);
+		TGNoteImpl second = harness.note(1, 0, TGDuration.WHOLE, 0, 1, 42);
+
+		assertEquals(1, first.getMeasureImpl().countBeats());
+		assertEquals(false, hasCross(paintAlone(second)));
+	}
+
+	@Test
 	public void aDrumIsARoundNoteHead() {
 		assertEquals(""
 			+ "quarter: setForeground rgb(0,0,0); setBackground rgb(0,0,0); setLineWidth 1.0; initPath 2; moveTo 100.58 31.578001; cubicTo 100.58 32.649002 101.6258 33.72 102.659004 33.72; cubicTo 105.809006 33.72 108.959 31.578001 108.959 29.499; cubicTo 108.959 28.4658 107.888 27.42 106.880005 27.42; cubicTo 103.73 27.42 100.58 29.499 100.58 31.578001; closePath; setForeground rgb(0,0,0); setBackground rgb(0,0,0); setForeground rgb(0,0,0); setBackground rgb(0,0,0); setFont font(0.0)\n"
