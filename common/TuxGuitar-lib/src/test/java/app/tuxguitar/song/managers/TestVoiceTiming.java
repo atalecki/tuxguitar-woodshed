@@ -254,11 +254,8 @@ public class TestVoiceTiming {
 	@Test
 	public void theLastBeatIsShortenedToEndWithTheMeasure() {
 		assertEquals("0:n2|_ 2:n2|_", repaired(0, 2, 0, 2 * QUARTER, 1, 0));
-	}
-
-	@Test
-	public void aHoleBeforeALastBeatEndingWithTheMeasureIsLeft() {
-		assertEquals("0:n4|_ 3:n4|_", repaired(0, 4, 0, 3 * QUARTER, 2, 0));
+		// a hole before it is left
+		assertEquals("0:n4|_ 3:n4|_", new TestVoiceTiming().repaired(0, 4, 0, 3 * QUARTER, 2, 0));
 	}
 
 	@Test
