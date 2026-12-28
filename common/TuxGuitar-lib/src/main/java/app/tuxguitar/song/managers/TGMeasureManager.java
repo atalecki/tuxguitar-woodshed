@@ -2446,18 +2446,21 @@ public class TGMeasureManager {
 		List<TGBeat> beatsToRemove = new ArrayList<TGBeat>();
 		for (TGBeat refBeat : measure.getBeats()) {
 			for (TGBeat beat : measure.getBeats()) {
-				long beatPreciseEnd = beat.getPreciseStart() + this.getMaximumDuration(beat).getPreciseTime();
-				long refBeatPreciseEnd = refBeat.getPreciseStart() + this.getMaximumDuration(refBeat).getPreciseTime();
-				if (beat.isRestBeat() && !refBeat.isRestBeat() && (!beatsToRemove.contains(beat))
-					&& (beatPreciseEnd > refBeat.getPreciseStart()) && (beat.getPreciseStart() < refBeatPreciseEnd)) {
-						beatsToRemove.add(beat);
+				if (isRestOverlapping(beat, refBeat) && !beatsToRemove.contains(beat)) {
+					beatsToRemove.add(beat);
 				}
 			}
 		}
-		while (beatsToRemove.size()>0) {
-			this.removeBeat(beatsToRemove.get(0));
-			beatsToRemove.remove(0);
+		for (TGBeat beat : beatsToRemove) {
+			this.removeBeat(beat);
 		}
+	}
 
+	// whether "beat" is a rest lasting, even partly, while "refBeat", which is not a rest, does
+	private boolean isRestOverlapping(TGBeat beat, TGBeat refBeat) {
+		long beatPreciseEnd = getPreciseEnd(beat, this.getMaximumDuration(beat));
+		long refBeatPreciseEnd = getPreciseEnd(refBeat, this.getMaximumDuration(refBeat));
+		return beat.isRestBeat() && !refBeat.isRestBeat()
+			&& (beatPreciseEnd > refBeat.getPreciseStart()) && (beat.getPreciseStart() < refBeatPreciseEnd);
 	}
 }
