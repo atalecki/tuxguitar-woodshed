@@ -34,8 +34,7 @@ public class TGChangeNoteAction extends TGActionBase {
 		TGSongManager songManager = getSongManager(context);
 		boolean freeEditionMode = songManager.isFreeEditionMode(measure);
 		
-		// an audio track holds no notes
-		if ((track != null) && !track.isAudio() && (track.isPercussion() || (fret <= track.getMaxFret()))) {
+		if (acceptsFret(track, fret)) {
 			TGNote note = songManager.getFactory().newNote();
 			note.setValue(fret);
 			note.setVelocity(velocity);
@@ -51,5 +50,9 @@ public class TGChangeNoteAction extends TGActionBase {
 			}
 		}
 	}
-	
+
+	// an audio track holds no notes, a percussion track has no last fret
+	private boolean acceptsFret(TGTrack track, Integer fret) {
+		return (track != null) && !track.isAudio() && (track.isPercussion() || (fret <= track.getMaxFret()));
+	}
 }
