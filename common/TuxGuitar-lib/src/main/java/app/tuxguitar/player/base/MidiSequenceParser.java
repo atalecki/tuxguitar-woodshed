@@ -607,16 +607,23 @@ public class MidiSequenceParser {
 			}
 		}
 
-		//Check for GhostNote effect
-		if(note.getEffect().isGhostNote()){
-			velocity = Math.max(TGVelocities.MIN_VELOCITY,(velocity - TGVelocities.VELOCITY_INCREMENT));
-		}else if(note.getEffect().isAccentuatedNote()){
-			velocity = Math.max(TGVelocities.MIN_VELOCITY,(velocity + TGVelocities.VELOCITY_INCREMENT));
-		}else if(note.getEffect().isHeavyAccentuatedNote()){
-			velocity = Math.max(TGVelocities.MIN_VELOCITY,(velocity + (TGVelocities.VELOCITY_INCREMENT * 2)));
-		}
+		return Math.min(127, applyVelocityEffects(note, velocity));
+	}
 
-		return ((velocity > 127)?127:velocity);
+	private int applyVelocityEffects(TGNote note, int velocity){
+		//ghost note
+		if(note.getEffect().isGhostNote()){
+			return Math.max(TGVelocities.MIN_VELOCITY,(velocity - TGVelocities.VELOCITY_INCREMENT));
+		}
+		//accentuated note
+		if(note.getEffect().isAccentuatedNote()){
+			return Math.max(TGVelocities.MIN_VELOCITY,(velocity + TGVelocities.VELOCITY_INCREMENT));
+		}
+		//heavy accentuated note
+		if(note.getEffect().isHeavyAccentuatedNote()){
+			return Math.max(TGVelocities.MIN_VELOCITY,(velocity + (TGVelocities.VELOCITY_INCREMENT * 2)));
+		}
+		return velocity;
 	}
 
 	private MidiNoteHelper getNextNote(MidiSequenceHelper sh, TGNote note,TGTrack track, int mIndex, int bIndex, boolean breakAtRest){

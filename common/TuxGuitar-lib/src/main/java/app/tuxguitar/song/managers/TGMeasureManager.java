@@ -672,31 +672,29 @@ public class TGMeasureManager {
 
 	public void moveOutOfBoundsBeatsToNewMeasure(TGMeasure measure, boolean newMeasureAlsoForRestBeats ){
 		List<TGBeat> beats = new ArrayList<TGBeat>();
-		long mStart = measure.getStart();
-		long mLength = measure.getLength();
-		for( int i = 0; i < measure.countBeats() ; i ++ ){
-			TGBeat beat = measure.getBeat( i );
-			if( beat.getStart() < mStart || beat.getStart() >= mStart + mLength ){
+		for( TGBeat beat : measure.getBeats() ){
+			if( isOutOfBounds(measure, beat) ){
 				beats.add( beat );
 			}
-			else{
-				long bStart = beat.getStart();
-				for( int v = 0 ; v < beat.countVoices() ; v ++ ){
-					TGVoice voice = beat.getVoice( v );
-					long vDuration = voice.getDuration().getTime();
-					if(!voice.isEmpty() && (bStart + vDuration) > (mStart + mLength) ){
-						beats.add( beat );
-					}
-				}
+		}
+		for( TGBeat beat : beats ){
+			this.locateBeat(beat, measure.getTrack(), newMeasureAlsoForRestBeats);
+		}
+	}
+
+	// whether the beat starts out of the measure, or one of its voices lasts past the measure end
+	private boolean isOutOfBounds(TGMeasure measure, TGBeat beat){
+		long mEnd = measure.getStart() + measure.getLength();
+		if( beat.getStart() < measure.getStart() || beat.getStart() >= mEnd ){
+			return true;
+		}
+		for( int v = 0 ; v < beat.countVoices() ; v ++ ){
+			TGVoice voice = beat.getVoice( v );
+			if( !voice.isEmpty() && (beat.getStart() + voice.getDuration().getTime()) > mEnd ){
+				return true;
 			}
 		}
-		while( !beats.isEmpty() ){
-			TGBeat beat = beats.get( 0 );
-			this.detachBeat(beat);
-			this.locateBeat(beat, measure.getTrack(), newMeasureAlsoForRestBeats);
-
-			beats.remove(0);
-		}
+		return false;
 	}
 
 	public boolean moveBeatsInMeasurePrecise(TGMeasure measure,long preciseStart,long thePreciseMove, TGDuration fillDuration){
@@ -1249,95 +1247,90 @@ public class TGMeasureManager {
 
 	// fix an invalid voice in measure: overlap
 	public void fixVoiceOverlap(TGMeasure measure, int voiceIndex) {
-		boolean overlap = true;
-		while (overlap) {
-			overlap = false;
-			TGVoice previousVoice = null;
-			for (TGBeat beat : measure.getBeats()) {
-				TGVoice voice = beat.getVoice(voiceIndex);
-				if (!voice.isEmpty()) {
-					if (previousVoice != null) {
-						long previousVoiceEnd = previousVoice.getBeat().getPreciseStart() + previousVoice.getDuration().getPreciseTime();
-						long voiceStart = voice.getBeat().getPreciseStart();
-						long overlapTime = previousVoiceEnd - voiceStart;
-						if (overlapTime > 0) {
-							overlap = true;
-							// fix overlap, then break loop to restart from measure beginning
-							long fixedPreviousPreciseTime = previousVoice.getDuration().getPreciseTime() - overlapTime;
-							TGDuration fixedDuration = getSongManager().getFactory().newDuration();
-							try {
-								fixedDuration.setPreciseValue(fixedPreviousPreciseTime);
-							}
-							catch (IllegalArgumentException e) {
-								// failed to fix, ignore
-								overlap = false;
-							}
-							if (overlap) {
-								previousVoice.setDuration(fixedDuration);
-								this.updateBeatsPreciseStart(measure);
-								break;
-							}
-						}
-					}
-					
-					previousVoice = voice;
+		TGVoice previousVoice = null;
+		for (TGBeat beat : measure.getBeats()) {
+			TGVoice voice = beat.getVoice(voiceIndex);
+			if (!voice.isEmpty()) {
+				long voiceStart = beat.getPreciseStart();
+				if (previousVoice != null && endsAfter(previousVoice, voiceStart) && endVoiceAt(previousVoice, voiceStart)) {
+					// each beat now starts where the last of its voices ends: no overlap is left
+					this.updateBeatsPreciseStart(measure);
+					return;
 				}
+				previousVoice = voice;
 			}
 		}
 	}
 
+	private boolean endsAfter(TGVoice voice, long preciseEnd) {
+		return getPreciseEnd(voice.getBeat(), voice.getDuration()) > preciseEnd;
+	}
+
+	// changes the duration of the voice to end there; false, leaving it unchanged, when that duration cannot be written
+	private boolean endVoiceAt(TGVoice voice, long preciseEnd) {
+		TGDuration duration = getSongManager().getFactory().newDuration();
+		try {
+			duration.setPreciseValue(preciseEnd - voice.getBeat().getPreciseStart());
+		} catch (IllegalArgumentException e) {
+			return false;
+		}
+		voice.setDuration(duration);
+		return true;
+	}
+
 	// fix an invalid voice in measure: too long or too short
 	public void fixVoiceLongShort(TGMeasure measure, int voiceIndex) {
+		this.removeVoicesAfterMeasureEnd(measure, voiceIndex);
+		this.cutLastVoiceAtMeasureEnd(measure, voiceIndex);
+		// at this stage, measure's voice is either valid, or too short
+		this.completeVoiceUpToMeasureEnd(measure, voiceIndex);
+	}
+
+	// removes the voice from the beats starting at measure end or later
+	private void removeVoicesAfterMeasureEnd(TGMeasure measure, int voiceIndex) {
 		List<TGBeat> beats = measure.getBeats();
-		// remove all voices starting after measure end
-		long measurePreciseEnd = measure.getPreciseStart() + measure.getPreciseLength();
 		int nBeat = beats.size()-1;	// last beat
-		while (nBeat>=0 && beats.get(nBeat).getPreciseStart() >= measurePreciseEnd) {
+		while (nBeat>=0 && beats.get(nBeat).getPreciseStart() >= getMeasurePreciseEnd(measure)) {
 			this.removeVoice(beats.get(nBeat).getVoice(voiceIndex));
 			nBeat--;
 		}
-		// try to reduce duration of last voice if it overlaps measure end, else remove it
-		beats = measure.getBeats();
-		TGVoice voice = this.getLastVoice(beats, voiceIndex);
-		if (voice.getBeat().getPreciseStart() + voice.getDuration().getPreciseTime() > measurePreciseEnd) {
-			long correctDurationPreciseTime = measurePreciseEnd - voice.getBeat().getPreciseStart();
-			TGDuration duration = getSongManager().getFactory().newDuration();
-			try {
-				duration.setPreciseValue(correctDurationPreciseTime);
-				voice.setDuration(duration);
-			} catch (IllegalArgumentException e) {
-				this.removeVoice(voice);
-			}
+	}
+
+	// try to reduce duration of last voice if it overlaps measure end, else remove it
+	private void cutLastVoiceAtMeasureEnd(TGMeasure measure, int voiceIndex) {
+		TGVoice voice = this.getLastVoice(measure.getBeats(), voiceIndex);
+		long measurePreciseEnd = getMeasurePreciseEnd(measure);
+		if (endsAfter(voice, measurePreciseEnd) && !endVoiceAt(voice, measurePreciseEnd)) {
+			this.removeVoice(voice);
 		}
-		// at this stage, measure's voice is either valid, or too short
-		beats = measure.getBeats();
-		voice = this.getLastVoice(beats, voiceIndex);
-		long gapToFill = measurePreciseEnd - voice.getBeat().getPreciseStart() - voice.getDuration().getPreciseTime();
-		while (gapToFill > 0) {
-			// try to fill with rests if possible
-			List<TGDuration> listDurations =  TGDuration.splitPreciseDuration(gapToFill, measure.getPreciseLength(), getSongManager().getFactory());
-			if (listDurations != null) {
-				this.autoCompleteSilences(measure);
-				gapToFill = 0;
-			}
-			else {
-				// cannot fill with rests, try to increase duration of last voice
-				// if it fails, remove last voice
-				long durationToFill = measurePreciseEnd - voice.getBeat().getPreciseStart();
-				listDurations =  TGDuration.splitPreciseDuration(durationToFill, measure.getPreciseLength(), getSongManager().getFactory());
-				if (listDurations!=null && listDurations.size()==1) {
-					// replace current duration by new one, this fixes measure's voice
-					voice.setDuration(listDurations.get(0).clone(getSongManager().getFactory()));
-					gapToFill = 0;
-				}
-				else {
-					removeVoice(voice);
-					// retry...
-					voice = this.getLastVoice(beats, voiceIndex);
-					gapToFill = measurePreciseEnd - voice.getBeat().getPreciseStart() - voice.getDuration().getPreciseTime();
-				}
-			}
+	}
+
+	// fills the measure after its last voice, removing the last voices until that is possible
+	private void completeVoiceUpToMeasureEnd(TGMeasure measure, int voiceIndex) {
+		TGVoice voice = this.getLastVoice(measure.getBeats(), voiceIndex);
+		while (getPreciseEnd(voice.getBeat(), voice.getDuration()) < getMeasurePreciseEnd(measure) && !fillAfterLastVoice(measure, voice)) {
+			this.removeVoice(voice);
+			voice = this.getLastVoice(measure.getBeats(), voiceIndex);
 		}
+	}
+
+	// fills with rests if possible, else by increasing the duration of the voice; false when neither can be written
+	private boolean fillAfterLastVoice(TGMeasure measure, TGVoice voice) {
+		if (splitUpToMeasureEnd(measure, getPreciseEnd(voice.getBeat(), voice.getDuration())) != null) {
+			this.autoCompleteSilences(measure);
+			return true;
+		}
+		List<TGDuration> durations = splitUpToMeasureEnd(measure, voice.getBeat().getPreciseStart());
+		if (durations == null || durations.size() != 1) {
+			return false;
+		}
+		voice.setDuration(durations.get(0).clone(getSongManager().getFactory()));
+		return true;
+	}
+
+	// the durations filling the measure from a position on; null when they cannot be written
+	private List<TGDuration> splitUpToMeasureEnd(TGMeasure measure, long preciseStart) {
+		return TGDuration.splitPreciseDuration(getMeasurePreciseEnd(measure) - preciseStart, measure.getPreciseLength(), getSongManager().getFactory());
 	}
 
 	/**
@@ -1849,44 +1842,28 @@ public class TGMeasureManager {
 		}
 	}
 
+	// replaces the rests after the voice with rests of its duration, as far as they fit
+	// all computations done with precise time
 	public void tryChangeSilenceAfter(TGMeasure measure,TGVoice voice){
-		// delete all rests until next note (or end of measure)
-		// all computations done with precise time
-		List<TGBeat> beatsToDelete = new ArrayList<TGBeat>();
-		long endInterval = measure.getPreciseStart() + measure.getPreciseLength();
+		long endInterval = removeRestsUntilNextNote(measure, voice);
+		long start = getPreciseEnd(voice.getBeat(), voice.getDuration());
+		createSilences(measure, start, endInterval - start, measure.getPreciseLength(), voice.getDuration(), voice.getIndex());
+	}
+
+	// removes the rests following the voice; returns the start of the note that stops them (or end of measure)
+	private long removeRestsUntilNextNote(TGMeasure measure, TGVoice voice){
 		long beatStart = voice.getBeat().getPreciseStart();
-		for (TGBeat b : measure.getBeats()) {
-			if (b.getPreciseStart() > beatStart) {
-				TGVoice tmpVoice = b.getVoice(voice.getIndex());
-				if ((tmpVoice!=null) && !tmpVoice.isEmpty()) {
-					if (tmpVoice.isRestVoice()) {
-						tmpVoice.setEmpty(true);
-						// check if beat needs to be deleted or not
-						boolean isEmptyBeat = true;
-						for (int v=0; v<b.countVoices(); v++) {
-							isEmptyBeat &= (b.getVoice(v).isEmpty());
-						}
-						if (isEmptyBeat) {
-							beatsToDelete.add(b);
-						}
-					} else {
-						endInterval = b.getPreciseStart();
-						break;
-					}
+		// iterate on a copy: beats left without voice are removed from the measure
+		for (TGBeat beat : new ArrayList<TGBeat>(measure.getBeats())) {
+			TGVoice nextVoice = beat.getVoice(voice.getIndex());
+			if (beat.getPreciseStart() > beatStart && !nextVoice.isEmpty()) {
+				if (!nextVoice.isRestVoice()) {
+					return beat.getPreciseStart();
 				}
+				this.removeVoice(nextVoice);
 			}
 		}
-		// delete eventually empty beats just created
-		while (!beatsToDelete.isEmpty()) {
-			measure.removeBeat(beatsToDelete.get(0));
-			beatsToDelete.remove(0);
-		}
-
-		// fill interval with rest, with preferred duration
-		long start = beatStart + voice.getDuration().getPreciseTime();
-		long length = endInterval - start;
-		createSilences(measure, start, length, measure.getPreciseLength(), voice.getDuration(), voice.getIndex());
-
+		return getMeasurePreciseEnd(measure);
 	}
 
 	private void moveVoicesPrecise(List<TGVoice> voices,long thePreciseMove){
@@ -2467,18 +2444,21 @@ public class TGMeasureManager {
 		List<TGBeat> beatsToRemove = new ArrayList<TGBeat>();
 		for (TGBeat refBeat : measure.getBeats()) {
 			for (TGBeat beat : measure.getBeats()) {
-				long beatPreciseEnd = beat.getPreciseStart() + this.getMaximumDuration(beat).getPreciseTime();
-				long refBeatPreciseEnd = refBeat.getPreciseStart() + this.getMaximumDuration(refBeat).getPreciseTime();
-				if (beat.isRestBeat() && !refBeat.isRestBeat() && (!beatsToRemove.contains(beat))
-					&& (beatPreciseEnd > refBeat.getPreciseStart()) && (beat.getPreciseStart() < refBeatPreciseEnd)) {
-						beatsToRemove.add(beat);
+				if (isRestOverlapping(beat, refBeat) && !beatsToRemove.contains(beat)) {
+					beatsToRemove.add(beat);
 				}
 			}
 		}
-		while (beatsToRemove.size()>0) {
-			this.removeBeat(beatsToRemove.get(0));
-			beatsToRemove.remove(0);
+		for (TGBeat beat : beatsToRemove) {
+			this.removeBeat(beat);
 		}
+	}
 
+	// whether "beat" is a rest lasting, even partly, while "refBeat", which is not a rest, does
+	private boolean isRestOverlapping(TGBeat beat, TGBeat refBeat) {
+		long beatPreciseEnd = getPreciseEnd(beat, this.getMaximumDuration(beat));
+		long refBeatPreciseEnd = getPreciseEnd(refBeat, this.getMaximumDuration(refBeat));
+		return beat.isRestBeat() && !refBeat.isRestBeat()
+			&& (beatPreciseEnd > refBeat.getPreciseStart()) && (beat.getPreciseStart() < refBeatPreciseEnd);
 	}
 }
