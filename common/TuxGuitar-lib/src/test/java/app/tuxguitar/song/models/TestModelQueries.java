@@ -75,7 +75,8 @@ public class TestModelQueries {
 
 	@Test
 	public void aStrokeTakesAShareOfTheShortestVoiceUpToAQuarterBetweenTwoStrings() {
-		// an eighth of a quarter (960 ticks) for a stroke of value 4, half of that for a value of 8
+		// half a quarter (960 ticks) for a stroke of value 1, an eighth of it for a value of 4, half of that for a value of 8
+		assertEquals(480, strokeIncrement(1, TGDuration.QUARTER));
 		assertEquals("120 60", strokeIncrement(4, TGDuration.QUARTER) + " " + strokeIncrement(8, TGDuration.QUARTER));
 		assertEquals("60 60", strokeIncrement(4, TGDuration.HALF, TGDuration.EIGHTH) + " " + strokeIncrement(4, TGDuration.EIGHTH, TGDuration.HALF));
 		assertEquals("120 120", strokeIncrement(4, TGDuration.WHOLE) + " " + strokeIncrement(4, TGDuration.WHOLE, TGDuration.HALF));
