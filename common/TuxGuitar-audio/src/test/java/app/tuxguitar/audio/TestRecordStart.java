@@ -178,14 +178,8 @@ class TestRecordStart {
 
 	@Test
 	void aDeviceWithOneInputIsNotAsked() {
-		assertEquals("records from 960 on 2:1, scores {takes from=7} | 2 tracks", this.pressOnOneInputMaking(1));
-	}
-
-	// Record pressed on a device with one input, the recording making so many takes
-	private String pressOnOneInputMaking(int takes) {
 		this.channels = 1;
-		this.takes = takes;
-		return this.press();
+		assertEquals("records from 960 on 2:1, scores {takes from=7} | 2 tracks", this.press());
 	}
 
 	@Test
@@ -203,7 +197,11 @@ class TestRecordStart {
 
 	@Test
 	void aRecordingWithoutATakeLeavesNoTrackItAdded() {
-		assertEquals("records from 960 on 2:1 | 1 tracks", this.pressOnOneInputMaking(0));
+		this.takes = 0;
+		this.press();
+		this.answer.accept(2);
+		this.finish();
+		assertEquals("asks Scarlett x2, keeps Scarlett:2, records from 960 on 2:2 | 1 tracks", this.told());
 	}
 
 	@Test
