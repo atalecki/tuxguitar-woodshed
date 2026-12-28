@@ -102,6 +102,21 @@ public class TestTemplateManager {
 	}
 
 	@Test
+	public void aLocaleWithoutItsOwnTemplateGetsTheNextMostSpecific() throws TGFileFormatException {
+		bundled("");
+
+		assertEquals("default", newSong(new Locale("fr", "CA", "var")));
+
+		bundled("_fr");
+
+		assertEquals("default_fr", newSong(new Locale("fr", "CA", "var")));
+
+		bundled("_fr_CA");
+
+		assertEquals("default_fr_CA", newSong(new Locale("fr", "CA", "var")));
+	}
+
+	@Test
 	public void theUserTemplateComesFirst() throws IOException {
 		bundled("_fr");
 		Files.write(userTemplate(), InMemoryResources.song("user"));
