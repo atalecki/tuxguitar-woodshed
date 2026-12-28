@@ -167,6 +167,12 @@ public class SongActionFixture {
 		return String.join(" | ", descriptions);
 	}
 
+	public TGDuration duration(int value) {
+		TGDuration duration = songManager.getFactory().newDuration();
+		duration.setValue(value);
+		return duration;
+	}
+
 	public TGNote note(TGBeat beat, int string, int fret) {
 		TGNote note = songManager.getFactory().newNote();
 		note.setString(string);
