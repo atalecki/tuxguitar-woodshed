@@ -62,14 +62,13 @@ public class TGTemplateManager {
 	}
 
 	public TGSong getDefaultTemplateAsSong(String userTemplatePath, Locale locale) {
-		TGSong song = null;
 		TGTemplate tgTemplate = new TGTemplate();
 		tgTemplate.setName(new String());
 		File userTemplate = new File(userTemplatePath);
 		if (TGUserFileUtils.isExistentAndReadable(userTemplate)) {
 			tgTemplate.setResource(userTemplatePath);
 			tgTemplate.setUserTemplate();
-			song = getTemplateAsSong(tgTemplate);
+			TGSong song = getTemplateAsSong(tgTemplate);
 			if (song != null) {
 				return song;
 			} else {
@@ -79,29 +78,28 @@ public class TGTemplateManager {
 		}
 		// no user-defined template, try to load language-specific template
 		// default
-		String templateFileName = TEMPLATE_DEFAULT_RESOURCE + TEMPLATE_EXTENSION;
-		tgTemplate.setResource(templateFileName);
-		song = getTemplateAsSong(tgTemplate);
+		TGSong song = getBundledTemplateAsSong(tgTemplate, TEMPLATE_DEFAULT_RESOURCE, null);
 
 		// locale-specific if it exists
 		String baseName = TEMPLATE_DEFAULT_RESOURCE + "_" + locale.getLanguage();
-		tgTemplate.setResource(baseName + TEMPLATE_EXTENSION);
-		TGSong localeSong = getTemplateAsSong(tgTemplate);
-		song = (localeSong==null ? song : localeSong);
+		song = getBundledTemplateAsSong(tgTemplate, baseName, song);
 
 		if (!"".equals(locale.getCountry())) {
 			baseName = baseName + "_" + locale.getCountry();
-			tgTemplate.setResource(baseName + TEMPLATE_EXTENSION);
-			localeSong = getTemplateAsSong(tgTemplate);
-			song = (localeSong==null ? song : localeSong);
+			song = getBundledTemplateAsSong(tgTemplate, baseName, song);
 			if (!"".equals(locale.getVariant())) {
 				baseName = baseName + "_" + locale.getVariant();
-				tgTemplate.setResource(baseName + TEMPLATE_EXTENSION);
-				localeSong = getTemplateAsSong(tgTemplate);
-				song = (localeSong==null ? song : localeSong);
+				song = getBundledTemplateAsSong(tgTemplate, baseName, song);
 			}
 		}
 		return song;
+	}
+
+	// the song of the bundled template with the given name, or the fallback when there is none
+	private TGSong getBundledTemplateAsSong(TGTemplate tgTemplate, String baseName, TGSong fallback) {
+		tgTemplate.setResource(baseName + TEMPLATE_EXTENSION);
+		TGSong song = getTemplateAsSong(tgTemplate);
+		return (song == null ? fallback : song);
 	}
 
 	public TGSong getTemplateAsSong(TGTemplate tgTemplate){
