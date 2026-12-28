@@ -2,6 +2,7 @@ package app.tuxguitar.song.managers;
 
 import static app.tuxguitar.song.managers.MeasureFixture.QUARTER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,10 +18,10 @@ import app.tuxguitar.song.models.TGVoice;
 
 /**
  * Pins how TGMeasureManager reads and repairs the timing of the voices of a 4/4 measure: realigning the beats
- * (updateBeatsPreciseStart), filling the gaps with rests (autoCompleteSilences) and listing the errors
- * (getMeasureErrors). Notes are given as (precise offset, duration value, voice) triples. A beat is
+ * (updateBeatsPreciseStart), filling the gaps with rests (autoCompleteSilences), listing the errors
+ * (getMeasureErrors) and repairing a voice that ends before or after the measure end (fixVoice). Notes are given as (precise offset, duration value, voice) triples. A beat is
  * "position:<voice 0>|<voice 1>", position in quarters from the measure start, a voice "n<duration>" (notes),
- * "r<duration>" (rest) or "_" (empty).
+ * "r<duration>" (rest) or "_" (empty); a duration is followed by "." when dotted, ".." when double dotted.
  */
 public class TestVoiceTiming {
 
@@ -31,7 +32,8 @@ public class TestVoiceTiming {
 		if (voice.isEmpty()) {
 			return "_";
 		}
-		return (voice.isRestVoice() ? "r" : "n") + voice.getDuration().getValue();
+		String dots = voice.getDuration().isDotted() ? "." : (voice.getDuration().isDoubleDotted() ? ".." : "");
+		return (voice.isRestVoice() ? "r" : "n") + voice.getDuration().getValue() + dots;
 	}
 
 	private String beats() {
@@ -198,6 +200,75 @@ public class TestVoiceTiming {
 		equal.add("other measure " + tooShort.isEqualTo(new TGMeasureError(fixture.measure.getTrack().getMeasure(1), 0, TGMeasureError.VOICE_TOO_SHORT)));
 		equal.add("none " + tooShort.isEqualTo(null));
 		assertEquals("true/false, false/true, other code false, other voice false, other measure false, none false", String.join(", ", equal));
+	}
+
+	// --- repairing a voice that ends before or after the measure end ---
+
+	// fixes every error of the measure, as reading a MIDI file does
+	private String repaired(long... triples) {
+		notes(triples);
+		for (TGMeasureError error : manager.getMeasureErrors(fixture.measure)) {
+			manager.fixVoice(fixture.measure, error.getVoiceIndex(), error.getErrCode());
+		}
+		return beats();
+	}
+
+	// a sixty-fourth in voice 0, dotted: rests cannot fill what is left after it, up to a beat
+	private void dottedSixtyFourth(long offset) {
+		fixture.note(offset, 64, 0).getDuration().setDotted(true);
+	}
+
+	@Test
+	public void beatsStartingAtTheMeasureEndOrLaterAreRemoved() {
+		fixture.beatAt(4 * QUARTER);
+
+		assertEquals("0:n1|_", repaired(0, 1, 0, 4 * QUARTER, 4, 0, 5 * QUARTER, 4, 0));
+	}
+
+	@Test
+	public void theLastBeatIsShortenedToEndWithTheMeasure() {
+		assertEquals("0:n2|_ 2:n2|_", repaired(0, 2, 0, 2 * QUARTER, 1, 0));
+	}
+
+	@Test
+	public void aLastBeatThatCannotBeShortenedIsReplacedByRests() {
+		assertEquals("0:n2|_ 2:r2|_", repaired(0, 2, 0, 4 * QUARTER - 1, 4, 0));
+	}
+
+	@Test
+	public void aShortVoiceIsFilledWithRests() {
+		assertEquals("0:n4|_ 1:r4|_ 2:r4|_ 3:r4|_", repaired(0, 4, 0));
+	}
+
+	@Test
+	public void aLastBeatThatRestsCannotFollowLastsUntilTheMeasureEnd() {
+		dottedSixtyFourth(3 * QUARTER);
+
+		assertEquals("0:n2|_ 2:n4|_ 3:n4|_", repaired(0, 2, 0, 2 * QUARTER, 4, 0));
+	}
+
+	@Test
+	public void aLastBeatThatNeitherRestsNorALongerDurationCanCompleteIsReplacedByRests() {
+		// the seven eighths left cannot be written as one duration
+		dottedSixtyFourth(QUARTER / 2);
+
+		assertEquals("0:n8|_ 0.5:r8|_ 1:r8|_ 1.5:r8|_ 2:r8|_ 2.5:r8|_ 3:r8|_ 3.5:r8|_", repaired(0, 8, 0));
+	}
+
+	@Test
+	public void aLastBeatWhoseEndCannotBeWrittenIsReplacedByRests() {
+		assertEquals("0:n2|_ 2:r2|_", repaired(0, 2, 0, 2 * QUARTER + 1, 4, 0));
+	}
+
+	// odd, kept as it is: fixing a voice whose every beat has to be removed fails
+	@Test
+	public void aVoiceLeftWithoutBeatsCannotBeRepaired() {
+		assertThrows(NullPointerException.class, () -> new TestVoiceTiming().repaired(0, 1, 0, 4 * QUARTER, 4, 1));
+		assertThrows(NullPointerException.class, () -> new TestVoiceTiming().repaired(4 * QUARTER, 4, 0));
+
+		fixture.measure.getHeader().getTimeSignature().setNumerator(5);
+		dottedSixtyFourth(0);
+		assertThrows(NullPointerException.class, () -> repaired());
 	}
 
 	// --- major errors: a voice duration error anywhere in the track (TGTrackManager) or the song (TGSongManager) ---
