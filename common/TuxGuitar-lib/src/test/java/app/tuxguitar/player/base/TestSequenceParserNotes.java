@@ -6,10 +6,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGMeasureHeader;
 import app.tuxguitar.song.models.TGNote;
+import app.tuxguitar.song.models.TGNoteEffect;
 import app.tuxguitar.song.models.TGStroke;
 import app.tuxguitar.song.models.effects.TGEffectBend;
 import app.tuxguitar.song.models.effects.TGEffectGrace;
@@ -262,6 +264,30 @@ public class TestSequenceParserNotes {
 		song.note(1, 0, TGDuration.QUARTER, 1, 0, 0).getEffect().setHammer(true);
 		song.note(1, 4, TGDuration.QUARTER, 1, 2, 0);
 		assertEquals(events(note(4800, 5760, 64), note(5760, 6720, 66, 70, 1, 0)), song.notes());
+	}
+
+	// the velocity of the second of two quarter notes on a string
+	private static int secondVelocity(int velocity, boolean afterHammer, Consumer<TGNoteEffect> effect) {
+		ParserFixture song = new ParserFixture();
+		song.quarter(1, 0).getEffect().setHammer(afterHammer);
+		TGNote second = song.note(4, TGDuration.QUARTER, 1, 2);
+		second.setVelocity(velocity);
+		effect.accept(second.getEffect());
+		String on = song.parse().events("on").get(1);
+		return Integer.parseInt(on.replaceAll(".* v(\\d+) .*", "$1"));
+	}
+
+	@Test
+	public void velocityEffectsStayBetweenTheSoftestAndTheLoudestVelocity() {
+		assertEquals(List.of(127, 127, 15), List.of(
+				secondVelocity(120, false, effect -> effect.setAccentuatedNote(true)),
+				secondVelocity(120, false, effect -> effect.setHeavyAccentuatedNote(true)),
+				secondVelocity(20, false, effect -> effect.setGhostNote(true))));
+		// after a hammer, never softer than the softest, before the effect of the note itself is added
+		assertEquals(List.of(15, 31, 47), List.of(
+				secondVelocity(20, true, effect -> {}),
+				secondVelocity(20, true, effect -> effect.setAccentuatedNote(true)),
+				secondVelocity(20, true, effect -> effect.setHeavyAccentuatedNote(true))));
 	}
 
 	@Test
