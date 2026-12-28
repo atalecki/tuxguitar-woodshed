@@ -156,9 +156,7 @@ public class MidiSongReader extends MidiFileFormat implements TGSongReader {
 			return(true);
 		}
 		if(message.getType() == MidiMessage.TYPE_SHORT && message.getCommand() == MidiMessage.NOTE_ON){
-			int length = message.getData().length;
-			int velocity = (length > 2)?(message.getData()[2] & 0xFF):0;
-			return(velocity == 0);
+			return((message.getData()[2] & 0xFF) == 0);
 		}
 		return(false);
 	}
@@ -188,6 +186,8 @@ public class MidiSongReader extends MidiFileFormat implements TGSongReader {
 		}
 	}
 
+	// the data is the status byte, whose low half is the channel, then the data bytes; MidiFileReader always gives
+	// one data byte to a program change and two to the other commands parsed here
 	private void parseShortMessage(int trackNumber, long tick, MidiMessage message){
 		switch(message.getCommand()){
 			case MidiMessage.NOTE_ON:
@@ -228,37 +228,36 @@ public class MidiSongReader extends MidiFileFormat implements TGSongReader {
 	}
 
 	private void parseNoteOn(int track, long tick, byte[] data){
-		int length = data.length;
-		int channel = (length > 0)?((data[0] & 0xFF) & 0x0F):0;
-		int value = (length > 1)?(data[1] & 0xFF):0;
-		int velocity = (length > 2)?(data[2] & 0xFF):0;
+		int channel = data[0] & 0x0F;
+		int value = data[1] & 0xFF;
+		int velocity = data[2] & 0xFF;
 		if(velocity == 0){
 			parseNoteOff(track,tick,data);
 		}else if(value > 0){
 			createTempNotesBefore(tick,track);
 			getTempChannel(channel).addTrack(track);
 			getTrackTuningHelper(track).checkValue(value + this.settings.getTranspose());
-			// add in temp notes list, only if it's not already there
 			// seen in some midi files: several successive noteOn events for the same note
 			// without intermediate noteOff
-			boolean found = false;
-			for (TempNote tn : this.tempNotes) {
-				if (tn.value == value) {
-					found = true;
-					break;
-				}
-			}
-			if (!found) {
+			if (!isStarted(value)) {
 				this.tempNotes.add(new TempNote(channel,value));
 			}
 		}
 	}
 
-	private void parseNoteOff(int track, long tick, byte[] data){
-		int length = data.length;
+	// whether a note of this pitch has started and not yet finished, on any channel
+	private boolean isStarted(int value){
+		for (TempNote tempNote : this.tempNotes) {
+			if (tempNote.getValue() == value) {
+				return true;
+			}
+		}
+		return false;
+	}
 
-		int channel = (length > 0)?((data[0] & 0xFF) & 0x0F):0;
-		int value = (length > 1)?(data[1] & 0xFF):0;
+	private void parseNoteOff(int track, long tick, byte[] data){
+		int channel = data[0] & 0x0F;
+		int value = data[1] & 0xFF;
 
 		TempNote tempNote = getTempNote(channel, value);
 		if (tempNote != null) {
@@ -268,26 +267,20 @@ public class MidiSongReader extends MidiFileFormat implements TGSongReader {
 	}
 
 	private void parseProgramChange(byte[] data){
-		int length = data.length;
-		int channel = (length > 0)?((data[0] & 0xFF) & 0x0F):-1;
-		int instrument = (length > 1)?(data[1] & 0xFF):-1;
-		if(channel != -1 && instrument != -1){
-			getTempChannel(channel).setInstrument(instrument);
-		}
+		int channel = data[0] & 0x0F;
+		int instrument = data[1] & 0xFF;
+		getTempChannel(channel).setInstrument(instrument);
 	}
 
 	private void parseControlChange(byte[] data){
-		int length = data.length;
-		int channel = (length > 0)?((data[0] & 0xFF) & 0x0F):-1;
-		int control = (length > 1)?(data[1] & 0xFF):-1;
-		int value = (length > 2)?(data[2] & 0xFF):-1;
-		if(channel != -1 && control != -1 && value != -1){
-			if(control == MidiControllers.VOLUME){
-				getTempChannel(channel).setVolume(value);
-			}
-			else if(control == MidiControllers.BALANCE){
-				getTempChannel(channel).setBalance(value);
-			}
+		int channel = data[0] & 0x0F;
+		int control = data[1] & 0xFF;
+		int value = data[2] & 0xFF;
+		if(control == MidiControllers.VOLUME){
+			getTempChannel(channel).setVolume(value);
+		}
+		else if(control == MidiControllers.BALANCE){
+			getTempChannel(channel).setBalance(value);
 		}
 	}
 
