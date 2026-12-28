@@ -7,7 +7,6 @@ import app.tuxguitar.action.TGActionContext;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.song.managers.TGMeasureManager;
-import app.tuxguitar.song.models.TGBeat;
 import app.tuxguitar.song.models.TGNote;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.TGNoteRange;
@@ -33,18 +32,14 @@ public abstract class TGShiftNoteAction extends TGActionBase {
 			} else {
 				Collections.sort(listNotes, (n1,n2) -> n2.getString()-n1.getString());
 			}
-			boolean moreThanOneBeat = false;  // count number of beats: if 1 single beat then play sound
-			TGBeat refBeat = null;
 			for (TGNote note: listNotes) {
-				TGBeat beat = note.getVoice().getBeat();
-				moreThanOneBeat |= (refBeat!=null && beat!=refBeat);
-				refBeat = beat;
 				int nextString = this.shiftNote(measureManager, note);
 				if (caretNote == note && nextString != 0){
 					context.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_STRING, note.getVoice().getBeat().getMeasure().getTrack().getString(nextString));
 				}
 			}
-			if (!moreThanOneBeat) {
+			// if 1 single beat then play sound
+			if (TGSingleBeat.holds(listNotes)) {
 				context.setAttribute(ATTRIBUTE_SUCCESS, Boolean.TRUE);
 			}
 		}
