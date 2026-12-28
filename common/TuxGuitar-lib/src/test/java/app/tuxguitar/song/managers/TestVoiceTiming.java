@@ -19,7 +19,7 @@ import app.tuxguitar.song.models.TGVoice;
 /**
  * Pins how TGMeasureManager reads and repairs the timing of the voices of a 4/4 measure: realigning the beats
  * (updateBeatsPreciseStart), filling the gaps with rests (autoCompleteSilences), listing the errors
- * (getMeasureErrors) and repairing a voice that ends before or after the measure end (fixVoice). Notes are given as (precise offset, duration value, voice) triples. A beat is
+ * (getMeasureErrors), writing the rests after a voice again (tryChangeSilenceAfter) and repairing a voice that ends before or after the measure end (fixVoice). Notes are given as (precise offset, duration value, voice) triples. A beat is
  * "position:<voice 0>|<voice 1>", position in quarters from the measure start, a voice "n<duration>" (notes),
  * "r<duration>" (rest) or "_" (empty); a duration is followed by "." when dotted, ".." when double dotted.
  */
@@ -202,6 +202,32 @@ public class TestVoiceTiming {
 		assertEquals("true/false, false/true, other code false, other voice false, other measure false, none false", String.join(", ", equal));
 	}
 
+	// --- writing the rests after a voice again ---
+
+	// of voice "voiceIndex" of the first beat
+	private String restsWritten(int voiceIndex, long... triples) {
+		notes(triples);
+		manager.tryChangeSilenceAfter(fixture.measure, fixture.beatAt(0).getVoice(voiceIndex));
+		return beats();
+	}
+
+	@Test
+	public void theRestsAfterAVoiceAreReplacedByRestsOfItsDurationUpToTheNextNote() {
+		fixture.rest(QUARTER, 8, 0);
+		fixture.rest(QUARTER + QUARTER / 2, 8, 0);
+		fixture.rest(2 * QUARTER, 4, 0);
+
+		assertEquals("0:n4|_ 1:r4|_ 2:r4|_ 3:n8|_", restsWritten(0, 0, 4, 0, 3 * QUARTER, 8, 0));
+	}
+
+	@Test
+	public void theRestsOfAVoiceAreReplacedUpToTheMeasureEndAndTheOtherVoiceIsKept() {
+		fixture.rest(QUARTER / 2, 8, 1);
+		fixture.rest(QUARTER, 2, 1);
+
+		assertEquals("0:_|n4 0.5:n8|_ 1:_|r4 2:_|r4 3:_|r4", restsWritten(1, 0, 4, 1, QUARTER / 2, 8, 0));
+	}
+
 	// --- repairing a voice that ends before or after the measure end ---
 
 	// fixes every error of the measure, as reading a MIDI file does
@@ -222,12 +248,17 @@ public class TestVoiceTiming {
 	public void beatsStartingAtTheMeasureEndOrLaterAreRemoved() {
 		fixture.beatAt(4 * QUARTER);
 
-		assertEquals("0:n1|_", repaired(0, 1, 0, 4 * QUARTER, 4, 0, 5 * QUARTER, 4, 0));
+		assertEquals("0:n1|_", repaired(0, 1, 0, 5 * QUARTER, 4, 0));
 	}
 
 	@Test
 	public void theLastBeatIsShortenedToEndWithTheMeasure() {
 		assertEquals("0:n2|_ 2:n2|_", repaired(0, 2, 0, 2 * QUARTER, 1, 0));
+	}
+
+	@Test
+	public void aHoleBeforeALastBeatEndingWithTheMeasureIsLeft() {
+		assertEquals("0:n4|_ 3:n4|_", repaired(0, 4, 0, 3 * QUARTER, 2, 0));
 	}
 
 	@Test

@@ -2,6 +2,9 @@ package app.tuxguitar.song.managers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import app.tuxguitar.song.factory.TGFactory;
@@ -85,6 +88,46 @@ public class TestMoveOutOfBoundsBeats {
 			+ "1: n3@3/4\n"
 			+ "2:\n"
 			, describe());
+	}
+
+	@Test
+	public void theBeatsWithinTheMeasureKeepTheirOrder() {
+		note(0, 0, TGDuration.QUARTER, false, 1);
+		note(0, QUARTER, TGDuration.QUARTER, false, 2);
+		note(0, 2 * QUARTER, TGDuration.HALF, false, 3);
+		beat(0, 3 * QUARTER, TGDuration.WHOLE, false).setEmpty(true);
+		List<TGBeat> before = new ArrayList<TGBeat>(track.getMeasure(0).getBeats());
+
+		manager.moveOutOfBoundsBeatsToNewMeasure(track.getMeasure(0));
+
+		assertEquals(before, track.getMeasure(0).getBeats());
+	}
+
+	@Test
+	public void aBeatStartingAtTheMeasureEndMovesToTheNextMeasureEvenWithoutVoices() {
+		measures(2).beat(0, 4 * QUARTER, TGDuration.QUARTER, false).setEmpty(true);
+		manager.moveOutOfBoundsBeatsToNewMeasure(track.getMeasure(0));
+		assertEquals(""
+			+ "1:\n"
+			+ "2: _@0/4\n"
+			, describe());
+	}
+
+	@Test
+	public void bothVoicesRunningPastTheMeasureEndAreContinuedInTheNextMeasure() {
+		TGVoice first = measures(2).note(0, 3 * QUARTER, TGDuration.HALF, false, 3);
+		TGVoice second = first.getBeat().getVoice(1);
+		TGNote note = factory.newNote();
+		note.setString(2);
+		note.setValue(5);
+		note.setVelocity(95);
+		second.addNote(note);
+		second.getDuration().setValue(TGDuration.WHOLE);
+		manager.moveOutOfBoundsBeatsToNewMeasure(track.getMeasure(0));
+		assertEquals(""
+			+ "1: n3@3/4|n5@3/4\n"
+			+ "2: n3~@0/4|n5~@0/4 _@1/4|n5~@1/4 _@2/4|n5~@2/4\n"
+			, TrackDescription.describe(track, 2));
 	}
 
 	@Test
