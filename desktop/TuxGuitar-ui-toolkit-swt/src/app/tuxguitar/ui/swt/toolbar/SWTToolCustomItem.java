@@ -241,6 +241,12 @@ public class SWTToolCustomItem extends SWTToolControl<ToolBar> implements SWTCon
 		}
 	}
 
+	public void raise() {
+		if( this.control != null ) {
+			this.control.raise();
+		}
+	}
+
 	public UIPopupMenu getPopupMenu() {
 		if( this.control != null ) {
 			return this.control.getPopupMenu();
