@@ -547,8 +547,8 @@ Feature: Interleaved practice
     And interleaved practice has ended
 
   # Tools > Record is greyed out during a session, playing or paused; the action (a key bound to Record runs it) refuses
-  # too, quietly: the status line says why, no error message; and the session goes on. A track armed before Start makes
-  # the session record its passes itself (see practice/session_takes); Record stays refused all the same
+  # too, quietly: the status line says why, no error message; and the session goes on. With "Record and score this
+  # session" on the session records its passes itself (see practice/session_takes); Record stays refused all the same
   Scenario: Record during a session is refused, the status line saying why, and the session goes on
     Given I have added an audio track recording input channel 1
     And I have set interleaved practice to measures over measures 1 to 4

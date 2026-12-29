@@ -13,7 +13,7 @@ import java.util.function.IntSupplier;
 public final class Cable implements TGAudioDevice {
 
 	// silence at least this long parts two clicks
-	private static final int APART = 2048;
+	static final int APART = 2048;
 
 	private final TGAudioDevice played;
 	private final IntSupplier late;
