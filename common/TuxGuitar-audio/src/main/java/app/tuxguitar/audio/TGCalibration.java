@@ -187,7 +187,7 @@ public final class TGCalibration {
 
 	// the offset found last is that of the audio devices open from now on: takes recorded before stay where they are
 	public synchronized void use() {
-		this.found.ifPresent(this.audio()::keepRecordingOffset);
+		this.found.ifPresent(this.audio()::useRecordingOffset);
 	}
 
 	// the TuxGuitar Synthesizer has the audio device again, once a measure under way has stopped: then freed is told, on

@@ -61,17 +61,11 @@ public final class TGLiveAudio implements TGSynthOutput {
 	private final TGContext context;
 	private final TGRecordingOffsets offsets;
 	private TGAudioBackend backend;
-	private TGLiveDevice device;
+	// the devices open; null while there are none
+	private Opened opened;
 	// the settings opened last
 	private TGAudioSettings settings;
-	private TGLiveInput input;
-	// the output device open: "<name> (<host API>)"
-	private String output;
-	// the input device open, named so; "" without a device
-	private String inputName = "";
 	private String problem;
-	// the combination of devices open; none without a device
-	private Optional<TGAudioDevices> devices = Optional.empty();
 	// an app's windows read it many times a second: known as the devices open, not read from the settings each time
 	private volatile boolean uncalibrated;
 	private boolean installed;
@@ -116,10 +110,11 @@ public final class TGLiveAudio implements TGSynthOutput {
 	// a line for the log and the settings, in TuxGuitar's language: the device open, or why there is none (the reason as
 	// it was given)
 	public synchronized String describe() {
-		if (this.device == null) {
+		if (this.opened == null) {
 			return TGMessagesManager.getProperty(NONE, new Object[] {this.problem});
 		}
-		return TGMessagesManager.getProperty(OPEN, new Object[] {this.output, this.device.getSampleRate(), this.device.getInputLatency(), this.device.getOutputLatency()});
+		TGLiveDevice device = this.opened.device;
+		return TGMessagesManager.getProperty(OPEN, new Object[] {this.opened.output, device.getSampleRate(), device.getInputLatency(), device.getOutputLatency()});
 	}
 
 	// to choose from: the backend's host APIs, and the devices of one with inputs, or outputs; none without a backend
@@ -227,15 +222,15 @@ public final class TGLiveAudio implements TGSynthOutput {
 
 	// the recording offset set by hand for the devices the settings choose; the one they have already, left as it is, sets
 	// none. They take it when they open
-	public synchronized void setRecordingOffset(TGAudioSettings settings, int samples) {
+	public synchronized void keepRecordingOffset(TGAudioSettings settings, int samples) {
 		if (samples != this.getRecordingOffset(settings)) {
 			this.choose(settings).ifPresent(devices -> this.offsets.set(devices, samples));
 		}
 	}
 
 	// the recording offset of the devices open, from now on
-	public synchronized void keepRecordingOffset(int samples) {
-		this.devices.ifPresent(open -> this.offsets.set(open, samples));
+	public synchronized void useRecordingOffset(int samples) {
+		Optional.ofNullable(this.opened).flatMap(open -> open.devices).ifPresent(devices -> this.offsets.set(devices, samples));
 		this.uncalibrated = false;
 		TGAudioSession.getInstance(this.context).setRecordingOffset(samples);
 	}
@@ -248,7 +243,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 
 	// whether there is a device
 	public synchronized boolean isOpen() {
-		return this.device != null;
+		return this.opened != null;
 	}
 
 	// the devices the settings choose on the backend, instead of those open; none without a backend
@@ -270,7 +265,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 	}
 
 	synchronized Optional<TGLiveDevice> getDevice() {
-		return Optional.ofNullable(this.device);
+		return Optional.ofNullable(this.opened).map(open -> open.device);
 	}
 
 	// the source sounds on the device open instead of the synthesizer; null: the synthesizer does again
@@ -285,8 +280,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 		this.close();
 		this.tryStart();
 		this.takeOver(source);
-		if (this.device != null && synthesizer != null) {
-			this.device.play(synthesizer);
+		if (this.opened != null && synthesizer != null) {
+			this.opened.device.play(synthesizer);
 		} else {
 			this.reopenSynthesizer();
 		}
@@ -299,17 +294,14 @@ public final class TGLiveAudio implements TGSynthOutput {
 		}
 		int input = settings.chooseInput(backend);
 		int output = settings.chooseOutput(backend);
-		this.device = open(backend, input, settings.countInputChannels(backend, input), output);
-		this.devices = settings.chooseDevices(backend);
-		this.uncalibrated = (this.device.getInputChannels() > 0 && !this.offsetOf(this.devices).isPresent());
-		this.output = named(backend, output);
-		this.inputName = named(backend, input);
-		this.input = TGLiveInput.install(this.context, this.device);
-		TGAudioSession.getInstance(this.context).setDevice(this.device);
+		TGLiveDevice device = open(backend, input, settings.countInputChannels(backend, input), output);
+		this.opened = new Opened(device, TGLiveInput.install(this.context, device), settings.chooseDevices(backend), named(backend, input), named(backend, output));
+		this.uncalibrated = (device.getInputChannels() > 0 && !this.offsetOf(this.opened.devices).isPresent());
+		TGAudioSession.getInstance(this.context).setDevice(device);
 		this.problem = null;
-		LOG.info("audio devices opened: input " + named(backend, input) + ", " + this.device.getInputChannels() + " channels; output "
-				+ this.output + "; " + this.device.getSampleRate() + " Hz, blocks of " + this.device.getBlock() + " frames, latency in "
-				+ this.device.getInputLatency() + " out " + this.device.getOutputLatency() + " frames");
+		LOG.info("audio devices opened: input " + this.opened.input + ", " + device.getInputChannels() + " channels; output "
+				+ this.opened.output + "; " + device.getSampleRate() + " Hz, blocks of " + device.getBlock() + " frames, latency in "
+				+ device.getInputLatency() + " out " + device.getOutputLatency() + " frames");
 	}
 
 	// the devices open, or refused with a problem that names them
@@ -349,15 +341,13 @@ public final class TGLiveAudio implements TGSynthOutput {
 	}
 
 	public synchronized void close() {
-		if (this.device != null) {
-			this.input.close();
-			this.device.close();
+		if (this.opened != null) {
+			this.opened.live.close();
+			this.opened.device.close();
 			TGAudioSession.getInstance(this.context).setDevice(null);
-			this.device = null;
-			this.devices = Optional.empty();
 			this.uncalibrated = false;
-			this.inputName = "";
-			LOG.info("audio devices closed: " + this.output);
+			LOG.info("audio devices closed: " + this.opened.output);
+			this.opened = null;
 		}
 	}
 
@@ -368,12 +358,12 @@ public final class TGLiveAudio implements TGSynthOutput {
 
 	// the input channels opened on the device, which tracks record from; none without a device
 	public synchronized int countInputChannels() {
-		return (this.device != null ? this.device.getInputChannels() : 0);
+		return (this.opened != null ? this.opened.device.getInputChannels() : 0);
 	}
 
 	// the input device open: "<name> (<host API>)"; "" without a device
 	public synchronized String getInputName() {
-		return this.inputName;
+		return (this.opened != null ? this.opened.input : "");
 	}
 
 	// the synthesizer opening plays through the device, if there is one; either way its chains' plugins are the live
@@ -381,18 +371,37 @@ public final class TGLiveAudio implements TGSynthOutput {
 	public synchronized boolean play(TGSynthModel synthesizer) {
 		synthesizer.addChannelListener(TGLivePlugins.getInstance(this.context));
 		TGLiveLevels.getInstance(this.context).play(synthesizer.getLevels());
-		if (this.device == null) {
+		if (this.opened == null) {
 			LOG.info("the TuxGuitar Synthesizer plays through its own output (Java Sound on the desktop): " + this.problem);
 			return false;
 		}
-		this.device.play(synthesizer);
-		LOG.info("the TuxGuitar Synthesizer plays through " + this.output + " at " + this.device.getSampleRate() + " Hz");
+		this.opened.device.play(synthesizer);
+		LOG.info("the TuxGuitar Synthesizer plays through " + this.opened.output + " at " + this.opened.device.getSampleRate() + " Hz");
 		return true;
 	}
 
 	public synchronized void stop(TGSynthModel synthesizer) {
-		if (this.device != null) {
-			this.device.stop(synthesizer);
+		if (this.opened != null) {
+			this.opened.device.stop(synthesizer);
+		}
+	}
+
+	/** The devices open, all known from their opening to their closing. */
+	private static final class Opened {
+		private final TGLiveDevice device;
+		private final TGLiveInput live;
+		// the combination a recording offset is kept for
+		private final Optional<TGAudioDevices> devices;
+		// the input and the output device: "<name> (<host API>)"
+		private final String input;
+		private final String output;
+
+		Opened(TGLiveDevice device, TGLiveInput live, Optional<TGAudioDevices> devices, String input, String output) {
+			this.device = device;
+			this.live = live;
+			this.devices = devices;
+			this.input = input;
+			this.output = output;
 		}
 	}
 }

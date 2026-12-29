@@ -146,7 +146,7 @@ public class CalibrationSteps {
 				rig.open(inputChannels);
 				openings = rig.getBackend().countOpenings();
 				if (offset != 0) {
-					TGLiveAudio.getInstance(world.fixture().context).keepRecordingOffset(offset);
+					TGLiveAudio.getInstance(world.fixture().context).useRecordingOffset(offset);
 				}
 				TGLiveAudio.getInstance(world.fixture().context).play(world.synthesizer());
 			}

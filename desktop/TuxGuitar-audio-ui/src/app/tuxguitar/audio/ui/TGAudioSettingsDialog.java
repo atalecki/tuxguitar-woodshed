@@ -151,7 +151,7 @@ public class TGAudioSettingsDialog {
 	private void keep() {
 		TGAudioSettings settings = this.selected();
 		TGAudioConfig.keep(this.context, settings::write);
-		this.audio.setRecordingOffset(settings, this.recordingOffset.getValue());
+		this.audio.keepRecordingOffset(settings, this.recordingOffset.getValue());
 		TGAudioPlugin.open(this.context, settings);
 	}
 }

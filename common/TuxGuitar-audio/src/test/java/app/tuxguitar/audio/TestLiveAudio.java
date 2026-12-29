@@ -250,7 +250,7 @@ class TestLiveAudio {
 	@Test
 	void theDeviceIsTheSessionsWithTheRecordingOffsetKeptForIt() {
 		this.open(settings("ASIO", "Interface", 4));
-		this.audio.keepRecordingOffset(-12);
+		this.audio.useRecordingOffset(-12);
 		this.session.setRecordingOffset(0);
 		this.open(settings("ASIO", "Interface", 4));
 		assertEquals("44100 -12", this.session.getDevice().getSampleRate() + " " + this.session.getRecordingOffset());
@@ -263,9 +263,9 @@ class TestLiveAudio {
 		TGRecordingOffsets kept = new TGRecordingOffsets(this.fixture.context);
 		TGAudioDevices devices = new TGAudioDevices("ASIO", "Interface", "Interface");
 		this.open(settings);
-		this.audio.setRecordingOffset(settings, 0);
+		this.audio.keepRecordingOffset(settings, 0);
 		OptionalInt left = kept.get(devices);
-		this.audio.setRecordingOffset(settings, 31);
+		this.audio.keepRecordingOffset(settings, 31);
 		this.open(settings);
 		assertEquals("OptionalInt.empty OptionalInt[31] 31", left + " " + kept.get(devices) + " " + this.session.getRecordingOffset());
 	}
@@ -512,12 +512,11 @@ class TestLiveAudio {
 			this.toldOfRefusedRecordings(german, () -> ""));
 	}
 
-	// Tools > Record greyed out (here there is no device all along): a key bound to it runs it all the same (the
-	// desktop's TGToolItemPlugin does not ask whether the item is enabled), and the status line says why
+	// here there is no device all along
 	@Test
-	void aKeyBoundToRecordRunsItWhileItIsGreyedOutAndSaysWhy() {
-		assertEquals("greyed out: Arm a track to record | greyed out: Choose the TuxGuitar Synthesizer as the MIDI Port to record"
-			+ " | greyed out: Choose an audio device to record | null",
+	void recordIsNotGreyedOutForWhatItSaysToPutRight() {
+		assertEquals("not greyed out: Arm a track to record | not greyed out: Choose the TuxGuitar Synthesizer as the MIDI Port to record"
+			+ " | not greyed out: Choose an audio device to record | null",
 			this.toldOfRefusedRecordings(Map.of(), () -> (TGAudioStatus.of(this.fixture.context).canRecord() ? "not greyed out: " : "greyed out: ")));
 	}
 
@@ -610,7 +609,7 @@ class TestLiveAudio {
 		boolean without = this.audio.needsCalibration();
 		this.open(settings);
 		boolean open = this.audio.needsCalibration();
-		this.audio.keepRecordingOffset(0);
+		this.audio.useRecordingOffset(0);
 		boolean kept = this.audio.needsCalibration();
 		this.open(settings);
 		assertEquals("false true false false", without + " " + open + " " + kept + " " + this.audio.needsCalibration());
