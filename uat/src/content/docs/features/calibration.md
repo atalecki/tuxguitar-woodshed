@@ -7,13 +7,13 @@ sidebar:
 
 ## What it tests
 
-Branch `feature/latency-calibration`, commit `8bc18ee26`. Some audio drivers report their delay wrong, so what you play in time
+Branch `feature/latency-calibration`, commit `498818e08`. Some audio drivers report their delay wrong, so what you play in time
 lands early or late in your takes. **Calibrate...** plays clicks, hears them come back on an input, and works out the
 recording offset for those audio devices. Every combination of host API, input and output now has an offset of its own.
 
 ## Setup
 
-Close any running TuxGuitar first. Build and launch with the VS Code task **app: build + run**, at commit `COMMIT` or later. You need your audio
+Close any running TuxGuitar first. Build and launch with the VS Code task **app: build + run**, at commit `498818e08` or later. You need your audio
 interface and a cable from its output (line or headphones) to an instrument or line input. In Settings > Sound, the MIDI
 Port is "TuxGuitar Synthesizer".
 
