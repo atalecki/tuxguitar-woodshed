@@ -19,7 +19,7 @@ public class TGRecordToolPlugin extends TGAudioToolPlugin {
 		super("audio.record");
 	}
 
-	// greyed unless a recording can start (a device, none under way, no practice session)
+	// greyed while one is under way, or a practice session; without an audio device it says to choose one
 	protected boolean isEnabled(TGContext context) {
 		return TGAudioStatus.of(context).canRecord();
 	}

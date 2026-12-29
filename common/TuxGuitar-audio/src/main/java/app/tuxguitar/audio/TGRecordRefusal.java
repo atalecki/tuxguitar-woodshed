@@ -18,7 +18,7 @@ public enum TGRecordRefusal {
 	NO_ARMED_TRACK("no track is armed", "audio.record.refusal.no-armed-track", now -> !now.isArmed()),
 	MIDI_PORT("the MIDI port is not the TuxGuitar Synthesizer", "audio.record.refusal.midi-port", now -> !now.isSynthesizerPort()),
 	NO_DEVICE("no live audio device", "audio.record.refusal.no-device", now -> !now.hasDevice()),
-	NO_INPUT("the audio device has no input", "audio.record.refusal.no-input", now -> now.hasDevice() && !now.hasInput());
+	NO_INPUT("the audio device has no input", "audio.record.refusal.no-input", TGRecordConditions::lacksInput);
 
 	private final String english;
 	// what the user is told, its message

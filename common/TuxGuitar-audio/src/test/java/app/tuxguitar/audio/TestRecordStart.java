@@ -3,6 +3,7 @@ package app.tuxguitar.audio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
+import java.util.OptionalInt;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +46,7 @@ class TestRecordStart {
 	private final TGAudioSession session = TGAudioSession.getInstance(this.fixture.context);
 	private final List<String> log = new ArrayList<String>();
 	private final List<Runnable> threads = new ArrayList<Runnable>();
-	private TGRecordConditions conditions = new TGRecordConditions(null, false, true, true, true);
+	private TGRecordConditions conditions = new TGRecordConditions(null, false, true, OptionalInt.of(2));
 	private String device = "Scarlett";
 	private int channels = 2;
 	private int takes = 1;
@@ -306,7 +307,7 @@ class TestRecordStart {
 	// refused, nothing is asked or set up, and the status line says why
 	@Test
 	void refusedItSetsNothingUpAndSaysWhy() {
-		this.conditions = new TGRecordConditions(null, false, true, false, false);
+		this.conditions = new TGRecordConditions(null, false, true, OptionalInt.empty());
 		this.session.setDevice(null);
 		String told = TuxGuitarMessages.english(() -> {
 			String pressed = this.press();
