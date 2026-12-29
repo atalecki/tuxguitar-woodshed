@@ -53,7 +53,7 @@ class TestCalibration {
 	private final SongActionFixture fixture = SongActionFixture.onDocument();
 	private int late = 1000;
 	private final Cable cable = new Cable(new SilentDevice(), () -> this.late);
-	private final List<Runnable> threads = new ArrayList<Runnable>();
+	private final LaterRuns threads = new LaterRuns();
 	private final List<String> told = new ArrayList<String>();
 	private final TGLiveAudio audio;
 	private final CalibrationRig rig;
@@ -85,9 +85,7 @@ class TestCalibration {
 	}
 
 	private void runThreads() {
-		List<Runnable> started = new ArrayList<Runnable>(this.threads);
-		this.threads.clear();
-		started.forEach(Runnable::run);
+		this.threads.run();
 	}
 
 	// begun, measured, and what it told

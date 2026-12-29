@@ -99,18 +99,20 @@ class TestRecordingOffsets {
 	// 0 was what it kept when nobody had set one
 	@Test
 	void anOlderOffsetOfNoneSetsNone() {
-		this.keepOld(0);
+		assertEquals("OptionalInt.empty null", this.adopted(0));
+	}
+
+	private String adopted(int old) {
+		this.keepOld(old);
 		this.offsets.adopt(Optional.of(INTERFACE));
-		assertEquals("OptionalInt.empty null", this.kept(INTERFACE));
+		return this.kept(INTERFACE);
 	}
 
 	// set or found since, while the older one waited
 	@Test
 	void anOlderOffsetDoesNotReplaceTheDevicesOwn() {
-		this.keepOld(100);
 		this.offsets.set(INTERFACE, 50);
-		this.offsets.adopt(Optional.of(INTERFACE));
-		assertEquals("OptionalInt[50] null", this.kept(INTERFACE));
+		assertEquals("OptionalInt[50] null", this.adopted(100));
 	}
 
 	private void keepSettings(String hostApi, String input, String output, int inputChannels) {

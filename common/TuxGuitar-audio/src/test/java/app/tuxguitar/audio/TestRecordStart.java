@@ -45,7 +45,7 @@ class TestRecordStart {
 	private final SongActionFixture fixture = SongActionFixture.onDocument();
 	private final TGAudioSession session = TGAudioSession.getInstance(this.fixture.context);
 	private final List<String> log = new ArrayList<String>();
-	private final List<Runnable> threads = new ArrayList<Runnable>();
+	private final LaterRuns threads = new LaterRuns();
 	private TGRecordConditions conditions = new TGRecordConditions(null, false, true, OptionalInt.of(2));
 	private String device = "Scarlett";
 	private int channels = 2;
@@ -136,9 +136,7 @@ class TestRecordStart {
 	}
 
 	private void finish() {
-		List<Runnable> started = new ArrayList<Runnable>(this.threads);
-		this.threads.clear();
-		started.forEach(Runnable::run);
+		this.threads.run();
 	}
 
 	// what happened, then how many tracks the song has
