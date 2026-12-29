@@ -159,7 +159,7 @@ class TestCalibration {
 	// a click is listened for in parts of 4096 frames, for a second: across the end of a part too
 	@Test
 	void aClickIsHeardWholeWhereverItComesBack() {
-		int[] lates = {3840, 3900, 3960, 4020, 4080, 4100};
+		int[] lates = {3834, 3840, 3900, 3960, 4020, 4080, 4100};
 		this.calibration.begin();
 		for (int took : lates) {
 			this.late = took;
