@@ -101,7 +101,8 @@ is the one the output sounds: live, lib's sequencer on the synthesizer's clock r
 block the same way (through every turn's Count In it stays on the turn's first tick, as live, where a Count In is a
 timer before the sequencer). An app installs all this with `TGLiveAudio.install` and plays through `TGLiveAudio`: it loads the
 native backend from the native folder, opens the devices `TGAudioSettings` choose (host API and device names, input
-channels, recording offset; a device left at its default is the chosen host API's own, on ASIO the other side's device)
+channels; a device left at its default is the chosen host API's own, on ASIO the other side's device; the recording
+offset is that combination's own, `TGRecordingOffsets`)
 at the synthesizer's rate, makes that device the session's, meters and monitors through it
 (`TGLiveInput`), and the TuxGuitar Synthesizer plays through it (synth-core's `TGSynthOutput`), the device's output
 latency reaching `TGSynthModel.setOutputLatency`; without a device it says why and the synthesizer plays its own way.
@@ -264,7 +265,7 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `plugins/sound_chain_levels` | the Sound Chain panel's level meters: after each element, Track out (after Volume and Balance), Master; the clip lamps; measured only while the panel shows them |
 | `plugins/track_panel_editor` | the Track panel's editor area after a song is opened: no editor (and no error message) for a track playing a MIDI instrument, the same plugin's editor shown again |
 | `sync/keeping_audio_in_sync` | plugin delay compensation, latency, loops, Percentage of Tempo, tails |
-| `sync/calibrating_the_recording_offset` | calibration: a recording offset per combination of audio devices, measured by clicks heard back on an input; when it can be trusted, using it, the offer at the first Record (planned) |
+| `sync/calibrating_the_recording_offset` | calibration: a recording offset per combination of audio devices, measured by clicks heard back on an input; when it can be trusted, using it, the offer at the first Record and in the Recording window (implemented: `TGCalibration`, one per context, measures on a thread of its own by `TGCalibrationRun`, its clicks played by a `TGCalibrationPlayer` that takes over the live device's output, one per opening of it, and says what it found as a `TGCalibrationFinding`; `TGCalibrationRefusal` says why it cannot start, `TGCalibrationVeto` refuses what would play meanwhile; the offsets are kept by `TGRecordingOffsets`; `TGLiveAudio.needsCalibration` says when to offer it) |
 | `saving/saving_audio_and_plugins` | saving and reopening; file format versions; other file formats |
 | `export/exporting_audio` | exporting audio |
 | `practice/interleaved_practice` | interleaved practice: measures, lines, pages or beats (each with its joint) in random turns, Count In per turn, difficulty flags, blocks of so many units in a row (implemented: choosing, flags, playing offline and live; the interval clock offline and live; beats with their joint offline and live; blocks, but for the desktop's field) |
@@ -589,8 +590,8 @@ These features change how TuxGuitar works today. They are requirements, not side
   Gervill sounds them 600 samples late (at 44100 Hz). The Count In and the Metronome add nothing to it.
 - **Latency**: how many samples late something delivers its sound: a plugin, the audio input or the audio output.
 - **Recording offset**: a setting, in samples, added to the input latency the audio device reports, because drivers
-  sometimes report it wrong. Calibration (planned) gives each combination of host API, input and output device its own.
-- **Calibration** (planned): measuring the recording offset: clicks played through the audio device are heard back on an
+  sometimes report it wrong. Calibration gives each combination of host API, input and output device its own.
+- **Calibration**: measuring the recording offset: clicks played through the audio device are heard back on an
   input, and the offset is how much longer they took than the latencies the device reports. The offset set before plays
   no part in it.
 
