@@ -183,6 +183,17 @@ Feature: Calibrating the recording offset
         | 40   | 293    | says the delay is steady                        |
         | 441  | 494    | warns that the delay changed by 10.0 ms between openings |
 
+    Scenario Outline: takes landing less than a millisecond off are told so
+      Given I have set the audio device to "Test Interface" with <real> samples of input latency, reporting 900
+      And a cable carries the output to input channel 1
+      When I calibrate the recording offset
+      Then the calibration says my takes were landing <off>
+
+      Examples:
+        | real | off           |
+        | 940  | 0.9 ms late   |
+        | 860  | 0.9 ms early  |
+
   Rule: nothing changes until I use what was found
 
     Background:
@@ -211,6 +222,8 @@ Feature: Calibrating the recording offset
       When I stop a calibration after 3 clicks
       Then the recording offset is 100 samples
       And the audio device is open
+
+    # a take scored again would be something new to undo
 
     Scenario: takes recorded before stay where they are, and so does their score
       Given I have added an audio track recording input channel 1

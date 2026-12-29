@@ -283,17 +283,17 @@ public final class TGLiveAudio implements TGSynthOutput {
 		this.getDevice().ifPresent(open -> open.takeOver(source));
 	}
 
-	// the same devices closed and opened again, the source sounding from the start, the synthesizer playing through them
+	// the same devices closed, unless they are, and opened again, the source sounding from the start, the synthesizer playing through them
 	// as before; none when they do not open: then it plays through its own output
 	synchronized Optional<TGLiveDevice> reopen(TGLiveDevice.Source source) {
 		TGSynthModel synthesizer = this.getDevice().map(TGLiveDevice::getSynthesizer).orElse(null);
 		this.close();
 		this.tryStart();
 		this.takeOver(source);
-		if (this.device == null) {
-			this.reopenSynthesizer();
-		} else if (synthesizer != null) {
+		if (this.device != null && synthesizer != null) {
 			this.device.play(synthesizer);
+		} else {
+			this.reopenSynthesizer();
 		}
 		return this.getDevice();
 	}

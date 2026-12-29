@@ -24,7 +24,7 @@ import app.tuxguitar.util.TGContext;
 /**
  * The audio device settings: what the device does now (or why there is none), the host API, the input and output
  * devices of that host API (or the default ones), the input channels and the recording offset of the devices selected,
- * with Calibrate, which measures it. OK keeps them and opens those devices; when they do not open, a message says why.
+ * with Calibrate, which keeps and opens them too, then measures it. OK keeps them and opens those devices; when they do not open, a message says why.
  */
 public class TGAudioSettingsDialog {
 
@@ -118,18 +118,27 @@ public class TGAudioSettingsDialog {
 		TGAudioPlugin.showProblem(this.context);
 	}
 
-	// the devices selected are kept and open first, as OK does, unless the song plays on those open
+	// the devices selected are kept and open first, as OK does, unless those open are busy (playing, recording, practising). Cancel does not undo it
 	private void calibrate() {
 		Optional<TGCalibrationRefusal> busy = TGCalibration.getInstance(this.context).getBusy();
 		if (busy.isPresent()) {
 			TGMessageDialogUtil.errorMessage(this.context, this.dialog, busy.get().say());
 		} else {
 			this.keep();
-			TGCalibrationDialog.open(this.context, this.dialog, this::showDevice);
+			this.showDevice();
+			this.calibrateOpened();
 		}
 	}
 
-	// as they are after a calibration: what the device does, and its offset
+	private void calibrateOpened() {
+		if (this.audio.isOpen()) {
+			TGCalibrationDialog.open(this.context, this.dialog, this::showDevice);
+		} else {
+			TGAudioPlugin.showProblem(this.context);
+		}
+	}
+
+	// as they are now: what the device does, and its offset
 	private void showDevice() {
 		if (!this.dialog.isDisposed()) {
 			this.status.setText(this.audio.describe());

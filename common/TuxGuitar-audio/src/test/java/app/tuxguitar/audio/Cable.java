@@ -12,7 +12,6 @@ import java.util.function.IntSupplier;
  */
 public final class Cable implements TGAudioDevice {
 
-	private static final int CLICKS = 8;
 	// silence at least this long parts two clicks
 	private static final int APART = 2048;
 
@@ -96,7 +95,7 @@ public final class Cable implements TGAudioDevice {
 	private boolean isSpoilt(long frame) {
 		this.look(frame);
 		long before = this.clicks.stream().filter(start -> start <= frame).count();
-		return before > 0 && (before - 1) % CLICKS < this.spoilt;
+		return before > 0 && (before - 1) % TGCalibrationRun.CLICKS < this.spoilt;
 	}
 
 	private void look(long to) {

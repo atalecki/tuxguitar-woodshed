@@ -105,6 +105,7 @@ public class CalibrationSteps {
 
 	@Given("the cable now carries the output to input channel {int} another {int} samples later")
 	public void carryLater(int channel, int later) {
+		cable.carry(channel);
 		world.device().setLatency(world.device().getRealRoundTrip() + later, 0);
 		world.device().reportInputLatency(900);
 	}
@@ -205,11 +206,14 @@ public class CalibrationSteps {
 	@When("I stop a calibration after {int} clicks")
 	public void stopAfter(int clicks) throws InterruptedException {
 		begin();
+		int[] counted = {0};
 		measure(heard -> {
+			counted[0] = heard;
 			if (heard == clicks) {
 				calibration().stop();
 			}
 		});
+		assertEquals(clicks, counted[0], "clicks heard");
 		assertNull(finding, "it told what it found");
 		calibration().use();
 		end();

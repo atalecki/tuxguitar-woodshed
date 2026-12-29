@@ -16,6 +16,7 @@ import app.tuxguitar.util.TGMessagesManager;
  */
 public enum TGCalibrationRefusal {
 
+	CALIBRATING("a calibration is under way", "audio.calibration.refusal.calibrating", context -> TGCalibration.getInstance(context).isUnderWay()),
 	PRACTICE("a practice session is under way", "audio.calibration.refusal.practice", context -> TGPracticeUnderWay.getInstance(context).getCourse() != null),
 	RECORDING("TuxGuitar is recording", "audio.calibration.refusal.recording", context -> TGAudioSession.getInstance(context).isRecording()),
 	PLAYING("the song is playing", "audio.calibration.refusal.playing", context -> MidiPlayer.getInstance(context).isRunning()),
@@ -23,7 +24,7 @@ public enum TGCalibrationRefusal {
 	NO_INPUT("the audio device has no input", "audio.calibration.refusal.no-input", context -> TGLiveAudio.getInstance(context).countInputChannels() == 0);
 
 	// the audio device is busy, whichever it is
-	static final Set<TGCalibrationRefusal> BUSY = EnumSet.of(PRACTICE, RECORDING, PLAYING);
+	static final Set<TGCalibrationRefusal> BUSY = EnumSet.of(CALIBRATING, PRACTICE, RECORDING, PLAYING);
 
 	private final String english;
 	private final String message;

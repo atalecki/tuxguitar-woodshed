@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -39,6 +41,9 @@ class TestCalibration {
 			return 900;
 		}
 	};
+
+	// 100 frames more than reported
+	private static final String FOUND = "a recording offset of 100 samples, 16 clicks heard on input 1, 0 samples between openings";
 
 	private final SongActionFixture fixture = SongActionFixture.onDocument();
 	private final Cable cable = new Cable(new SilentDevice(), () -> 1000);
@@ -114,6 +119,89 @@ class TestCalibration {
 		assertEquals("nothing: the audio device stopped false", found + " " + this.audio.isOpen());
 	}
 
+	// plugged in again
+	@Test
+	void aDeviceThatStoppedIsOpenedAgainToMeasureAgain() {
+		TestBackend backend = this.rig.getBackend();
+		this.measured(count -> {
+			if (count == 8) {
+				backend.list(0, 5, new TGAudioDeviceInfo(0, "Test Interface", "Test", 2, 2, 44100));
+			}
+		});
+		backend.list(0, 0, new TGAudioDeviceInfo(0, "Test Interface", "Test", 2, 2, 44100));
+		this.measure(count -> { });
+		this.runThreads();
+		assertEquals(FOUND, this.told.get(1));
+	}
+
+	// so many clicks heard, then the cable pulled out: it does not blame the clicks that came
+	@Test
+	void aCablePulledOutLeavesTooFewClicks() {
+		this.measured(this.pullingOutAfter(5));
+		this.cable.carry(1);
+		this.measure(this.pullingOutAfter(13));
+		this.runThreads();
+		assertEquals(Arrays.asList("nothing: too few clicks were heard", "nothing: too few clicks were heard"), this.told);
+	}
+
+	private IntConsumer pullingOutAfter(int heard) {
+		return count -> {
+			if (count == heard) {
+				this.cable.carry(0);
+			}
+		};
+	}
+
+	// some drivers work only on the thread that opens an app's audio devices
+	@Test
+	void theDeviceIsOpenedAgainWhereTheAppOpensDevices() throws InterruptedException {
+		BlockingQueue<Runnable> app = new LinkedBlockingQueue<Runnable>();
+		this.calibration.setOpener(app::add);
+		int openings = this.rig.getBackend().countOpenings();
+		Thread measuring = this.measuring();
+		Runnable opening = app.take();
+		int waiting = this.rig.getBackend().countOpenings();
+		opening.run();
+		measuring.join();
+		assertEquals("0 1 " + FOUND, (waiting - openings) + " " + (this.rig.getBackend().countOpenings() - openings) + " " + this.told.get(0));
+	}
+
+	// it measures on a thread of its own
+	private Thread measuring() {
+		this.calibration.begin();
+		this.measure(count -> { });
+		Thread measuring = new Thread(this::runThreads);
+		measuring.start();
+		return measuring;
+	}
+
+	// the window closed just before: the device stays as it is, and what was asked later opens nothing
+	@Test
+	void endedWhileItWaitsForTheDeviceToOpenAgainItDoesNotOpenIt() throws InterruptedException {
+		BlockingQueue<Runnable> app = new LinkedBlockingQueue<Runnable>();
+		this.calibration.setOpener(app::add);
+		int openings = this.rig.getBackend().countOpenings();
+		Thread measuring = this.measuring();
+		Runnable opening = app.take();
+		this.calibration.end(() -> this.told.add("free"));
+		measuring.join();
+		opening.run();
+		assertEquals("[free] 0 true", this.told + " " + (this.rig.getBackend().countOpenings() - openings) + " " + this.audio.isOpen());
+	}
+
+	// ended, it is under way until its measure has stopped: nothing plays, and no other begins
+	@Test
+	void itIsUnderWayUntilTheDeviceIsFree() {
+		List<String> states = new ArrayList<String>();
+		this.measured(count -> {
+			if (count == 3) {
+				this.calibration.end(() -> { });
+				states.add(this.calibration.isUnderWay() + " " + this.calibration.begin());
+			}
+		});
+		assertEquals("[true Optional[a calibration is under way]] false", states + " " + this.calibration.isUnderWay());
+	}
+
 	// it finds nothing to use, not what it found before either
 	@Test
 	void afterFindingNothingThereIsNothingToUse() {
@@ -185,7 +273,6 @@ class TestCalibration {
 		return Arrays.stream(actions).map(action -> String.valueOf(TGActionManager.getInstance(this.fixture.context).intercept(action, this.fixture.actionContext))).collect(Collectors.joining(" "));
 	}
 
-	// Record, both practice modes and the app's own Play, not another action; and none once it has ended
 	// so an app opens what else uses the device only then
 	@Test
 	void endedItSaysWhenTheDeviceIsFreeAtOnceOrOnceItStoppedMeasuring() {
@@ -218,6 +305,7 @@ class TestCalibration {
 		return this.calibration.getBusy().map(Object::toString).orElse("no");
 	}
 
+	// Record, both practice modes and the app's own Play, not another action; and none once it has ended
 	@Test
 	void nothingThatPlaysStartsWhileItIsUnderWay() {
 		String[] actions = {"action.audio.play", "action.audio.record", "action.transport.practise", "action.transport.click-up", "app.play", "action.transport.stop"};
@@ -275,8 +363,8 @@ class TestCalibration {
 
 	@Test
 	void whyNothingWasFoundAndWhyItCannotStartAreSaidInTuxGuitarsLanguage() {
-		assertEquals("[No click was heard [The clicks did not all take the same time [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
-		assertEquals("End the practice session to calibrate, Stop recording to calibrate, Stop the song to calibrate, Choose an audio device to calibrate, Choose an input device to calibrate",
+		assertEquals("[No click was heard [Too few clicks were heard [The clicks did not all take the same time [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
+		assertEquals("Wait until the last calibration has stopped, End the practice session to calibrate, Stop recording to calibrate, Stop the song to calibrate, Choose an audio device to calibrate, Choose an input device to calibrate",
 			TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationRefusal.values()).map(TGCalibrationRefusal::say).collect(Collectors.joining(", "))));
 	}
 }

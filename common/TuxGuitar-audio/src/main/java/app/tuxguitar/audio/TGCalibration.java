@@ -3,6 +3,9 @@ package app.tuxguitar.audio;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
@@ -27,13 +30,16 @@ public final class TGCalibration {
 	public static final int CLICKS = 2 * TGCalibrationRun.CLICKS;
 	private static final long STALL_MILLISECONDS = 1000;
 
+	private static final long LOOK_NANOSECONDS = 5_000_000;
+
 	private final TGContext context;
 	private final TGCalibrationVeto veto;
 	private volatile TGCalibrationWait wait = TGCalibrationWait.looking(STALL_MILLISECONDS);
+	private volatile Executor opener = Runnable::run;
 	// written holding the lock; read by the measuring thread and the veto too
-	private volatile boolean underWay;
+	private volatile boolean begun;
+	private volatile boolean measuring;
 	private volatile boolean stopped;
-	private boolean measuring;
 	// told once the audio device is free again
 	private Runnable freed;
 	// what was found last; none before, or when it was nothing
@@ -46,6 +52,11 @@ public final class TGCalibration {
 
 	public static TGCalibration getInstance(TGContext context) {
 		return TGSingletonUtil.getInstance(context, TGCalibration.class.getName(), TGCalibration::new);
+	}
+
+	// the thread the app opens audio devices on; the measuring thread without one
+	public void setOpener(Executor opener) {
+		this.opener = opener;
 	}
 
 	void setWait(TGCalibrationWait wait) {
@@ -67,21 +78,22 @@ public final class TGCalibration {
 		if (refusal.isPresent()) {
 			LOG.info("calibration refused: " + refusal.get());
 		} else {
-			this.underWay = true;
+			this.begun = true;
 			this.found = null;
 			this.audio().takeOver(new TGCalibrationPlayer());
 		}
 		return refusal;
 	}
 
+	// until the audio device is free again: a measure may still be stopping once it was ended
 	public boolean isUnderWay() {
-		return this.underWay;
+		return this.begun || this.measuring;
 	}
 
 	// measures on a thread of its own, unless it does already (false): heard is told how many clicks were heard so far,
 	// told what was found; stopped before, told nothing. Both are told on that thread
 	public synchronized boolean measure(IntConsumer heard, Consumer<TGCalibrationFinding> told) {
-		boolean starts = (this.underWay && !this.measuring);
+		boolean starts = (this.begun && !this.measuring);
 		if (starts) {
 			this.measuring = true;
 			this.stopped = false;
@@ -93,8 +105,9 @@ public final class TGCalibration {
 
 	// what was found, unless it was stopped
 	private synchronized Optional<TGCalibrationFinding> finish(TGCalibrationFinding finding) {
-		this.measuring = false;
-		if (!this.underWay) {
+		if (this.begun) {
+			this.measuring = false;
+		} else {
 			this.free();
 		}
 		if (this.stopped) {
@@ -115,21 +128,31 @@ public final class TGCalibration {
 	}
 
 	private TGCalibrationFinding findCounting(Runnable heard) throws TGCalibrationStopped {
-		TGCalibrationRun first = this.run(this.audio().getDevice(), new TGCalibrationPlayer());
+		TGCalibrationPlayer firstPlayer = new TGCalibrationPlayer();
+		TGCalibrationRun first = this.run(this.audio().isOpen() ? this.audio().getDevice() : this.reopen(firstPlayer), firstPlayer);
 		OptionalInt channel = first.findChannel();
 		if (!channel.isPresent()) {
 			return TGCalibrationFinding.nothing(Problem.NOT_HEARD);
 		}
 		first.count(channel.getAsInt(), heard);
 		if (!first.getOffset().isPresent()) {
-			return TGCalibrationFinding.nothing(Problem.DISAGREEING);
+			return TGCalibrationFinding.nothing(first.getProblem());
 		}
 		TGCalibrationPlayer player = new TGCalibrationPlayer();
-		TGCalibrationRun again = this.run(this.audio().reopen(player), player);
+		TGCalibrationRun again = this.run(this.reopen(player), player);
 		again.setLevel(first.getLevel());
 		again.count(channel.getAsInt(), heard);
 		int before = TGAudioSession.getInstance(this.context).getRecordingOffset();
-		return again.getOffset().map(offset -> TGCalibrationFinding.of(channel.getAsInt(), first, again, before)).orElseGet(() -> TGCalibrationFinding.nothing(Problem.DISAGREEING));
+		return again.getOffset().map(offset -> TGCalibrationFinding.of(channel.getAsInt(), first, again, before)).orElseGet(() -> TGCalibrationFinding.nothing(again.getProblem()));
+	}
+
+	// opened again where the app opens audio devices, as some drivers work on that thread only; none once it was stopped
+	private Optional<TGLiveDevice> reopen(TGCalibrationPlayer player) {
+		CompletableFuture<Optional<TGLiveDevice>> opened = CompletableFuture.supplyAsync(() -> this.stopped ? Optional.<TGLiveDevice>empty() : this.audio().reopen(player), this.opener);
+		while (!opened.isDone() && !this.stopped) {
+			LockSupport.parkNanos(LOOK_NANOSECONDS);
+		}
+		return opened.getNow(Optional.empty());
 	}
 
 	// on the device, once it is silent; stopped without one
@@ -156,7 +179,7 @@ public final class TGCalibration {
 	// this thread or the measuring one
 	public synchronized void end(Runnable freed) {
 		this.stop();
-		this.underWay = false;
+		this.begun = false;
 		this.freed = freed;
 		if (!this.measuring) {
 			this.free();
@@ -165,6 +188,7 @@ public final class TGCalibration {
 
 	private void free() {
 		this.audio().takeOver(null);
+		this.measuring = false;
 		this.freed.run();
 	}
 

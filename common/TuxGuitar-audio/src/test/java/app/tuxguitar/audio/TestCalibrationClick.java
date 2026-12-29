@@ -44,7 +44,28 @@ class TestCalibrationClick {
 	void itPeaksAtItsLevelAndLastsSixMilliseconds() {
 		float[] samples = this.click.at(-20);
 		assertEquals("265 0.100", samples.length + " " + String.format(Locale.ROOT, "%.3f", Meters.peak(samples, 0, samples.length)));
+		assertEquals(1, Meters.peak(this.click.at(0), 0, 265), 0.000001);
 		assertArrayEquals(new float[] {0f, 0f}, new float[] {samples[0], samples[samples.length - 1]}, 0.0001f);
+	}
+
+	// 6 turns in its first half, 1 to 3 kHz for 3 ms, and 12 in its second, 3 to 5 kHz: it crosses zero twice a turn
+	@Test
+	void itRisesFromOneToFiveKilohertz() {
+		float[] samples = this.click.at(0);
+		assertEquals("12 23", this.crossings(samples, 1, 135) + " " + this.crossings(samples, 135, 264));
+	}
+
+	private long crossings(float[] samples, int from, int to) {
+		return IntStream.range(from, to).filter(i -> (samples[i] < 0) != (samples[i + 1] < 0)).count();
+	}
+
+	// so it starts and ends without a crack
+	@Test
+	void itFadesInAndOut() {
+		float[] samples = this.click.at(0);
+		double in = Meters.peak(samples, 0, 33);
+		double out = Meters.peak(samples, 232, 265);
+		assertTrue(in > 0.05 && in < 0.16 && out > 0.05 && out < 0.16, in + " " + out);
 	}
 
 	@Test

@@ -130,6 +130,11 @@ final class TGCalibrationRun {
 		return this.getDelay().map(delay -> delay - this.device.getInputLatency() - this.device.getOutputLatency());
 	}
 
+	// why it asks for none
+	TGCalibrationFinding.Problem getProblem() {
+		return (this.countHeard() < AGREEING ? TGCalibrationFinding.Problem.TOO_FEW : TGCalibrationFinding.Problem.DISAGREEING);
+	}
+
 	// frames the clicks took: those that took the same time as the middle one
 	private Optional<Integer> getDelay() {
 		List<Integer> sorted = new ArrayList<Integer>(this.delays);

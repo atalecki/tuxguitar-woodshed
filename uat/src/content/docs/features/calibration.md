@@ -13,7 +13,7 @@ recording offset for those audio devices. Every combination of host API, input a
 
 ## Setup
 
-Close any running TuxGuitar first. Build and launch with the VS Code task **app: build + run**. You need your audio
+Close any running TuxGuitar first. Build and launch with the VS Code task **app: build + run**, at commit `COMMIT` or later. You need your audio
 interface and a cable from its output (line or headphones) to an instrument or line input. In Settings > Sound, the MIDI
 Port is "TuxGuitar Synthesizer".
 
@@ -34,16 +34,17 @@ and 2, the devices must never have been given an offset: close TuxGuitar and del
 | 4 | Open Tools > Audio Device... and press Calibrate.... | A window explains what to connect. Measure is ready, Use is greyed out. | not run |
 | 5 | Without a cable, speakers off, press Measure. | Clicks play, quiet first, then louder but never painfully loud. It says no click was heard, and Use stays greyed out. | not run |
 | 6 | Connect the cable from the output to an input. Press Measure again. | It counts the clicks heard, up to 16. It then says on which input, how many ms early or late your takes were landing, and whether the delay stayed the same. No howling. | not run |
-| 7 | Press Measure again twice more. | The three results are within about 1 ms of each other, or it says the delay changed. | not run |
-| 8 | Unplug the cable, then press Use. | The window closes. Recording offset shows a new number. The note is gone from the Recording window. | not run |
-| 9 | Press Calibrate... again with the cable in, and measure. | It says your takes already land in time (or are less than 1 ms off). Unplug, Cancel. | not run |
-| 10 | Record yourself tapping the strings along with the metronome. Open Tools > Takes... and play the take with the song. | Your taps sit on the clicks, better than before calibrating if you were off. | not run |
-| 11 | Set an audio track's monitoring to Always and play. Open Calibrate... and play again, then Cancel and play again. | You hear yourself, then silence while the calibration window is open, then yourself again. | not run |
-| 12 | Play the song and press Calibrate... in Tools > Audio Device.... | It tells you to stop the song, and the song plays on. | not run |
-| 13 | In Tools > Audio Device... choose another output or host API, and look at Recording offset. Choose the first ones again. | It shows that combination's own offset (0 if it has none), then yours again. | not run |
-| 14 | Hold a microphone near the speakers instead of the cable, and measure. | It hears the clicks on the microphone's input and finds an offset a little larger than with the cable. | not run |
-| 15 | Close TuxGuitar, start it, and open Tools > Audio Device.... | The offset you used is still there. | not run |
-| 16 | If you like, set the devices and the offset back to what you wrote down. | They are shown when you open the window again. | not run |
+| 7 | Do step 6 with each host API you use (ASIO and WASAPI above all), choosing it in Tools > Audio Device... first. | Each measures to the end: it never says the audio device stopped. | not run |
+| 8 | Press Measure again twice more. | The three results are within about 1 ms of each other, or it says the delay changed. | not run |
+| 9 | Unplug the cable, then press Use. | The window closes. Recording offset shows a new number. The note is gone from the Recording window. | not run |
+| 10 | Press Calibrate... again with the cable in, and measure. | It says your takes already land in time (or are less than 1 ms off). Unplug, Cancel. | not run |
+| 11 | Record yourself tapping the strings along with the metronome. Open Tools > Takes... and play the take with the song. | Your taps sit on the clicks, better than before calibrating if you were off. | not run |
+| 12 | Set an audio track's monitoring to Always and play. Open Calibrate... and play again, then Cancel and play again. | You hear yourself, then silence while the calibration window is open, then yourself again. | not run |
+| 13 | Play the song and press Calibrate... in Tools > Audio Device.... | It tells you to stop the song, and the song plays on. | not run |
+| 14 | In Tools > Audio Device... choose another output or host API, and look at Recording offset. Choose the first ones again. | It shows that combination's own offset (0 if it has none), then yours again. | not run |
+| 15 | Hold a microphone near the speakers instead of the cable, and measure. | It hears the clicks on the microphone's input and finds an offset a little larger than with the cable. | not run |
+| 16 | Close TuxGuitar, start it, and open Tools > Audio Device.... | The offset you used is still there. | not run |
+| 17 | If you like, set the devices and the offset back to what you wrote down. | They are shown when you open the window again. | not run |
 
 ## Notes
 
