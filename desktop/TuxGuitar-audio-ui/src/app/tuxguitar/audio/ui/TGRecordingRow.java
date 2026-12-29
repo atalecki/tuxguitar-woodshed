@@ -49,15 +49,13 @@ final class TGRecordingRow {
 		TGRecordingLight.getInstance(context).setFollowed(() -> TuxGuitar.getInstance().getTablatureEditor().getTablature().getCaret().getTrack());
 	}
 
+	// while there is a main window
 	void update() {
-		UIPanel row = TGTopRow.getInstance(this.context).getPanel();
-		if (row != null && !row.isDisposed()) {
-			Optional<TGRecordingNow> now = TGRecordingLight.getInstance(this.context).read();
-			now.ifPresent(shown -> this.show(row, shown));
-			if (!now.isPresent()) {
-				this.hide();
-			}
-		}
+		Optional.ofNullable(TGTopRow.getInstance(this.context).getPanel()).filter(row -> !row.isDisposed()).ifPresent(this::update);
+	}
+
+	private void update(UIPanel row) {
+		TGRecordingLight.getInstance(this.context).read().ifPresentOrElse(now -> this.show(row, now), this::hide);
 	}
 
 	private void hide() {
@@ -76,13 +74,17 @@ final class TGRecordingRow {
 	}
 
 	private void show(UIPanel row, TGRecordingNow now) {
-		if (this.content == null || !now.getTracks().equals(this.tracks)) {
+		if (!this.isBuiltFor(now.getTracks())) {
 			this.build(row, now.getTracks());
 		}
 		this.time.setText(TuxGuitar.getProperty("audio.recording.light", new String[] {now.getTime()}));
 		this.warning.setText(now.getWarning());
 		this.warning.setToolTipText(now.getWarning());
 		this.meters.forEach(Runnable::run);
+	}
+
+	private boolean isBuiltFor(List<TGTrack> tracks) {
+		return this.content != null && tracks.equals(this.tracks);
 	}
 
 	private void build(UIPanel row, List<TGTrack> tracks) {
