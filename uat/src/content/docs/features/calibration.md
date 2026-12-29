@@ -48,6 +48,8 @@ and 2, the devices must never have been given an offset: close TuxGuitar and del
 
 ## Notes
 
+- Since `fix/review-findings`, Cancel in Audio Device puts back the devices you had before Calibrate..., see Fixes from the
+  recording and calibration review.
 - With MME or DirectSound the delay may change each time the device is opened. TuxGuitar then warns, and Use keeps the
   middle of the two. An ASIO or WASAPI driver is usually steadier.
 - A microphone 34 cm from the speaker adds about 1 ms: the time sound takes to get there.

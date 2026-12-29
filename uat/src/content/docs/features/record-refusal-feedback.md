@@ -49,6 +49,8 @@ key such as **F9**. A key bound to a greyed Tools item runs it all the same; tha
 
 ## Notes
 
+- Since `fix/review-findings`, no audio device no longer greys Record out: see Fixes from the recording and calibration
+  review.
 - The tests cover the four hints in English and in a made-up German, that the action shows no error message (during
   a practice session too), that the hint lasts 5 seconds then gives way to the loading hint, that it goes at once when
   its cause goes (each of the four) but not when another cause goes, that the last press is told and a press that
