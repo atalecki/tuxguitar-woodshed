@@ -51,7 +51,7 @@ final class TGMeterRow {
 		layout.set(reset, row, 5, UITableLayout.ALIGN_RIGHT, UITableLayout.ALIGN_FILL, false, false);
 	}
 
-	private static void resetClip(TGContext context, TGTrack track) {
+	static void resetClip(TGContext context, TGTrack track) {
 		TGActionProcessor processor = new TGActionProcessor(context, TGResetClipIndicatorAction.NAME);
 		processor.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, track);
 		processor.process();

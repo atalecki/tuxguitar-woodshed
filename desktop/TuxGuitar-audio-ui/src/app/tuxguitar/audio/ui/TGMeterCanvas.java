@@ -84,6 +84,10 @@ final class TGMeterCanvas {
 		return meter;
 	}
 
+	UICanvas getControl() {
+		return this.canvas;
+	}
+
 	// the reading of the meter so named; drawn again only when it reads differently
 	void show(TGMeterReading reading, String name) {
 		this.canvas.setToolTipText(TGMeterLook.tip(name, reading, TuxGuitar.getProperty("audio.sound-chain.meter.read"), TuxGuitar.getProperty("audio.sound-chain.meter.off"), TuxGuitar.getProperty("audio.sound-chain.meter.clipped")));
