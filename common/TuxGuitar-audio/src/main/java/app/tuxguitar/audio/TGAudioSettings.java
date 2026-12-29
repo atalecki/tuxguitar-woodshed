@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import app.tuxguitar.audio.device.TGAudioBackend;
@@ -92,9 +93,19 @@ public final class TGAudioSettings {
 		return Optional.of(new TGAudioDevices(device.getHostApi(), (input == TGAudioBackend.NONE ? "" : backend.getDevices().get(input).getName()), device.getName()));
 	}
 
+	// the input chosen by name when the backend does not list it to record from: a default one stands in for it, if any
+	Optional<String> findMissingInput(TGAudioBackend backend) {
+		return Optional.of(this.nameInput()).filter(name -> !name.isEmpty() && !this.find(backend, INPUTS, device -> device.getName().equals(name)).isPresent());
+	}
+
+	// on ASIO the output named is the input too
+	private String nameInput() {
+		return (this.isOneDevice() && this.input.isEmpty() ? this.output : this.input);
+	}
+
 	// the combination chosen by name, whether or not it is there now (on ASIO one name is both); none with a default
 	Optional<TGAudioDevices> getNamedDevices() {
-		String input = (this.isOneDevice() && this.input.isEmpty() ? this.output : this.input);
+		String input = this.nameInput();
 		String output = (this.isOneDevice() && this.output.isEmpty() ? this.input : this.output);
 		return (this.hostApi.isEmpty() || input.isEmpty() || output.isEmpty() ? Optional.empty() : Optional.of(new TGAudioDevices(this.hostApi, input, output)));
 	}
@@ -134,18 +145,25 @@ public final class TGAudioSettings {
 		return serving(backend, this.hostApi, serves).filter(wanted).map(TGAudioDeviceInfo::getIndex).findFirst();
 	}
 
-	// the devices of the host API that have inputs, in the backend's order
+	// the host API that one left at its default ("") stands for: the default output's, else the default input's; "" without
+	public static String getDefaultHostApi(TGAudioBackend backend) {
+		return IntStream.of(backend.getDefaultOutput(), backend.getDefaultInput()).filter(index -> index >= 0 && index < backend.getDevices().size())
+			.mapToObj(index -> backend.getDevices().get(index).getHostApi()).findFirst().orElse("");
+	}
+
+	// the devices of the host API (of the default one for "") that have inputs, in the backend's order
 	public static List<String> inputs(TGAudioBackend backend, String hostApi) {
 		return serving(backend, hostApi, INPUTS).map(TGAudioDeviceInfo::getName).collect(Collectors.toList());
 	}
 
-	// the devices of the host API that have outputs, in the backend's order
+	// the devices of the host API (of the default one for "") that have outputs, in the backend's order
 	public static List<String> outputs(TGAudioBackend backend, String hostApi) {
 		return serving(backend, hostApi, OUTPUTS).map(TGAudioDeviceInfo::getName).collect(Collectors.toList());
 	}
 
 	private static Stream<TGAudioDeviceInfo> serving(TGAudioBackend backend, String hostApi, Predicate<TGAudioDeviceInfo> serves) {
-		return backend.getDevices().stream().filter(device -> device.getHostApi().equals(hostApi) && serves.test(device));
+		String listed = (hostApi.isEmpty() ? getDefaultHostApi(backend) : hostApi);
+		return backend.getDevices().stream().filter(device -> device.getHostApi().equals(listed) && serves.test(device));
 	}
 
 	// the input channels to open on the input device: as many as chosen, at most as many as it has; none without one

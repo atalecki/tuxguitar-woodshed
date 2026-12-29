@@ -17,6 +17,7 @@ import app.tuxguitar.action.TGActionManager;
 import app.tuxguitar.action.TGActionPostExecutionEvent;
 import app.tuxguitar.action.TGActionPreExecutionEvent;
 import app.tuxguitar.audio.TGAudioSession;
+import app.tuxguitar.audio.TGLiveAudio;
 import app.tuxguitar.audio.TGLiveDevice;
 import app.tuxguitar.audio.TGLiveSessionRecording;
 import app.tuxguitar.audio.TGRecordConditions;
@@ -47,7 +48,7 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * Starting interleaved practice or click-up live (editor-utils' TGTransportPractiseAction, TGTransportClickUpAction)
  * with "Record and score this session" on (TGSessionRecordingChoice) records the session (README, Session takes). The
  * start is checked first: refused, saying why (a TGActionException, the app's error message), on a computer the note
- * detector does not run on (TGSessionRecording.refusal), without a live audio device to record from (none open, or one
+ * detector does not run on (TGSessionRecording.refusal), without the input chosen (looked for again first), a live audio device to record from (none open, or one
  * that is not live), a MIDI Port or an input to record with (TGRecordRefusal.ofSession), or a tab track. Then what is
  * missing is set up, one at a time: the note detector, its download offered; the tab track to score against, asked
  * where the song has several (TGTakeScoring.chooseTabTrack); a track armed, as Record sets one up
@@ -65,6 +66,8 @@ public final class TGSessionStart implements TGActionInterceptor {
 	private static final String ATTRIBUTE_TAB_TRACK = "session tab track";
 	// why the note detector could not be installed, for the start run again to be refused with
 	private static final String ATTRIBUTE_REFUSAL = "session refusal";
+	// that the audio devices were looked for again for this start (any value)
+	private static final String ATTRIBUTE_LOOKED = "session devices looked for";
 	// the session's live recording, from the start until it has run
 	private static final String ATTRIBUTE_RECORDING = "session live recording";
 	// {0} the practice mode's name
@@ -100,17 +103,37 @@ public final class TGSessionStart implements TGActionInterceptor {
 			return false;
 		}
 		TGSong song = TGDocumentManager.getInstance(this.context).getSong();
+		if (this.looksForDevices(context, () -> this.runAgain(id, song, context))) {
+			return true;
+		}
 		this.refuse(TGMessagesManager.getProperty(STARTS.get(id)), song, context);
 		Optional<Runnable> missing = this.missing(song, context, () -> this.runAgain(id, song, context));
 		missing.ifPresent(Runnable::run);
 		return missing.isPresent();
 	}
 
+	// whether the input to record from is missing and looked for now, once for a start, which runs again after: where the
+	// song is edited, as the app opens devices there
+	private boolean looksForDevices(TGActionContext context, Runnable then) {
+		boolean looked = context.getAttribute(ATTRIBUTE_LOOKED) != null;
+		context.removeAttribute(ATTRIBUTE_LOOKED);
+		TGLiveAudio audio = TGLiveAudio.getInstance(this.context);
+		if (looked || !audio.isWorthLooking()) {
+			return false;
+		}
+		context.setAttribute(ATTRIBUTE_LOOKED, true);
+		TGScoringQueue.getInstance(this.context).onSongThread(() -> {
+			audio.lookForInput();
+			then.run();
+		});
+		return true;
+	}
+
 	// the first reason the session cannot be recorded that holds, if any; the only tab track is the one chosen
 	private void refuse(String mode, TGSong song, TGActionContext context) {
 		String failed = context.getAttribute(ATTRIBUTE_REFUSAL);
 		context.removeAttribute(ATTRIBUTE_REFUSAL);
-		Stream.<Supplier<String>>of(() -> failed, () -> TGSessionRecording.refusal(TGTakeScoring.getInstance(this.context), mode), () -> this.withoutADevice(mode), () -> this.withoutAnInput(song))
+		Stream.<Supplier<String>>of(() -> failed, () -> TGSessionRecording.refusal(TGTakeScoring.getInstance(this.context), mode), () -> this.withoutTheInputChosen(song), () -> this.withoutADevice(mode), () -> this.withoutAnInput(song))
 			.map(Supplier::get).filter(Objects::nonNull).findFirst().ifPresent(refusal -> {
 				throw new TGActionException(refusal);
 			});
@@ -119,6 +142,11 @@ public final class TGSessionStart implements TGActionInterceptor {
 		} catch (TGScoringRefusal refused) {
 			throw new TGActionException(refused.getMessage());
 		}
+	}
+
+	private String withoutTheInputChosen(TGSong song) {
+		TGRecordConditions now = TGRecordConditions.of(this.context, song);
+		return (TGRecordRefusal.INPUT_MISSING.holds(now) ? TGRecordRefusal.INPUT_MISSING.say(now) : null);
 	}
 
 	private String withoutADevice(String mode) {

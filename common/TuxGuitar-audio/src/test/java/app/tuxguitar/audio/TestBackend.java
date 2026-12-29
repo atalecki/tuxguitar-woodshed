@@ -28,6 +28,9 @@ public final class TestBackend implements TGAudioBackend {
 	private int defaultOutput;
 	private Stream stream;
 	private int openings;
+	// what is connected since it listed its devices last
+	private Runnable connected = () -> {
+	};
 
 	public TestBackend(TGAudioDevice input, int inputLatency, int outputLatency) {
 		this(input, () -> inputLatency, () -> outputLatency);
@@ -48,6 +51,19 @@ public final class TestBackend implements TGAudioBackend {
 		this.defaultInput = defaultInput;
 		this.defaultOutput = defaultOutput;
 		return this;
+	}
+
+	// these are the devices connected, and the defaults, from now on: listed once it looks again
+	public void connect(int defaultInput, int defaultOutput, TGAudioDeviceInfo... devices) {
+		this.connected = () -> this.list(defaultInput, defaultOutput, devices);
+	}
+
+	// as PortAudio, whose streams are gone once it looks again
+	public void refresh() {
+		if (this.stream != null && this.stream.isRunning()) {
+			throw new IllegalStateException("a stream is open");
+		}
+		this.connected.run();
 	}
 
 	// the default input and output are the host API's device of that name from now on

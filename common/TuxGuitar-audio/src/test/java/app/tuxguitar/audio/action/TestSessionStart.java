@@ -12,9 +12,15 @@ import org.junit.jupiter.api.Test;
 
 import app.tuxguitar.action.TGActionErrorEvent;
 import app.tuxguitar.action.TGActionException;
+import app.tuxguitar.audio.KeptSettings;
 import app.tuxguitar.audio.SessionStartDevices;
+import app.tuxguitar.audio.TGAudioConfig;
 import app.tuxguitar.audio.TGAudioSession;
+import app.tuxguitar.audio.TGAudioSettings;
+import app.tuxguitar.audio.TGLiveAudio;
 import app.tuxguitar.audio.TGScoringQueue;
+import app.tuxguitar.audio.TestBackend;
+import app.tuxguitar.audio.device.TGAudioDeviceInfo;
 import app.tuxguitar.audio.scoring.DetectorTestSite;
 import app.tuxguitar.audio.scoring.TGComputer;
 import app.tuxguitar.audio.scoring.TGDetectorInstall;
@@ -164,6 +170,45 @@ public class TestSessionStart {
 		session.setDevice(new SessionStartDevices.Silent());
 
 		assertEquals(NO_DEVICE + " | false false / " + NO_DEVICE + " | false false", none + " / " + start(1, 2));
+	}
+
+	private static TGAudioDeviceInfo device(int index, String name) {
+		return new TGAudioDeviceInfo(index, name, "MME", 2, 2, 44100);
+	}
+
+	// started with the Spark kept as the input and a headset standing in for it; these are connected since
+	private String startWithout(TGAudioDeviceInfo... connected) {
+		KeptSettings.install(fixture.context);
+		TGLiveAudio audio = TGLiveAudio.getInstance(fixture.context);
+		TGAudioConfig.keep(fixture.context, new TGAudioSettings("MME", "Spark", "", 2)::write);
+		TestBackend backend = new TestBackend(new SessionStartDevices.Silent(), 0, 0).list(0, 0, device(0, "Headset"));
+		audio.use(backend);
+		audio.openKept();
+		backend.connect(0, 0, connected);
+		try {
+			return start(1, 2) + " / " + finish() + " " + audio.getInputName() + " " + asked;
+		} finally {
+			player.stop();
+			audio.close();
+		}
+	}
+
+	// the amplifier switched on after TuxGuitar started: looked for where the app opens devices, then the start runs
+	@Test
+	public void anInputConnectedMeanwhileIsFoundAndTheSessionRecorded() {
+		assertEquals("started | false false / true true Spark (MME) []", startWithout(device(0, "Headset"), device(1, "Spark")));
+	}
+
+	// a stand-in is never recorded from; it is looked for once
+	@Test
+	public void anInputStillMissingRefusesTheStartAndIsNamed() {
+		assertEquals("started | false false / false false Headset (MME) [Spark was not found: connect it, or choose another input in Tools > Audio Device]", startWithout(device(0, "Headset")));
+	}
+
+	// with nothing else to open there is no device at all: the input is named all the same
+	@Test
+	public void anInputStillMissingWithoutAnyDeviceIsNamedToo() {
+		assertEquals("started | false false / false false  [Spark was not found: connect it, or choose another input in Tools > Audio Device]", startWithout());
 	}
 
 	@Test

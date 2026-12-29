@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * The audio backend over PortAudio, through the JNI library tuxguitar-audio-device (native/): loaded from a directory,
- * PortAudio initialized once per load and terminated by close (after its streams are closed).
+ * PortAudio initialized by the load and again by each refresh, the only time it looks for devices, and terminated by
+ * close (after its streams are closed).
  */
 public final class TGPortAudio implements TGAudioBackend {
 
@@ -22,6 +23,11 @@ public final class TGPortAudio implements TGAudioBackend {
 		System.load(new File(directory, System.mapLibraryName(LIBRARY)).getAbsolutePath());
 		check(nInitialize());
 		return new TGPortAudio();
+	}
+
+	public void refresh() throws TGAudioDeviceException {
+		nTerminate();
+		check(nInitialize());
 	}
 
 	public List<String> getHostApis() {

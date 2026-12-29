@@ -46,12 +46,15 @@ class TestRecordStart {
 	private final TGAudioSession session = TGAudioSession.getInstance(this.fixture.context);
 	private final List<String> log = new ArrayList<String>();
 	private final LaterRuns threads = new LaterRuns();
-	private TGRecordConditions conditions = new TGRecordConditions(null, false, true, OptionalInt.of(2));
+	private TGRecordConditions conditions = new TGRecordConditions(null, false, true, OptionalInt.of(2), null);
 	private String device = "Scarlett";
 	private int channels = 2;
 	private int takes = 1;
 	private IntConsumer answer;
-	private final TGRecordStart start = new TGRecordStart(this.fixture.context, () -> this.conditions, () -> this.device, this.threads::add);
+	// what looking for audio devices brings
+	private Runnable looks = () -> {
+	};
+	private final TGRecordStart start = new TGRecordStart(this.fixture.context, () -> this.conditions, () -> this.device, () -> this.looks.run(), this.threads::add);
 
 	TestRecordStart() {
 		TGContext context = this.fixture.context;
@@ -317,10 +320,20 @@ class TestRecordStart {
 		assertEquals("records from 960 on 2:1, shows take 2 of 2, scores 2 from 2 | 2 tracks", this.press());
 	}
 
+	// the amplifier switched on after TuxGuitar started
+	@Test
+	void devicesAreLookedForBeforeItIsRefused() {
+		this.audioTrack(1);
+		TGRecordConditions found = this.conditions;
+		this.conditions = new TGRecordConditions(null, false, true, OptionalInt.empty(), "Spark");
+		this.looks = () -> this.conditions = found;
+		assertEquals("records from 960 on 2:1, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
+	}
+
 	// refused, nothing is asked or set up, and the status line says why
 	@Test
 	void refusedItSetsNothingUpAndSaysWhy() {
-		this.conditions = new TGRecordConditions(null, false, true, OptionalInt.empty());
+		this.conditions = new TGRecordConditions(null, false, true, OptionalInt.empty(), null);
 		this.session.setDevice(null);
 		String told = TuxGuitarMessages.english(() -> {
 			String pressed = this.press();

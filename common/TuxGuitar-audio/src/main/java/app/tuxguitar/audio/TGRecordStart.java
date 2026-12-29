@@ -42,6 +42,8 @@ public final class TGRecordStart {
 	private final Supplier<TGRecordConditions> conditions;
 	// the input device's name
 	private final Supplier<String> device;
+	// looks for the audio devices again if the one to record from is missing
+	private final Runnable look;
 	private final Consumer<Runnable> thread;
 	// from the press that records until its recording is scored
 	private final AtomicBoolean underWay = new AtomicBoolean();
@@ -52,17 +54,18 @@ public final class TGRecordStart {
 	private volatile BiConsumer<Integer, Integer> takeShown = (track, take) -> {
 	};
 
-	TGRecordStart(TGContext context, Supplier<TGRecordConditions> conditions, Supplier<String> device, Consumer<Runnable> thread) {
+	TGRecordStart(TGContext context, Supplier<TGRecordConditions> conditions, Supplier<String> device, Runnable look, Consumer<Runnable> thread) {
 		this.context = context;
 		this.conditions = conditions;
 		this.device = device;
+		this.look = look;
 		this.thread = thread;
 		this.inputs = new TGRecordInputs(context);
 	}
 
 	public static TGRecordStart getInstance(TGContext context) {
 		return TGSingletonUtil.getInstance(context, TGRecordStart.class.getName(),
-			key -> new TGRecordStart(key, () -> TGRecordConditions.of(key, TGDocumentManager.getInstance(key).getSong()), TGLiveAudio.getInstance(key)::getInputName, TGThreadManager.getInstance(key)::start));
+			key -> new TGRecordStart(key, () -> TGRecordConditions.of(key, TGDocumentManager.getInstance(key).getSong()), TGLiveAudio.getInstance(key)::getInputName, TGLiveAudio.getInstance(key)::lookForInput, TGThreadManager.getInstance(key)::start));
 	}
 
 	public void setQuestion(TGRecordInputQuestion question) {
@@ -75,8 +78,9 @@ public final class TGRecordStart {
 		this.takeShown = takeShown;
 	}
 
-	// records from the tick
+	// records from the tick; a device connected since they were listed is found first
 	public void press(long from) {
+		this.look.run();
 		TGRecordRefusal refusal = TGRecordRefusal.ofPress(this.conditions.get());
 		TGStatusHint.getInstance(this.context).recordPressed(refusal);
 		if (refusal != null) {

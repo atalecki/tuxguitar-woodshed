@@ -26,6 +26,12 @@ _Avoid_: Armed session, scored practice
 How closely a **Take** matches the tab, from 0 to 100.
 _Avoid_: Using "score" alone for the written music; say tab or notation
 
+### Audio devices
+
+**Stand-in device**:
+A default audio device TuxGuitar opens because the one the player chose was not found; no **Recording** is made from it.
+_Avoid_: Fallback device, default device (that is one nobody had to choose)
+
 ### Latency
 
 **Round trip**:

@@ -71,6 +71,8 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 		this.checkCancel();
 		this.checkUnplugged();
 		this.checkUse();
+		this.checkDefaultHostApi();
+		this.checkConnected();
 		this.check("every button shown was pressed", "[]", () -> this.driver.getUnpressed().toString());
 		return this.passed;
 	}
@@ -143,6 +145,30 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 		});
 		this.check("Calibrate with the devices kept unplugged", "273 shown, Test|||2, open 0 x2 to 0, offset 273 in use 273", () -> this.calibrated(this.open(gone, OptionalInt.empty()), this.measure(273).andThen(this.press("Use"))));
 		this.check("with the host API kept gone, the default devices keep their offset", "40 shown, |||2, open 0 x2 to 0, offset 40 in use 40", () -> this.confirmed(this.open(new TGAudioDevices("Vanished", "Gone", "Gone"), OptionalInt.of(40))));
+	}
+
+	// the host API left at its default lists its devices; one picked chooses it too
+	private void checkDefaultHostApi() {
+		TGAudioDevices none = new TGAudioDevices("", "", "");
+		this.check("an input picked under the default host API", "Test|B||2, open 1 x2 to 0", () -> this.picked(none, INPUT, "B"));
+		this.check("an output picked under the default host API", "Test||B|2, open 0 x2 to 1", () -> this.picked(none, OUTPUT, "B"));
+		this.check("the default input picked again leaves the default host API", "|||2, open 0 x2 to 0", () -> this.picked(none, INPUT, "(default)"));
+	}
+
+	// the amplifier switched on after TuxGuitar started
+	private void checkConnected() {
+		this.check("a device connected since is there to pick as the window opens", "Test|Spark||2, open 3 x2 to 0", () -> {
+			this.backend.connect(0, 0, device(0, "Test", "A", 2), device(1, "Test", "B", 2), device(2, "Dead", "Mic", 0), device(3, "Test", "Spark", 2));
+			return this.picked(new TGAudioDevices("Test", "", ""), INPUT, "Spark");
+		});
+	}
+
+	// what is kept and open after OK
+	private String picked(TGAudioDevices kept, int field, String name) {
+		Shell dialog = this.open(kept, OptionalInt.empty());
+		this.driver.pick(dialog, field, name);
+		this.driver.press(dialog, "OK");
+		return this.kept() + ", open " + this.opened();
 	}
 
 	private void checkUse() {

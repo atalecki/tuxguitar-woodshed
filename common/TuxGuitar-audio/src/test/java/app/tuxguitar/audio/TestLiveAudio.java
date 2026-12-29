@@ -305,6 +305,79 @@ class TestLiveAudio {
 		assertEquals("OptionalInt.empty OptionalInt[31] 31", left + " " + kept.get(devices) + " " + this.session.getRecordingOffset());
 	}
 
+	private static final TGAudioDeviceInfo HEADSET = new TGAudioDeviceInfo(0, "Headset", "MME", 2, 2, 44100);
+	private static final TGAudioDeviceInfo SPARK = new TGAudioDeviceInfo(1, "Spark", "MME", 1, 2, 44100);
+
+	// the Spark kept, TuxGuitar started with the devices listed, the Spark connected since
+	private void startBeforeTheSpark(TGAudioDeviceInfo... listed) {
+		TGAudioConfig.keep(this.fixture.context, settings("MME", "Spark", 2)::write);
+		int first = (listed.length > 0 ? 0 : -1);
+		this.audio.use(this.backend.list(first, first, listed));
+		this.audio.openKept();
+		this.backend.connect(0, 0, HEADSET, SPARK);
+	}
+
+	// what is open, the input missing, and whether looking again is worth it
+	private String found() {
+		return (this.audio.isOpen() ? this.audio.getInputName() : "none") + ", missing " + this.audio.getMissingInput() + ", " + this.audio.isWorthLooking();
+	}
+
+	@Test
+	void lookingAgainOpensTheDeviceKeptOnceItIsConnected() {
+		this.startBeforeTheSpark(HEADSET);
+		openPort();
+		String standIn = this.found();
+		TestBackend.Stream first = this.backend.getStream();
+		this.audio.lookAgain();
+		this.backend.getStream().run(1);
+		assertEquals("Headset (MME), missing Spark, true / Spark (MME), missing null, false, [Headset, Spark], first false, 512 rendered",
+			standIn + " / " + this.found() + ", " + this.audio.getInputs("MME") + ", first " + first.isRunning() + ", " + this.rendered + " rendered");
+	}
+
+	@Test
+	void lookingAgainOpensADeviceWhereThereWasNone() {
+		this.startBeforeTheSpark();
+		String none = this.found();
+		this.audio.lookForInput();
+		assertEquals("none, missing Spark, true / Spark (MME), missing null, false", none + " / " + this.found());
+	}
+
+	// with the input kept open, Record does not look: nothing stops sounding
+	@Test
+	void theInputIsLookedForOnlyWhileItIsMissing() {
+		this.startBeforeTheSpark(HEADSET);
+		this.audio.lookForInput();
+		int openings = this.backend.countOpenings();
+		this.audio.lookForInput();
+		assertEquals("0 more, Spark (MME), missing null, false", (this.backend.countOpenings() - openings) + " more, " + this.found());
+	}
+
+	// what sounds, or is recorded, goes on
+	@Test
+	void whileTheDeviceIsBusyItDoesNotLook() {
+		this.startBeforeTheSpark(HEADSET);
+		this.session.setRecording(true);
+		this.audio.lookAgain();
+		boolean running = this.backend.getStream().isRunning();
+		assertEquals("Headset (MME), missing Spark, true, running true", this.found() + ", running " + running);
+	}
+
+	// nothing to look with: the library did not load
+	@Test
+	void withoutABackendLookingAgainIsNotWorthIt() {
+		this.audio.fail("the native library is missing");
+		this.audio.lookAgain();
+		assertEquals("none, missing null, false, the native library is missing", this.found() + ", " + this.audio.getProblem());
+	}
+
+	// to choose from while the host API is left at its default; none without a backend
+	@Test
+	void theDefaultHostApiIsTheBackends() {
+		String none = this.audio.getDefaultHostApi();
+		this.audio.use(this.backend);
+		assertEquals("[] [ASIO]", "[" + none + "] [" + this.audio.getDefaultHostApi() + "]");
+	}
+
 	// the backend's default output is not one it lists: it does not open
 	@Test
 	void withoutADeviceTheSynthesizerPlaysThroughItsOwnOutputAndTheProblemIsSaid() {

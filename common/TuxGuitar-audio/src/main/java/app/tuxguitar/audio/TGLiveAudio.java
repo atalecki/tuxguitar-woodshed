@@ -68,6 +68,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 	private String problem;
 	// an app's windows read it many times a second: known as the devices open, not read from the settings each time
 	private volatile boolean uncalibrated;
+	// the input chosen by name that was not found as the devices were opened; null when none is missing
+	private volatile String missingInput;
 	private boolean installed;
 	// what the last scan of the VST3 folders found (a scan runs off the app's UI thread, which reads it)
 	private volatile TGPluginScan pluginScan = TGPluginScan.NONE;
@@ -128,6 +130,11 @@ public final class TGLiveAudio implements TGSynthOutput {
 
 	public synchronized List<String> getOutputs(String hostApi) {
 		return (this.backend != null ? TGAudioSettings.outputs(this.backend, hostApi) : Collections.<String>emptyList());
+	}
+
+	// the host API whose devices are listed for one left at its default (""); "" without a backend
+	public synchronized String getDefaultHostApi() {
+		return (this.backend != null ? TGAudioSettings.getDefaultHostApi(this.backend) : "");
 	}
 
 	// the folder of the native libraries: the one the app gives (NATIVE_PATH), else the first folder Java loads
@@ -209,6 +216,42 @@ public final class TGLiveAudio implements TGSynthOutput {
 		this.open(settings);
 	}
 
+	// looks for the devices connected now, and opens those of the settings kept again: what sounds stops for a moment, so
+	// not while the device is busy (playing, recording, practising, calibrating). Where the app opens devices
+	public synchronized void lookAgain() {
+		if (this.backend != null && !TGCalibration.getInstance(this.context).getBusy().isPresent()) {
+			this.close();
+			this.refresh();
+			this.openKept();
+		}
+	}
+
+	private void refresh() {
+		try {
+			this.backend.refresh();
+			LOG.info("audio devices looked for again: " + this.backend.getDevices().size() + " devices");
+		} catch (TGAudioDeviceException e) {
+			LOG.warn("audio devices could not be looked for again: " + e.getMessage(), e);
+		}
+	}
+
+	// whether looking again may find what a recording lacks: no device is open, or the input chosen was not found
+	public synchronized boolean isWorthLooking() {
+		return this.backend != null && (this.opened == null || this.missingInput != null);
+	}
+
+	// before a recording: looks again if that may find what it lacks
+	public synchronized void lookForInput() {
+		if (this.isWorthLooking()) {
+			this.lookAgain();
+		}
+	}
+
+	// the input chosen by name that was not found, whether or not a default one stands in for it; null when none is missing
+	public String getMissingInput() {
+		return this.missingInput;
+	}
+
 	private Optional<TGAudioDevices> choose(TGAudioSettings settings) {
 		return Optional.ofNullable(this.backend).flatMap(settings::chooseDevices);
 	}
@@ -266,6 +309,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 	}
 
 	private void tryStart() {
+		this.missingInput = Optional.ofNullable(this.backend).flatMap(this.settings::findMissingInput).orElse(null);
 		try {
 			this.start(this.backend, this.settings);
 		} catch (TGAudioDeviceException e) {
