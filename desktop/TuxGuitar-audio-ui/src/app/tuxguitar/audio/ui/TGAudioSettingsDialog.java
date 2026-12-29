@@ -1,6 +1,7 @@
 package app.tuxguitar.audio.ui;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -69,7 +70,8 @@ public class TGAudioSettingsDialog {
 		TGDialogParts.button(this.factory, this.dialog, 6, 3, "audio.calibrate", this::calibrate);
 		TGDialogParts.button(this.factory, this.dialog, 7, 1, "ok", this::choose);
 		TGDialogParts.button(this.factory, this.dialog, 7, 3, "cancel", this.dialog::dispose);
-		this.dialog.addDisposeListener(event -> this.closed());
+		// after OK the devices kept are open already, and stay as they are
+		this.dialog.addDisposeListener(event -> this.audio.reopenKept());
 		TGDialogUtil.openDialog(this.dialog, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
 	}
 
@@ -103,7 +105,12 @@ public class TGAudioSettingsDialog {
 	}
 
 	private TGAudioSettings selected() {
-		return new TGAudioSettings(this.hostApi.getSelectedValue(), this.input.getSelectedValue(), this.output.getSelectedValue(), this.inputChannels.getValue());
+		return new TGAudioSettings(name(this.hostApi), name(this.input), name(this.output), this.inputChannels.getValue());
+	}
+
+	// the default ("") without a selection (null), as when the device kept is unplugged
+	private static String name(UIDropDownSelect<String> select) {
+		return Objects.requireNonNullElse(select.getSelectedValue(), "");
 	}
 
 	private UISpinner spinner(int row, int columns, String key, int minimum, int maximum, int value) {
@@ -114,11 +121,6 @@ public class TGAudioSettingsDialog {
 		spinner.setValue(value);
 		this.layout.set(spinner, row, 2, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_CENTER, true, false, 1, columns);
 		return spinner;
-	}
-
-	// after OK the devices kept are open already, and stay as they are
-	private void closed() {
-		this.audio.reopenKept();
 	}
 
 	// kept before the window closes: what it holds cannot be read after

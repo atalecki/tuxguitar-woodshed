@@ -73,16 +73,6 @@ class TestAudioSettings {
 		assertEquals("ASIO|Interface|Interface|4", describe(TGAudioSettings.read(config)));
 	}
 
-	// a drop-down shows no selection, and gives none (null), when the device kept is unplugged
-	@Test
-	void aChoiceLeftBlankIsTheDefault() {
-		TGConfigManager config = config();
-		new TGAudioSettings("MME", "Unplugged", "Unplugged", 2).write(config);
-		new TGAudioSettings(null, null, null, 4).write(config);
-		TGAudioSettings kept = TGAudioSettings.read(config);
-		assertEquals("|||4, 0 x2 to 1", describe(kept) + ", " + chosen(kept));
-	}
-
 	// none named; or the speakers named as input and the microphone as output, which cannot serve so
 	@Test
 	void theDefaultDevicesWhenNoneThatServesIsNamed() {
