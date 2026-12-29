@@ -1,6 +1,7 @@
 package app.tuxguitar.audio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -137,6 +138,32 @@ class TestCalibration {
 		this.measure(count -> { });
 		this.runThreads();
 		assertEquals(FOUND, this.told.get(1));
+	}
+
+	// the interface unplugged, its stream dead though still held open; then plugged in again
+	@Test
+	void aDeviceThatStalledIsOpenedAgainToMeasureAgain() {
+		this.measured(count -> {
+			if (count == 3) {
+				this.rig.getBackend().getStream().close();
+			}
+		});
+		boolean held = this.audio.isOpen();
+		this.measure(count -> { });
+		this.runThreads();
+		assertEquals("true [nothing: the audio device stopped, " + FOUND + "]", held + " " + this.told);
+	}
+
+	// it is told that nothing was found, may measure again, and once ended gives the device back
+	@Test
+	void aMeasureThatFailsUnexpectedlyEndsAllTheSame() {
+		assertThrows(IllegalStateException.class, () -> this.measured(count -> {
+			throw new IllegalStateException("unexpected");
+		}));
+		boolean again = this.measure(count -> { });
+		this.runThreads();
+		this.calibration.end(() -> { });
+		assertEquals("true [nothing: the audio device stopped, " + FOUND + "] false", again + " " + this.told + " " + this.calibration.isUnderWay());
 	}
 
 	// so many clicks heard, then the cable pulled out: it does not blame the clicks that came

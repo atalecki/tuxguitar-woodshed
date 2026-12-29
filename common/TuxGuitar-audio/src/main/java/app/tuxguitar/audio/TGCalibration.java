@@ -25,6 +25,16 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  */
 public final class TGCalibration {
 
+	/** What a calibration does. */
+	private enum State {
+		IDLE,
+		// begun, with the audio device to itself
+		READY,
+		MEASURING,
+		// ended while it measured: until that has stopped
+		ENDING
+	}
+
 	private static final TGLog LOG = TGLog.get(TGCalibration.class);
 	// how many clicks a measure that hears them all hears
 	public static final int CLICKS = 2 * TGCalibrationRun.CLICKS;
@@ -37,13 +47,13 @@ public final class TGCalibration {
 	private volatile TGCalibrationWait wait = TGCalibrationWait.looking(STALL_MILLISECONDS);
 	private volatile Executor opener = Runnable::run;
 	// written holding the lock; read by the measuring thread and the veto too
-	private volatile boolean begun;
-	private volatile boolean measuring;
-	private volatile boolean stopped;
+	private volatile State state = State.IDLE;
+	// whether the device stopped during the last measure: it may still be held open, but delivers nothing
+	private volatile boolean stalled;
 	// told once the audio device is free again
 	private Runnable freed;
-	// what was found last; none before, or when it was nothing
-	private TGCalibrationFinding found;
+	// the offset found last; none before, or when nothing was found
+	private OptionalInt found = OptionalInt.empty();
 
 	private TGCalibration(TGContext context) {
 		this.context = context;
@@ -78,8 +88,8 @@ public final class TGCalibration {
 		if (refusal.isPresent()) {
 			LOG.info("calibration refused: " + refusal.get());
 		} else {
-			this.begun = true;
-			this.found = null;
+			this.state = State.READY;
+			this.found = OptionalInt.empty();
 			this.audio().takeOver(new TGCalibrationPlayer());
 		}
 		return refusal;
@@ -87,34 +97,41 @@ public final class TGCalibration {
 
 	// until the audio device is free again: a measure may still be stopping once it was ended
 	public boolean isUnderWay() {
-		return this.begun || this.measuring;
+		return this.state != State.IDLE;
 	}
 
 	// measures on a thread of its own, unless it does already (false): heard is told how many clicks were heard so far,
 	// told what was found; stopped before, told nothing. Both are told on that thread
 	public synchronized boolean measure(IntConsumer heard, Consumer<TGCalibrationFinding> told) {
-		boolean starts = (this.begun && !this.measuring);
+		boolean starts = (this.state == State.READY);
 		if (starts) {
-			this.measuring = true;
-			this.stopped = false;
-			this.found = null;
-			TGThreadManager.getInstance(this.context).start(() -> this.finish(this.find(heard)).ifPresent(told));
+			this.state = State.MEASURING;
+			this.found = OptionalInt.empty();
+			TGThreadManager.getInstance(this.context).start(() -> this.measureNow(heard, told));
 		}
 		return starts;
 	}
 
-	// what was found, unless it was stopped
-	private synchronized Optional<TGCalibrationFinding> finish(TGCalibrationFinding finding) {
-		if (this.begun) {
-			this.measuring = false;
-		} else {
-			this.free();
+	// one that fails unexpectedly is finished too, as if the device had stopped: nothing plays until it is
+	private void measureNow(IntConsumer heard, Consumer<TGCalibrationFinding> told) {
+		TGCalibrationFinding finding = TGCalibrationFinding.nothing(Problem.DEVICE_STOPPED);
+		try {
+			finding = this.find(heard);
+		} finally {
+			this.finish(finding).ifPresent(told);
 		}
-		if (this.stopped) {
+	}
+
+	// what was found, unless it was ended
+	private synchronized Optional<TGCalibrationFinding> finish(TGCalibrationFinding finding) {
+		if (this.state == State.ENDING) {
+			this.free();
 			return Optional.empty();
 		}
 		LOG.info("calibration found " + finding);
-		this.found = (finding.isFound() ? finding : null);
+		this.state = State.READY;
+		this.stalled = finding.isProblem(Problem.DEVICE_STOPPED);
+		this.found = finding.getRecordingOffset();
 		return Optional.of(finding);
 	}
 
@@ -129,7 +146,7 @@ public final class TGCalibration {
 
 	private TGCalibrationFinding findCounting(Runnable heard) throws TGCalibrationStopped {
 		TGCalibrationPlayer firstPlayer = new TGCalibrationPlayer();
-		TGCalibrationRun first = this.run(this.audio().isOpen() ? this.audio().getDevice() : this.reopen(firstPlayer), firstPlayer);
+		TGCalibrationRun first = this.run(this.audio().isOpen() && !this.stalled ? this.audio().getDevice() : this.reopen(firstPlayer), firstPlayer);
 		OptionalInt channel = first.findChannel();
 		if (!channel.isPresent()) {
 			return TGCalibrationFinding.nothing(Problem.NOT_HEARD);
@@ -146,10 +163,10 @@ public final class TGCalibration {
 		return again.getOffset().map(offset -> TGCalibrationFinding.of(channel.getAsInt(), first, again, before)).orElseGet(() -> TGCalibrationFinding.nothing(again.getProblem()));
 	}
 
-	// opened again where the app opens audio devices, as some drivers work on that thread only; none once it was stopped
+	// opened again where the app opens audio devices, as some drivers work on that thread only; none once it was ended
 	private Optional<TGLiveDevice> reopen(TGCalibrationPlayer player) {
-		CompletableFuture<Optional<TGLiveDevice>> opened = CompletableFuture.supplyAsync(() -> this.stopped ? Optional.<TGLiveDevice>empty() : this.audio().reopen(player), this.opener);
-		while (!opened.isDone() && !this.stopped) {
+		CompletableFuture<Optional<TGLiveDevice>> opened = CompletableFuture.supplyAsync(() -> this.isEnded() ? Optional.<TGLiveDevice>empty() : this.audio().reopen(player), this.opener);
+		while (!opened.isDone() && !this.isEnded()) {
 			LockSupport.parkNanos(LOOK_NANOSECONDS);
 		}
 		return opened.getNow(Optional.empty());
@@ -157,38 +174,36 @@ public final class TGCalibration {
 
 	// on the device, once it is silent; stopped without one
 	private TGCalibrationRun run(Optional<TGLiveDevice> device, TGCalibrationPlayer player) throws TGCalibrationStopped {
-		TGCalibrationRun run = new TGCalibrationRun(device.orElseThrow(TGCalibrationStopped::new), player, this.wait, () -> this.stopped);
+		TGCalibrationRun run = new TGCalibrationRun(device.orElseThrow(TGCalibrationStopped::new), player, this.wait, this::isEnded);
 		this.audio().takeOver(player);
 		run.settle();
 		return run;
 	}
 
-	// the measure under way, if any, ends and tells nothing
-	public void stop() {
-		this.stopped = true;
+	// the measure under way was: it stops, and tells nothing
+	private boolean isEnded() {
+		return this.state != State.MEASURING;
 	}
 
 	// the offset found last is that of the audio devices open from now on: takes recorded before stay where they are
 	public synchronized void use() {
-		if (this.found != null) {
-			this.audio().keepRecordingOffset(this.found.getRecordingOffset());
-		}
+		this.found.ifPresent(this.audio()::keepRecordingOffset);
 	}
 
 	// the TuxGuitar Synthesizer has the audio device again, once a measure under way has stopped: then freed is told, on
 	// this thread or the measuring one
 	public synchronized void end(Runnable freed) {
-		this.stop();
-		this.begun = false;
 		this.freed = freed;
-		if (!this.measuring) {
+		if (this.state == State.MEASURING) {
+			this.state = State.ENDING;
+		} else {
 			this.free();
 		}
 	}
 
 	private void free() {
 		this.audio().takeOver(null);
-		this.measuring = false;
+		this.state = State.IDLE;
 		this.freed.run();
 	}
 

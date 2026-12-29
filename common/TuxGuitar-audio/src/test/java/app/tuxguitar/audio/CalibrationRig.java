@@ -28,10 +28,10 @@ public final class CalibrationRig {
 		cable.hangOn(this.backend);
 		this.calibration = TGCalibration.getInstance(context);
 		this.calibration.setWait((device, clock, stopped) -> {
-			while (device.getClock() < clock && !stopped.getAsBoolean()) {
+			while (device.getClock() < clock && !stopped.getAsBoolean() && this.backend.getStream().isRunning()) {
 				this.run(1);
 			}
-			return !stopped.getAsBoolean();
+			return !stopped.getAsBoolean() && device.getClock() >= clock;
 		});
 	}
 
