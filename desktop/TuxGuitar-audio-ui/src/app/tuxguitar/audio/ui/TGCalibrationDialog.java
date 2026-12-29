@@ -1,6 +1,8 @@
 package app.tuxguitar.audio.ui;
 
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.Consumer;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.ui.TGApplication;
@@ -35,14 +37,16 @@ final class TGCalibrationDialog {
 	private final UILabel told;
 	private final UIButton measure;
 	private final UIButton use;
+	// the offset used, once Use was pressed
+	private OptionalInt used = OptionalInt.empty();
 
 	// closed: run on the UI thread once the dialog closed and the audio device is free again, or when it cannot start,
-	// which a message says
-	static void open(TGContext context, UIWindow parent, Runnable closed) {
+	// which a message says; told the recording offset used, none unless Use was pressed
+	static void open(TGContext context, UIWindow parent, Consumer<OptionalInt> closed) {
 		Optional<TGCalibrationRefusal> refusal = TGCalibration.getInstance(context).begin();
 		if (refusal.isPresent()) {
 			TGMessageDialogUtil.errorMessage(context, parent, refusal.get().say());
-			closed.run();
+			closed.accept(OptionalInt.empty());
 		} else {
 			new TGCalibrationDialog(context, parent).open(closed);
 		}
@@ -65,8 +69,8 @@ final class TGCalibrationDialog {
 		TGDialogParts.button(this.factory, this.dialog, 3, 3, "cancel", this.dialog::dispose);
 	}
 
-	private void open(Runnable closed) {
-		this.dialog.addDisposeListener(event -> this.calibration.end(() -> this.later(closed)));
+	private void open(Consumer<OptionalInt> closed) {
+		this.dialog.addDisposeListener(event -> this.calibration.end(() -> this.later(() -> closed.accept(this.used))));
 		TGDialogUtil.openDialog(this.dialog, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
 	}
 
@@ -121,7 +125,7 @@ final class TGCalibrationDialog {
 	}
 
 	private void use() {
-		this.calibration.use();
+		this.used = this.calibration.use();
 		this.dialog.dispose();
 	}
 }

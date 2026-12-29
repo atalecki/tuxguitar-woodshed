@@ -2,6 +2,7 @@ package app.tuxguitar.audio.ui;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.ui.TGApplication;
@@ -141,20 +142,17 @@ public class TGAudioSettingsDialog {
 
 	private void calibrateOpened() {
 		if (this.audio.isOpen()) {
-			int before = this.audio.getRecordingOffset(this.selected());
-			TGCalibrationDialog.open(this.context, this.dialog, () -> this.calibrated(before));
+			TGCalibrationDialog.open(this.context, this.dialog, this::calibrated);
 		} else {
 			TGAudioPlugin.showProblem(this.context);
 		}
 	}
 
-	// what the device does now, and the offset when another one was used: one typed in stays otherwise
-	private void calibrated(int before) {
+	// what the device does now, and the offset used, if one was: one typed in stays otherwise
+	private void calibrated(OptionalInt used) {
 		if (!this.dialog.isDisposed()) {
 			this.status.setText(this.audio.describe());
-			if (this.audio.getRecordingOffset(this.selected()) != before) {
-				this.showOffset();
-			}
+			used.ifPresent(this.recordingOffset::setValue);
 		}
 	}
 

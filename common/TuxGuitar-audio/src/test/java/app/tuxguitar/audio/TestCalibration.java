@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.IntConsumer;
@@ -288,6 +289,14 @@ class TestCalibration {
 		assertEquals("[true Optional[a calibration is under way]] false", states + " " + this.calibration.isUnderWay());
 	}
 
+	// 100, the offset the devices have already, is used all the same: a window shows it instead of a number typed in
+	@Test
+	void whatIsUsedIsToldThoughTheDevicesHadThatOffset() {
+		this.audio.useRecordingOffset(100);
+		this.measured(count -> { });
+		assertEquals("OptionalInt[100], 100", this.calibration.use() + ", " + TGAudioSession.getInstance(this.fixture.context).getRecordingOffset());
+	}
+
 	// it finds nothing to use, not what it found before either
 	@Test
 	void afterFindingNothingThereIsNothingToUse() {
@@ -295,8 +304,8 @@ class TestCalibration {
 		this.cable.carry(0);
 		this.measure(count -> { });
 		this.runThreads();
-		this.calibration.use();
-		assertEquals("nothing: no click was heard, 0", this.told.get(1) + ", " + this.audio.getRecordingOffset(new TGAudioSettings("", "", "", 2)));
+		OptionalInt used = this.calibration.use();
+		assertEquals("nothing: no click was heard, OptionalInt.empty, 0", this.told.get(1) + ", " + used + ", " + this.audio.getRecordingOffset(new TGAudioSettings("", "", "", 2)));
 	}
 
 	@Test
