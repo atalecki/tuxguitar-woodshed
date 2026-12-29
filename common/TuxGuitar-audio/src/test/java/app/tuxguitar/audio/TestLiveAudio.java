@@ -256,6 +256,25 @@ class TestLiveAudio {
 		assertEquals("44100 -12", this.session.getDevice().getSampleRate() + " " + this.session.getRecordingOffset());
 	}
 
+	// calibrating opens the devices selected in the settings window, and Cancel gives them up; as they are, they stay open
+	@Test
+	void devicesOnlyTriedGiveWayToThoseKept() {
+		TGAudioSettings kept = settings("ASIO", "Interface", 4);
+		TGAudioConfig.keep(this.fixture.context, kept::write);
+		this.open(kept);
+		int openings = this.backend.countOpenings();
+		this.audio.reopenKept();
+		String same = (this.backend.countOpenings() - openings) + " x" + this.audio.countInputChannels();
+		this.open(settings("ASIO", "Interface", 2));
+		String tried = "x" + this.audio.countInputChannels();
+		this.audio.reopenKept();
+		String channels = "x" + this.audio.countInputChannels();
+		this.audio.open(new TGAudioSettings("MME", "", "", 4));
+		boolean none = this.audio.isOpen();
+		this.audio.reopenKept();
+		assertEquals("0 x4, x2, x4, false, true", same + ", " + tried + ", " + channels + ", " + none + ", " + this.audio.isOpen());
+	}
+
 	// the settings window sets what its field holds: left as it was, the devices stay without an offset of their own
 	@Test
 	void anOffsetSetByHandIsTheDevicesOnceTheyOpenAndOneLeftAsItWasSetsNone() {

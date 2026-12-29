@@ -25,7 +25,8 @@ import app.tuxguitar.util.TGContext;
 /**
  * The audio device settings: what the device does now (or why there is none), the host API, the input and output
  * devices of that host API (or the default ones), the input channels and the recording offset of the devices selected,
- * with Calibrate, which keeps and opens them too, then measures it. OK keeps them and opens those devices; when they do not open, a message says why.
+ * with Calibrate, which opens those devices to measure it. OK keeps them and opens those devices; when they do not open,
+ * a message says why. Closed otherwise, the devices kept are open again; an offset calibrated and used stays.
  */
 public class TGAudioSettingsDialog {
 
@@ -40,6 +41,8 @@ public class TGAudioSettingsDialog {
 	private UIDropDownSelect<String> output;
 	private UISpinner inputChannels;
 	private UISpinner recordingOffset;
+	// OK pressed
+	private boolean chosen;
 
 	public TGAudioSettingsDialog(TGContext context) {
 		this.context = context;
@@ -67,6 +70,7 @@ public class TGAudioSettingsDialog {
 		TGDialogParts.button(this.factory, this.dialog, 6, 3, "audio.calibrate", this::calibrate);
 		TGDialogParts.button(this.factory, this.dialog, 7, 1, "ok", this::choose);
 		TGDialogParts.button(this.factory, this.dialog, 7, 3, "cancel", this.dialog::dispose);
+		this.dialog.addDisposeListener(event -> this.closed());
 		TGDialogUtil.openDialog(this.dialog, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
 	}
 
@@ -113,37 +117,47 @@ public class TGAudioSettingsDialog {
 		return spinner;
 	}
 
+	private void closed() {
+		if (!this.chosen) {
+			this.audio.reopenKept();
+		}
+	}
+
 	private void choose() {
+		this.chosen = true;
 		this.dialog.dispose();
 		this.keep();
 		TGAudioPlugin.showProblem(this.context);
 	}
 
-	// the devices selected are kept and open first, as OK does, unless those open are busy (playing, recording, practising). Cancel does not undo it
+	// the devices selected are opened first, not kept, unless those open are busy (playing, recording, practising)
 	private void calibrate() {
 		Optional<TGCalibrationRefusal> busy = TGCalibration.getInstance(this.context).getBusy();
 		if (busy.isPresent()) {
 			TGMessageDialogUtil.errorMessage(this.context, this.dialog, busy.get().say());
 		} else {
-			this.keep();
-			this.showDevice();
+			TGAudioPlugin.open(this.context, this.selected());
+			this.status.setText(this.audio.describe());
 			this.calibrateOpened();
 		}
 	}
 
 	private void calibrateOpened() {
 		if (this.audio.isOpen()) {
-			TGCalibrationDialog.open(this.context, this.dialog, this::showDevice);
+			int before = this.audio.getRecordingOffset(this.selected());
+			TGCalibrationDialog.open(this.context, this.dialog, () -> this.calibrated(before));
 		} else {
 			TGAudioPlugin.showProblem(this.context);
 		}
 	}
 
-	// as they are now: what the device does, and its offset
-	private void showDevice() {
+	// what the device does now, and the offset when another one was used: one typed in stays otherwise
+	private void calibrated(int before) {
 		if (!this.dialog.isDisposed()) {
 			this.status.setText(this.audio.describe());
-			this.showOffset();
+			if (this.audio.getRecordingOffset(this.selected()) != before) {
+				this.showOffset();
+			}
 		}
 	}
 

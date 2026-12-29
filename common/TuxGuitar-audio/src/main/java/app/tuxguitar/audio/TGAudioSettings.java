@@ -60,6 +60,11 @@ public final class TGAudioSettings {
 		return this.hostApi.equals(other.hostApi) && this.input.equals(other.input) && this.output.equals(other.output);
 	}
 
+	// the same devices, with as many input channels
+	boolean isSameAs(TGAudioSettings other) {
+		return this.choosesDevicesOf(other) && this.inputChannels == other.inputChannels;
+	}
+
 	public String getHostApi() {
 		return this.hostApi;
 	}

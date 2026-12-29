@@ -255,6 +255,14 @@ public final class TGLiveAudio implements TGSynthOutput {
 		this.reopenSynthesizer();
 	}
 
+	// the devices of the settings kept again, when others were opened only to try them
+	public synchronized void reopenKept() {
+		TGAudioSettings kept = TGAudioSettings.read(TGAudioConfig.read(this.context));
+		if (!kept.isSameAs(this.settings)) {
+			this.open(kept);
+		}
+	}
+
 	private void tryStart() {
 		try {
 			this.start(this.backend, this.settings);
