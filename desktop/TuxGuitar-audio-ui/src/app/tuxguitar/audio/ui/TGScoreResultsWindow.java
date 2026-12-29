@@ -42,7 +42,7 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * it clears them. Listen opens the Takes window on that take. Read again each time the song or the caret changes. When a
  * practice session that recorded has kept its best takes it opens on the session's summary instead (TGSessionSummary:
  * a row per section, its passes, average and best; choosing one takes the caret to the section's first measure in the
- * tab track scored against), until a take is shown again. Glue only: what it shows is decided in common/TuxGuitar-audio.
+ * tab track scored against; Open Takes opens the Takes window on the track recorded), until a take is shown again. Glue only: what it shows is decided in common/TuxGuitar-audio.
  */
 public class TGScoreResultsWindow extends TGTakeWindow {
 
@@ -80,7 +80,8 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 	// the summary of a practice session that recorded, once its takes are kept
 	public void showSession(TGSessionSummary summary) {
 		this.session = summary;
-		super.show(0, 0);
+		super.show(summary.getAudioTrack(), 0);
+		this.refreshToFit();
 	}
 
 	// the latest result of the song (none: says so)
@@ -145,6 +146,7 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 	// the session's rows, the other lines empty, no colours
 	private void showSummary(TGSessionSummary summary) {
 		this.clear("audio.scoring.results.session");
+		this.offerTakes("audio.scoring.results.open-takes");
 		this.rowsHeading.setText(TuxGuitar.getProperty("audio.scoring.results.sections"));
 		summary.getRows().forEach(row -> this.measures.addItem(new UISelectItem<Integer>(row.read(TuxGuitar::getProperty), row.getPlan().getFirstMeasure())));
 	}
@@ -159,12 +161,18 @@ public class TGScoreResultsWindow extends TGTakeWindow {
 			String.valueOf(result.missed()), String.valueOf(result.early()), String.valueOf(result.late()), String.valueOf(result.shortNotes()), String.valueOf(result.extra())}));
 		this.changed.setText(result.hasChanged() ? TuxGuitar.getProperty("audio.scoring.results.changed") : "");
 		this.again.setVisible(result.hasChanged());
-		this.listen.setVisible(true);
+		this.offerTakes("audio.scoring.results.listen");
 		this.rowsHeading.setText(TuxGuitar.getProperty("audio.scoring.results.measures"));
 		this.measures.removeItems();
 		result.rows().forEach(row -> this.measures.addItem(new UISelectItem<Integer>(TuxGuitar.getProperty("audio.scoring.results.measure", new String[] {String.valueOf(row.getMeasure()), row.getReading()}), row.getMeasure())));
 		this.caret.setText(this.atTheCaret(result.shown(TablatureEditor.getInstance(this.context).getTablature().getCaret().getSelectedNote())));
 		this.colour(note -> this.colours.get(result.colourOf(note)));
+	}
+
+	// the button that opens the Takes window, named so
+	private void offerTakes(String name) {
+		this.listen.setText(TuxGuitar.getProperty(name));
+		this.listen.setVisible(true);
 	}
 
 	private String atTheCaret(String shown) {

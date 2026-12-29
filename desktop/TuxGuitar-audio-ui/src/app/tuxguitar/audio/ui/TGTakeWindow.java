@@ -33,8 +33,16 @@ abstract class TGTakeWindow implements TGEventListener {
 		this.take = take;
 		if (this.isClosed()) {
 			this.open();
+			this.refreshToFit();
+		} else {
+			this.refresh();
 		}
+	}
+
+	// read again, the window made as wide as what it then says
+	protected void refreshToFit() {
 		this.refresh();
+		this.window.pack();
 	}
 
 	private boolean isClosed() {

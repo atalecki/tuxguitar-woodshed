@@ -3,9 +3,11 @@ package app.tuxguitar.audio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntConsumer;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
@@ -24,14 +26,17 @@ import app.tuxguitar.editor.action.track.TGRemoveTrackAction;
 import app.tuxguitar.editor.undo.TGUndoableEdit;
 import app.tuxguitar.editor.undo.TGUndoableManager;
 import app.tuxguitar.editor.undo.impl.track.TGUndoableAddTrackController;
+import app.tuxguitar.player.base.MidiPlayerMode;
 import app.tuxguitar.song.models.TGAudioInput;
+import app.tuxguitar.song.models.TGDuration;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.util.TGContext;
 
 /**
  * Record, pressed, on a song of one guitar track: what it sets up before it records, and what it leaves. The recording
  * itself is a double that notes where it starts and the armed tracks with their input channel ("records from 960 on 2:1"
- * is track 2, input channel 1), and makes as many takes as the test says; what is scored is noted too. The device is
+ * is track 2, input channel 1), and makes as many takes on each as the test says; the take shown is noted, and what is
+ * scored ("scores 2 from 1": track 2, from its take 1). The device is
  * "Scarlett", with two inputs unless the test says otherwise.
  */
 class TestRecordStart {
@@ -60,6 +65,7 @@ class TestRecordStart {
 			this.log.add("asks " + device + " x" + channels);
 			this.answer = chosen;
 		});
+		this.start.setTakeShown((track, take) -> this.log.add("shows take " + take + " of " + track));
 		this.start.setKeeper(input -> this.log.add("keeps " + input.getDevice() + ":" + input.getChannel()));
 	}
 
@@ -97,8 +103,13 @@ class TestRecordStart {
 			StringBuilder on = new StringBuilder();
 			test.session.getArmedTracks(test.fixture.song).forEach(track -> on.append(" " + track.getNumber() + ":" + test.input(track)));
 			test.log.add("records from " + context.getAttribute(TGRecordAction.ATTRIBUTE_START) + " on" + on);
-			context.setAttribute(TGRecordAction.ATTRIBUTE_TAKES, test.takes);
-			context.setAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES, Map.of("takes from", 7));
+			Map<TGTrack, Integer> firstTakes = new LinkedHashMap<TGTrack, Integer>();
+			test.session.getArmedTracks(test.fixture.song).forEach(track -> {
+				firstTakes.put(track, track.getNextTakeNumber());
+				test.record(track, test.takes);
+			});
+			context.setAttribute(TGRecordAction.ATTRIBUTE_TAKES, test.takes * firstTakes.size());
+			context.setAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES, firstTakes);
 		}
 	}
 
@@ -108,12 +119,21 @@ class TestRecordStart {
 		}
 
 		protected void processAction(TGActionContext context) {
-			TestRecordStart.this.log.add("scores " + context.getAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES));
+			Map<TGTrack, Integer> firstTakes = context.getAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES);
+			TestRecordStart.this.log.add("scores " + firstTakes.entrySet().stream().map(first -> first.getKey().getNumber() + " from " + first.getValue()).collect(Collectors.joining(", ")));
 		}
 	}
 
 	private int input(TGTrack track) {
 		return this.fixture.songManager.getChannel(this.fixture.song, track.getChannelId()).getAudioInput().getChannel(0);
+	}
+
+	// takes on the track over the whole song, as a recording leaves them
+	private void record(TGTrack track, int takes) {
+		TGTimeline timeline = new TGTimeline(this.fixture.song, TGSongTime.play(this.fixture.song, new MidiPlayerMode(), TGDuration.QUARTER_TIME, Long.MAX_VALUE, 1), 44100);
+		for (int take = 0; take < takes; take++) {
+			TGTakes.record(track, new float[][] {new float[44100 * 2]}, timeline, 0, timeline.count() - 1, 0L);
+		}
 	}
 
 	private TGTrack audioTrack(int channel) {
@@ -142,7 +162,7 @@ class TestRecordStart {
 		String asked = this.press();
 		this.answer.accept(2);
 		this.finish();
-		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, keeps Scarlett:2, records from 960 on 2:2, scores {takes from=7} | 2 tracks", asked + " / " + this.told());
+		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, keeps Scarlett:2, records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", asked + " / " + this.told());
 	}
 
 	@Test
@@ -154,7 +174,7 @@ class TestRecordStart {
 	@Test
 	void theInputRememberedForTheDeviceIsNotAskedAgain() {
 		this.start.setRemembered(new TGRecordInput("Scarlett", 2));
-		assertEquals("records from 960 on 2:2, scores {takes from=7} | 2 tracks", this.press());
+		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
 	@Test
@@ -164,7 +184,7 @@ class TestRecordStart {
 		this.finish();
 		this.fixture.songManager.removeTrack(this.fixture.song, this.fixture.song.getTrack(1));
 		this.log.clear();
-		assertEquals("records from 960 on 2:2, scores {takes from=7} | 2 tracks", this.press());
+		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
 	@Test
@@ -179,20 +199,20 @@ class TestRecordStart {
 	@Test
 	void aDeviceWithOneInputIsNotAsked() {
 		this.channels = 1;
-		assertEquals("records from 960 on 2:1, scores {takes from=7} | 2 tracks", this.press());
+		assertEquals("records from 960 on 2:1, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
 	@Test
 	void theSongsAudioTrackIsArmedWithItsOwnInput() {
 		this.audioTrack(2);
-		assertEquals("records from 960 on 2:2, scores {takes from=7} | 2 tracks", this.press());
+		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
 	@Test
 	void anArmedTrackIsLeftAsItIs() {
 		this.audioTrack(1);
 		this.session.arm(this.audioTrack(2));
-		assertEquals("records from 960 on 3:2, scores {takes from=7} | 3 tracks", this.press());
+		assertEquals("records from 960 on 3:2, shows take 1 of 3, scores 3 from 1 | 3 tracks", this.press());
 	}
 
 	@Test
@@ -204,11 +224,32 @@ class TestRecordStart {
 		assertEquals("asks Scarlett x2, keeps Scarlett:2, records from 960 on 2:2 | 1 tracks", this.told());
 	}
 
+	// Play looped, each pass a take. A recording without one keeps the song's own audio track, and shows no older take
 	@Test
-	void aRecordingWithoutATakeKeepsTheSongsOwnAudioTrack() {
+	void ofSeveralTakesTheNewestIsShownAndOfNoneNone() {
+		this.takes = 3;
+		this.record(this.audioTrack(1), 2);
+		this.press();
 		this.takes = 0;
+		assertEquals("records from 960 on 2:1, shows take 5 of 2, scores 2 from 3, records from 960 on 2:1, scores 2 from 6 | 2 tracks", this.press());
+	}
+
+	@Test
+	void ofSeveralArmedTracksTheFirstIsShown() {
+		List.of(1, 2).forEach(channel -> this.session.arm(this.audioTrack(channel)));
+		assertEquals("records from 960 on 2:1 3:2, shows take 1 of 2, scores 2 from 1, 3 from 1 | 3 tracks", this.press());
+	}
+
+	// the action refused in the end (the device gone meanwhile): it says nothing of takes
+	@Test
+	void aRecordingThatDidNotRunShowsNothing() {
 		this.audioTrack(1);
-		assertEquals("records from 960 on 2:1, scores {takes from=7} | 2 tracks", this.press());
+		this.fixture.map(new TGActionBase(this.fixture.context, TGRecordAction.NAME) {
+			protected void processAction(TGActionContext context) {
+				TestRecordStart.this.log.add("records nothing");
+			}
+		}, new TGScoreRecordingAction(this.fixture.context));
+		assertEquals("records nothing | 2 tracks", this.press());
 	}
 
 	// a track that could not be added is not recorded on, nor undone: the last edit before stays
@@ -235,9 +276,9 @@ class TestRecordStart {
 		this.start.press(960);
 		this.start.press(1920);
 		String once = this.press();
-		assertEquals("records from 960 on 2:1, scores {takes from=7} | 2 tracks", once);
+		assertEquals("records from 960 on 2:1, shows take 1 of 2, scores 2 from 1 | 2 tracks", once);
 		this.log.clear();
-		assertEquals("records from 960 on 2:1, scores {takes from=7} | 2 tracks", this.press());
+		assertEquals("records from 960 on 2:1, shows take 2 of 2, scores 2 from 2 | 2 tracks", this.press());
 	}
 
 	// refused, nothing is asked or set up, and the status line says why

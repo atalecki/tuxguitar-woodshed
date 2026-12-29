@@ -1,7 +1,10 @@
 package app.tuxguitar.audio;
 
+import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
@@ -17,13 +20,14 @@ import app.tuxguitar.editor.action.TGActionBase;
 import app.tuxguitar.editor.action.TGActionProcessor;
 import app.tuxguitar.editor.action.edit.TGUndoAction;
 import app.tuxguitar.song.models.TGSong;
+import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.thread.TGThreadManager;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
- * Record, pressed: it sets up what is missing, records, and scores the takes made (TGScoreRecordingAction: nothing with
+ * Record, pressed: it sets up what is missing, records, shows the take made (setTakeShown), and scores the takes made (TGScoreRecordingAction: nothing with
  * scoring my takes off). With no track armed it arms the song's audio track (TGRecordTrack), or adds one and arms it, on
  * the input channel chosen for the input device: asked the first time (TGRecordInputQuestion) unless the device has only
  * one, then remembered. A track it added goes again when the recording makes no take. Refused (TGRecordRefusal.ofPress),
@@ -45,6 +49,9 @@ public final class TGRecordStart {
 	private volatile TGRecordInputQuestion question = (device, channels, chosen) -> chosen.accept(1);
 	private volatile TGRecordInput remembered = TGRecordInput.NONE;
 	private volatile Consumer<TGRecordInput> keeper = input -> {
+	};
+
+	private volatile BiConsumer<Integer, Integer> takeShown = (track, take) -> {
 	};
 
 	TGRecordStart(TGContext context, Supplier<TGRecordConditions> conditions, Supplier<String> device, Consumer<Runnable> thread) {
@@ -71,6 +78,12 @@ public final class TGRecordStart {
 	// told each input channel chosen, to keep it
 	public void setKeeper(Consumer<TGRecordInput> keeper) {
 		this.keeper = keeper;
+	}
+
+	// told the audio track and the newest take a recording made on it, by numbers, to show them: of several armed tracks,
+	// the first with a take. Not told of a recording that made none
+	public void setTakeShown(BiConsumer<Integer, Integer> takeShown) {
+		this.takeShown = takeShown;
 	}
 
 	// records from the tick
@@ -127,13 +140,13 @@ public final class TGRecordStart {
 	private void record(long from, OptionalInt channel) {
 		if (!channel.isPresent()) {
 			this.armATrack();
-			this.score(this.record(from));
+			this.showAndScore(this.record(from));
 		} else if (this.addTrack(channel.getAsInt())) {
 			TGActionContext recorded = this.record(from);
 			if (madeNoTake(recorded)) {
 				new TGActionProcessor(this.context, TGUndoAction.NAME).processOnCurrentThread();
 			} else {
-				this.score(recorded);
+				this.showAndScore(recorded);
 			}
 		}
 	}
@@ -142,9 +155,16 @@ public final class TGRecordStart {
 		return this.run(TGRecordAction.NAME, TGRecordAction.ATTRIBUTE_START, from);
 	}
 
-	private void score(TGActionContext recorded) {
-		Object firstTakes = recorded.getAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES);
+	private void showAndScore(TGActionContext recorded) {
+		Map<TGTrack, Integer> firstTakes = recorded.getAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES);
+		Optional.ofNullable(firstTakes).ifPresent(this::showTake);
 		this.run(TGScoreRecordingAction.NAME, TGRecordAction.ATTRIBUTE_FIRST_TAKES, firstTakes);
+	}
+
+	// the newest take of the first track that has one of the recording: numbered from its first take on
+	private void showTake(Map<TGTrack, Integer> firstTakes) {
+		firstTakes.keySet().stream().filter(track -> track.getNextTakeNumber() > firstTakes.get(track)).findFirst()
+			.ifPresent(track -> this.takeShown.accept(track.getNumber(), track.getNextTakeNumber() - 1));
 	}
 
 	private void armATrack() {
