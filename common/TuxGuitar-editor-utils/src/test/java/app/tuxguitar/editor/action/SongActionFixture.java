@@ -78,6 +78,18 @@ public class SongActionFixture {
 		return newContext;
 	}
 
+	// an action run by its name alone, not on the fixture's context, is given one of its own, as the app gives it: the
+	// document's song, its first track
+	public void giveContexts() {
+		TGActionManager.getInstance(context).setActionContextFactory(() -> {
+			TGSong now = TGDocumentManager.getInstance(context).getSong();
+			TGActionContext given = newActionContext();
+			given.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG, now);
+			given.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, now.getTrack(0));
+			return given;
+		});
+	}
+
 	public void execute(TGActionBase action) {
 		execute(action, actionContext);
 	}

@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.function.Consumer;
 
-import app.tuxguitar.audio.TGAudioSession;
+import app.tuxguitar.audio.TGSessionRecording;
 import app.tuxguitar.audio.TGTimeline;
 import app.tuxguitar.audio.action.TGPractiseAction;
 import app.tuxguitar.editor.action.TGActionBase;
@@ -47,10 +47,10 @@ public class ClickUp {
 		this.ladder = this.world.start(() -> this.withCourse(TGClickUpLadder.of(this.settings, this.world.song())));
 	}
 
-	// the ladder, once its course recording the tracks armed is made (adapting, refused with none)
+	// the ladder, once its course recording the tracks a session records is made (adapting, refused with none)
 	private TGClickUpLadder withCourse(TGClickUpLadder ladder) throws TGPracticeRefusal {
-		int armed = TGAudioSession.getInstance(this.world.fixture().context).getArmedTracks(this.world.song()).size();
-		this.course = ladder.course(MidiPlayer.getInstance(this.world.fixture().context).getCountDown()::clicks, armed);
+		int recorded = TGSessionRecording.tracks(this.world.fixture().context, this.world.song()).size();
+		this.course = ladder.course(MidiPlayer.getInstance(this.world.fixture().context).getCountDown()::clicks, recorded);
 		return ladder;
 	}
 

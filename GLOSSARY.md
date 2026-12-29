@@ -15,8 +15,12 @@ What one **Recording**, or one loop pass of it, leaves in the song.
 _Avoid_: Recording, clip, audio file
 
 **Armed track**:
-An audio track that the next **Recording** goes into.
+An audio track that the next **Recording** or **Recorded session** goes into.
 _Avoid_: Record-enabled track, active track
+
+**Recorded session**:
+A practice session whose every pass is recorded and scored, because the player chose so before starting it.
+_Avoid_: Armed session, scored practice
 
 **Score**:
 How closely a **Take** matches the tab, from 0 to 100.

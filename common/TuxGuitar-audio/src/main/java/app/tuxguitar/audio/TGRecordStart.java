@@ -99,6 +99,23 @@ public final class TGRecordStart {
 		}
 	}
 
+	// goes on, on a thread of its own, once a track is armed to record on, set up as Record does: for a practice session
+	// that records. The input not chosen, or the track not added, it does not go on. Called where the song is edited
+	public void withATrack(Runnable then) {
+		if (this.lacksATrack()) {
+			this.chooseInput(channel -> this.thread.accept(() -> {
+				if (this.addTrack(channel)) {
+					then.run();
+				}
+			}));
+		} else {
+			this.thread.accept(() -> {
+				this.armATrack();
+				then.run();
+			});
+		}
+	}
+
 	private TGSong song() {
 		return TGDocumentManager.getInstance(this.context).getSong();
 	}

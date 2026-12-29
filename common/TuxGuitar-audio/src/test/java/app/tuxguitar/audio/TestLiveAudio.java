@@ -32,6 +32,7 @@ import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.TuxGuitarMessages;
 import app.tuxguitar.editor.action.SongActionFixture;
+import app.tuxguitar.editor.action.transport.TGSessionRecordingChoice;
 import app.tuxguitar.editor.action.transport.TGTransportPractiseAction;
 import app.tuxguitar.midi.synth.TGSynthChannel;
 import app.tuxguitar.midi.synth.TGDefaultSource;
@@ -519,17 +520,17 @@ class TestLiveAudio {
 		assertEquals("true true 1", (TGSynthManager.getInstance(this.fixture.context).findMidiProcessorFactory(TGSynthChannel.TAKES) != null) + " " + refused + " " + outputs);
 	}
 
-	// what an app installs checks the start of a practice session with a track armed (TGSessionStart): here, with no
+	// what an app installs checks the start of a practice session to be recorded (TGSessionStart): here, with no
 	// device open, it is refused, saying why
 	@Test
-	void installedAPracticeStartWithATrackArmedIsChecked() {
-		this.session.arm(this.fixture.songManager.addAudioTrack(this.fixture.song, TGAudioInput.mono(1)));
+	void installedAPracticeStartToBeRecordedIsChecked() {
+		TGSessionRecordingChoice.getInstance(this.fixture.context).choose(true);
 		TGTakeScoring.getInstance(this.fixture.context).setDetector((samples, sampleRate) -> new ArrayList<>());
 		TGActionException refused = assertThrows(TGActionException.class, () -> TuxGuitarMessages.english(() -> {
 			TGActionManager.getInstance(this.fixture.context).intercept(TGTransportPractiseAction.NAME, this.fixture.actionContext);
 			return null;
 		}));
-		assertTrue(refused.getMessage().startsWith("Interleaved practice records the armed tracks, but there is no audio device"), refused.getMessage());
+		assertTrue(refused.getMessage().startsWith("Interleaved practice cannot record this session: there is no audio device"), refused.getMessage());
 	}
 
 	// the port closed, its synthesizer plays through the device no more

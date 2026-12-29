@@ -78,21 +78,15 @@ public class TestClickUpAdapting {
 	}
 
 	@Test
-	public void adaptingNeedsATrackArmedToRecordFrom() {
+	public void adaptingNeedsTheSessionRecorded() {
 		settings.setAdapting(true);
-		assertEquals("Adapt to my scores needs a track armed to record from. | accepted | accepted", course(0) + " | " + course(1) + " | " + course(2));
-	}
-
-	// what the Click-Up panel asks before it offers "Adapt to my scores": the course's own rule
-	@Test
-	public void onlyAPlayRecordingATrackCanAdapt() {
-		assertEquals("false true true", TGClickUpLadder.canAdapt(0) + " " + TGClickUpLadder.canAdapt(1) + " " + TGClickUpLadder.canAdapt(2));
+		assertEquals("Adapt to my scores needs Record and score this session turned on. | accepted | accepted", course(0) + " | " + course(1) + " | " + course(2));
 	}
 
 	@Test
 	public void theRefusalIsSaidAsTheLanguageSaysIt() {
 		settings.setAdapting(true);
-		assertEquals("Anpassen braucht eine Spur.", PracticeRefusals.outcome(java.util.Map.of("transport.click-up.refusal.adapt-unarmed", "Anpassen braucht eine Spur."),
+		assertEquals("Anpassen braucht die Aufnahme.", PracticeRefusals.outcome(java.util.Map.of("transport.click-up.refusal.adapt-unrecorded", "Anpassen braucht die Aufnahme."),
 			() -> TGClickUpLadder.of(settings, song).course(CLICKS, 0)));
 	}
 

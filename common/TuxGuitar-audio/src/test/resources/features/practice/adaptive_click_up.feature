@@ -1,12 +1,12 @@
 @practice-workflow @click-up @adaptive-click-up
 Feature: Adaptive click-up
   To climb the tempo ladder no faster than I can play it, I want interleaved click-up to listen to my takes. With "Adapt
-  to my scores" on and a track armed before Start, every pass is scored as in any session that records, and a step
+  to my scores" and "Record and score this session" on, every pass is scored as in any session that records, and a step
   whose pass falls below my score to go on is played again, the same sections at the same tempo, until it makes it;
   then the ladder goes on as written. After so many misses in a row the next try plays the same sections one rung
   slower, and making it there takes me straight back up to the step I was stuck on. After each step the player waits
   in silence until its score is in, then plays the next step, or the same one again, after its Count In. With "Adapt
-  to my scores" off, interleaved click-up is as it was, a track armed or not.
+  to my scores" off, interleaved click-up is as it was, recorded or not.
 
   # measures 1 to 2 from 50% to 100% by 25%: the rungs 50%, 75% and 100%, the steps 1@50%, 1@75%, 1@100%, 1-2@50%,
   # 2@75%, 1-2@100%. "My passes scoring": what each pass scores, in the order played, "-" for a pass with nothing to
@@ -20,6 +20,7 @@ Feature: Adaptive click-up
     And I have set the audio device to "Test Interface"
     And the note detector is the Test Detector
     And I have added an audio track recording input channel 1
+    And I have turned on "Record and score this session"
 
   # The settings
 
@@ -50,14 +51,17 @@ Feature: Adaptive click-up
     When I start interleaved click-up of measures over measures 1 to 2, from 50% to 100% by 25%
     Then starting is accepted
 
-  Scenario: adapting with no track armed is refused, saying why
+  Scenario: adapting without "Record and score this session" is refused, a track armed or not, saying why
+    Given I have turned off "Record and score this session"
+    And I have armed track 2
     When I start interleaved click-up of measures over measures 1 to 2, from 50% to 100% by 25%, adapting to my scores with a score to go on of 90 and 3 misses before a slower try
-    Then starting is refused, saying "Adapt to my scores needs a track armed to record from."
+    Then starting is refused, saying "Adapt to my scores needs Record and score this session turned on."
 
   Scenario: the refusal is said as the language TuxGuitar shows says it
-    Given TuxGuitar's language says "Anpassen braucht eine scharf geschaltete Spur." for the message "transport.click-up.refusal.adapt-unarmed"
+    Given TuxGuitar's language says "Anpassen braucht die Aufnahme der Sitzung." for the message "transport.click-up.refusal.adapt-unrecorded"
+    And I have turned off "Record and score this session"
     When I start interleaved click-up of measures over measures 1 to 2, from 50% to 100% by 25%, adapting to my scores with a score to go on of 90 and 3 misses before a slower try
-    Then starting is refused, saying "Anpassen braucht eine scharf geschaltete Spur."
+    Then starting is refused, saying "Anpassen braucht die Aufnahme der Sitzung."
 
   # The tries, each decided on the scores of the step just played. Here 2 misses in a row bring a slower try.
 
@@ -161,11 +165,12 @@ Feature: Adaptive click-up
     Then the output holds 3 steps, measures "1, 1, 1" at 50%, 50% and 100%
     And the practice history's scores read "m1: 100, 100, 75"
 
-  Scenario Outline: practising an adaptive click-up with no track armed is refused at Start, saying why (<how>)
-    Given I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
+  Scenario Outline: practising an adaptive click-up without "Record and score this session" is refused at Start, saying why (<how>)
+    Given I have turned off "Record and score this session"
+    And I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50%
     And I have turned interleaved click-up's "Adapt to my scores" on
     When I try to practise interleaved click-up <how>
-    Then starting is refused, saying "Adapt to my scores needs a track armed to record from."
+    Then starting is refused, saying "Adapt to my scores needs Record and score this session turned on."
     And interleaved click-up has not started
 
     Examples:

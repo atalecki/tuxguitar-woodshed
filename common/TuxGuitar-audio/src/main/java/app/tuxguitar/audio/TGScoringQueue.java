@@ -78,8 +78,8 @@ public final class TGScoringQueue {
 		this.sessionShown.accept(summary);
 	}
 
-	// runs where the song is edited (a live recording hands its passes over so)
-	void onSongThread(Runnable runnable) {
+	// runs where the song is edited (a live recording hands its passes over so, a practice session's start asks so)
+	public void onSongThread(Runnable runnable) {
 		this.song.execute(runnable);
 	}
 
@@ -112,6 +112,21 @@ public final class TGScoringQueue {
 			}
 			String reason = refusal;
 			this.song.execute(() -> told.accept(reason));
+		});
+	}
+
+	// the note detector got ready through the install check, by the worker, for what needs it whether or not scoring my
+	// takes is on (a practice session that records); then told, where the song is edited, that it is ready, or why it was
+	// refused; its download declined, nothing is told
+	public void prepareDetector(Runnable ready, Consumer<String> refused) {
+		this.worker.execute(() -> {
+			try {
+				if (TGTakeScoring.getInstance(this.context).prepareDetector()) {
+					this.song.execute(ready);
+				}
+			} catch (TGScoringRefusal refusal) {
+				this.song.execute(() -> refused.accept(refusal.getMessage()));
+			}
 		});
 	}
 

@@ -6,6 +6,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.ObjDoubleConsumer;
@@ -65,10 +66,15 @@ public final class TGTakeScoring {
 	// on or off, either way
 	public void turnOn() throws TGScoringRefusal {
 		try {
-			this.on = (this.detector != null || this.installed());
+			this.on = this.prepareDetector();
 		} finally {
 			this.remember();
 		}
+	}
+
+	// whether there is a note detector, got as turning on gets it (offered, downloaded); scoring my takes stays as it is
+	public boolean prepareDetector() throws TGScoringRefusal {
+		return (this.detector != null || this.installed());
 	}
 
 	public void turnOff() {
@@ -180,18 +186,25 @@ public final class TGTakeScoring {
 		return tracks;
 	}
 
-	// the tab track to score against, given to the answer: the only one, at once, without asking; of several, the one I
-	// choose (nothing follows when I decline), the one I chose last offered first (else the first); refused when there is
-	// none
-	public void chooseTabTrack(TGSong song, TGScoringAnswer answer) throws TGScoringRefusal {
+	// the song's tab track when it has one only, none when it has several to choose from; refused when it has none
+	public static Optional<TGTrack> onlyTabTrack(TGSong song) throws TGScoringRefusal {
 		List<TGTrack> tracks = tabTracks(song);
 		if (tracks.isEmpty()) {
 			throw TGScoringRefusal.of(TGScoringRefusal.NO_TAB_TRACK);
 		}
-		if (tracks.size() == 1) {
-			answer.chosen(tracks.get(0));
+		return (tracks.size() == 1 ? Optional.of(tracks.get(0)) : Optional.empty());
+	}
+
+	// the tab track to score against, given to the answer: the only one, at once, without asking; of several, the one I
+	// choose (nothing follows when I decline), the one I chose last offered first (else the first); refused when there is
+	// none
+	public void chooseTabTrack(TGSong song, TGScoringAnswer answer) throws TGScoringRefusal {
+		Optional<TGTrack> only = onlyTabTrack(song);
+		if (only.isPresent()) {
+			answer.chosen(only.get());
 			return;
 		}
+		List<TGTrack> tracks = tabTracks(song);
 		this.question.ask(tracks, (tracks.contains(this.chosenLast) ? this.chosenLast : tracks.get(0)), chosen -> {
 			this.chosenLast = chosen;
 			answer.chosen(chosen);

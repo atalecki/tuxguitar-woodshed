@@ -12,6 +12,7 @@ import app.tuxguitar.audio.scoring.TGScoredTake;
 import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentContextAttributes;
+import app.tuxguitar.editor.action.transport.TGSessionRecordingChoice;
 import app.tuxguitar.practice.TGPassScore;
 import app.tuxguitar.practice.TGPracticeAdapting;
 import app.tuxguitar.practice.TGPracticeCourse;
@@ -26,8 +27,8 @@ import app.tuxguitar.util.TGMessagesManager;
 import app.tuxguitar.util.log.TGLog;
 
 /**
- * A practice session that records, with a track armed before Start (README, Session takes): it needs a note detector
- * (refusal), and scores against the tab track asked once at Start. The passes it plays are recorded into the session's
+ * A practice session that records, with "Record and score this session" on (README, Session takes): it needs a note
+ * detector (refusal), and scores against the tab track asked once at Start. The passes it plays are recorded into the session's
  * takes (TGSessionTakes, apart from the song: practising makes no undo step), each prepared as it is made and scored by
  * the scoring queue, its scored measures going into the practice history and its result into the session's takes, its
  * score told the app as the last of the session it follows (TGPracticeUnderWay); when the session ends, once every pass is scored, the song keeps
@@ -43,7 +44,6 @@ public final class TGSessionRecording {
 	private static final TGLog LOG = TGLog.get(TGSessionRecording.class);
 
 	// {0} the practice mode's name
-	static final String DETECTOR_MISSING = "audio.session.refusal.detector-missing";
 	static final String DETECTOR_UNSUPPORTED = "audio.session.refusal.detector-unsupported";
 
 	private final TGContext context;
@@ -67,14 +67,20 @@ public final class TGSessionRecording {
 		this.course = course;
 	}
 
-	// why a session of the mode (its name) that records cannot start: the note detector is not installed, or not
-	// available on this computer, as TuxGuitar's language says it; null when it can (a note detector given, or installed
-	// on a computer it runs on). Nothing is offered or downloaded
+	// why a session of the mode (its name) that records cannot start: the note detector is not available on this
+	// computer, as TuxGuitar's language says it; null when it can (one given, or a computer it runs on, where it can be
+	// installed). Nothing is offered or downloaded
 	public static String refusal(TGTakeScoring scoring, String mode) {
-		if (scoring.isReady()) {
+		if (scoring.isReady() || scoring.isAvailable()) {
 			return null;
 		}
-		return TGMessagesManager.getProperty(scoring.isAvailable() ? DETECTOR_MISSING : DETECTOR_UNSUPPORTED, new Object[] {mode});
+		return TGMessagesManager.getProperty(DETECTOR_UNSUPPORTED, new Object[] {mode});
+	}
+
+	// the tracks a practice session of the song records: the armed ones, with "Record and score this session" on; none
+	// with it off, whatever is armed (Record leaves its track armed)
+	public static List<TGTrack> tracks(TGContext context, TGSong song) {
+		return (TGSessionRecordingChoice.getInstance(context).isOn() ? TGAudioSession.getInstance(context).getArmedTracks(song) : Collections.emptyList());
 	}
 
 	// the passes the timeline played (the session's, as far as it played), recorded on the armed tracks from the

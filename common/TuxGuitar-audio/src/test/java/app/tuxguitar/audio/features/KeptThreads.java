@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 import app.tuxguitar.thread.TGThreadHandler;
@@ -41,6 +42,13 @@ final class KeptThreads implements TGThreadHandler {
 		this.started.clear();
 		threads.forEach(Thread::start);
 		return threads;
+	}
+
+	// runs those kept here, one after the other, and those they start, as long as the condition holds
+	void runHereWhile(BooleanSupplier condition) {
+		while (condition.getAsBoolean() && !this.isEmpty()) {
+			this.started.remove(0).run();
+		}
 	}
 
 	// the player's start, here: what it started, then the loop that handed on (it waits for the synthesizer to be ready,

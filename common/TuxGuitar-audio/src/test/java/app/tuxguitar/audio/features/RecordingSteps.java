@@ -17,6 +17,7 @@ import app.tuxguitar.audio.action.TGDisarmTrackAction;
 import app.tuxguitar.audio.action.TGRecordAction;
 import app.tuxguitar.audio.action.TGScoreRecordingAction;
 import app.tuxguitar.editor.action.TGActionBase;
+import app.tuxguitar.editor.action.transport.TGSessionRecordingChoice;
 import app.tuxguitar.audio.action.TGSetPunchRangeAction;
 import app.tuxguitar.audio.undo.TGUndoableRecordingController;
 import app.tuxguitar.document.TGDocumentContextAttributes;
@@ -102,6 +103,11 @@ public class RecordingSteps {
 	void runArm(int number) {
 		world.fixture().actionContext.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, world.track(number));
 		world.execute(new TGArmTrackAction(world.fixture().context));
+	}
+
+	@Given("I have turned {word} \"Record and score this session\"")
+	public void turnSessionRecording(String on) {
+		TGSessionRecordingChoice.getInstance(world.fixture().context).choose(on.equals("on"));
 	}
 
 	@Then("track {int} is armed")

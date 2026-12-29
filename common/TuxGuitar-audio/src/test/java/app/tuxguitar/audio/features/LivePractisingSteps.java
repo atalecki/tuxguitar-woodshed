@@ -183,9 +183,11 @@ public class LivePractisingSteps {
 		player.closeChannels();
 	}
 
-	// started as the starting does: the player, once it plays, starts here (a start refused or declined plays nothing)
+	// started as the starting does, a start that waits going on here (TGSessionStart): the player, once it plays, starts
+	// here (a start refused or declined plays nothing)
 	private void start(Runnable starting) {
 		starting.run();
+		world.threads().runHereWhile(() -> !player().isRunning());
 		if (player().isRunning()) {
 			world.threads().runStartHere();
 		}
