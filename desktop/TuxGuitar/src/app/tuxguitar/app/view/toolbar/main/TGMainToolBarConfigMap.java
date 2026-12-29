@@ -743,6 +743,7 @@ public class TGMainToolBarConfigMap {
 				return isRunning ? "transport.pause": "transport.start";
 			}
 		});
+		registerButton("transport.record", TGRecordItemUpdater.ACTION, TGIconManager.TRANSPORT_ICON_RECORD, new TGRecordItemUpdater());
 		registerButton("transport.stop", TGTransportStopAction.NAME, TGIconManager.TRANSPORT_ICON_STOP,
 				new TGMainToolBarItemUpdater() {
 					// also a paused practice session, which Stop ends

@@ -18,7 +18,11 @@ public class TGAddAudioTrackAction extends TGActionBase {
 	public static final String ATTRIBUTE_INPUT_CHANNEL = "inputChannel";
 
 	public TGAddAudioTrackAction(TGContext context) {
-		super(context, NAME);
+		this(context, NAME);
+	}
+
+	TGAddAudioTrackAction(TGContext context, String name) {
+		super(context, name);
 	}
 
 	protected void processAction(TGActionContext context) {

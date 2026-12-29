@@ -21,6 +21,11 @@ public abstract class TGToolItemPlugin implements TGPlugin{
 		return true;
 	}
 
+	// whether what the item does is under way (a button of it shows so); never, unless a tool says
+	protected boolean isActive(TGContext context) {
+		return false;
+	}
+
 	public void connect(TGContext context) throws TGPluginException {
 		if( this.hasNoTool() ) {
 			pluginStep(() -> this.addTool(context));
@@ -44,7 +49,7 @@ public abstract class TGToolItemPlugin implements TGPlugin{
 	private void addTool(TGContext context) throws Throwable {
 		String name = getItemName();
 
-		this.tool = new TGCustomTool(name, name, () -> isEnabled(context));
+		this.tool = new TGCustomTool(name, name, () -> isEnabled(context), () -> isActive(context));
 		this.toolAction = new TGCustomToolAction(context, this.tool.getName());
 
 		TuxGuitar.getInstance().getActionManager().mapAction(this.tool.getAction(), this.toolAction);

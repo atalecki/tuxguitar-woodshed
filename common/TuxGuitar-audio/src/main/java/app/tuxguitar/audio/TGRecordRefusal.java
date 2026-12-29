@@ -7,7 +7,7 @@ import app.tuxguitar.util.TGMessagesManager;
 
 /**
  * Why Record, pressed, cannot start a recording: a practice session is under way, no track is armed, the MIDI Port is
- * not the TuxGuitar Synthesizer, or there is no live audio device: each a cause that holds, or not, in what Record needs as it is (TGRecordConditions).
+ * not the TuxGuitar Synthesizer, there is no live audio device, or it has no input: each a cause that holds, or not, in what Record needs as it is (TGRecordConditions).
  * The log reads it in English (toString); the user is told what to do about it in TuxGuitar's language (say), on the
  * app's status line (TGStatusHint).
  */
@@ -17,7 +17,8 @@ public enum TGRecordRefusal {
 	PRACTICE("a practice session is under way", "transport.practice.refusal.record", now -> now.getPractice() != null),
 	NO_ARMED_TRACK("no track is armed", "audio.record.refusal.no-armed-track", now -> !now.isArmed()),
 	MIDI_PORT("the MIDI port is not the TuxGuitar Synthesizer", "audio.record.refusal.midi-port", now -> !now.isSynthesizerPort()),
-	NO_DEVICE("no live audio device", "audio.record.refusal.no-device", now -> !now.hasDevice());
+	NO_DEVICE("no live audio device", "audio.record.refusal.no-device", now -> !now.hasDevice()),
+	NO_INPUT("the audio device has no input", "audio.record.refusal.no-input", now -> now.hasDevice() && !now.hasInput());
 
 	private final String english;
 	// what the user is told, its message
@@ -32,7 +33,16 @@ public enum TGRecordRefusal {
 
 	// why a recording cannot start, the first that holds; null when it can
 	public static TGRecordRefusal of(TGRecordConditions now) {
-		return Arrays.stream(values()).filter(refusal -> refusal.holds(now)).findFirst().orElse(null);
+		return first(now, refusal -> true);
+	}
+
+	// why Record, pressed, cannot start one: as above, but for no armed track, which it sets up itself (TGRecordStart)
+	public static TGRecordRefusal ofPress(TGRecordConditions now) {
+		return first(now, refusal -> refusal != NO_ARMED_TRACK);
+	}
+
+	private static TGRecordRefusal first(TGRecordConditions now, Predicate<TGRecordRefusal> asked) {
+		return Arrays.stream(values()).filter(asked).filter(refusal -> refusal.holds(now)).findFirst().orElse(null);
 	}
 
 	// whether its cause holds

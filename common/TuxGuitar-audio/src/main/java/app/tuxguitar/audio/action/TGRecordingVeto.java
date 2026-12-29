@@ -40,7 +40,7 @@ public final class TGRecordingVeto implements TGActionInterceptor {
 	private TGRecordingVeto(TGAudioSession session) {
 		this.session = session;
 		this.refuse(TGTransportModeAction.NAME, TGSetPunchRangeAction.NAME, TGArmTrackAction.NAME, TGDisarmTrackAction.NAME,
-			TGSetInputChannelsAction.NAME, TGAddAudioTrackAction.NAME, TGChooseTakeAction.NAME, TGDeleteTakeAction.NAME,
+			TGSetInputChannelsAction.NAME, TGAddAudioTrackAction.NAME, TGAddRecordTrackAction.NAME, TGChooseTakeAction.NAME, TGDeleteTakeAction.NAME,
 			TGRecordAction.NAME, TGMoveTrackUpAction.NAME, TGMoveTrackDownAction.NAME, TGCopySongFromAction.NAME);
 	}
 

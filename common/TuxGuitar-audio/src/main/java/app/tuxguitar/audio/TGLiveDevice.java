@@ -104,7 +104,7 @@ public final class TGLiveDevice implements TGAudioDevice, TGAudioCallback, AutoC
 		return (model != null ? model.getTransport() : STOPPED);
 	}
 
-	int getInputChannels() {
+	public int getInputChannels() {
 		return this.kept.length;
 	}
 

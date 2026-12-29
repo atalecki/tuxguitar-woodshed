@@ -38,7 +38,7 @@ public final class TGAudioStatus {
 		}
 		List<Meter> meters = session.getArmedTracks(TGDocumentManager.getInstance(context).getSong()).stream().map(track -> new Meter(track, session.getInputLevel(track))).collect(Collectors.toList());
 		boolean recording = session.isRecording();
-		return new TGAudioStatus(recording ? RECORDING : NOT_RECORDING, !recording && !meters.isEmpty() && TGPracticeUnderWay.getInstance(context).getCourse() == null, meters);
+		return new TGAudioStatus(recording ? RECORDING : NOT_RECORDING, !recording && TGPracticeUnderWay.getInstance(context).getCourse() == null, meters);
 	}
 
 	/**

@@ -12,6 +12,11 @@ public interface TGAudioDevice {
 
 	int getSampleRate();
 
+	// the input channels it can record from, numbered from 1 (one unless it says so)
+	default int getInputChannels() {
+		return 1;
+	}
+
 	// the input latency the device reports, which may be wrong (see the session's recording offset)
 	default int getInputLatency() {
 		return 0;

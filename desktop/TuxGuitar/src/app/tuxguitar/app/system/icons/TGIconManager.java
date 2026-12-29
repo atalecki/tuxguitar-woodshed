@@ -104,6 +104,8 @@ public class TGIconManager {
 	public static final String TRANSPORT_ICON_STOP = "transport_icon_stop.png";
 	public static final String TRANSPORT_ICON_PLAY = "transport_icon_play.png";
 	public static final String TRANSPORT_ICON_PAUSE = "transport_icon_pause.png";
+	public static final String TRANSPORT_ICON_RECORD = "transport_icon_record.png";
+	public static final String TRANSPORT_ICON_RECORDING = "transport_icon_recording.png";
 	public static final String TRANSPORT_TIME_COUNTER = "transport_time_counter.png";
 	public static final String TRANSPORT_METRONOME = "transport_metronome.png";
 	public static final String TRANSPORT_COUNT_IN = "transport_count_in.png";
@@ -362,6 +364,8 @@ public class TGIconManager {
 		loadIcon(TRANSPORT_ICON_STOP);
 		loadIcon(TRANSPORT_ICON_PLAY);
 		loadIcon(TRANSPORT_ICON_PAUSE);
+		loadIcon(TRANSPORT_ICON_RECORD);
+		loadIcon(TRANSPORT_ICON_RECORDING);
 		loadIcon(TRANSPORT_TIME_COUNTER);
 		loadIcon(TRANSPORT_METRONOME);
 		loadIcon(TRANSPORT_COUNT_IN);
