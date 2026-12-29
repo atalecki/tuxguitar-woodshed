@@ -31,6 +31,7 @@ public final class TestBackend implements TGAudioBackend {
 	// what is connected since it listed its devices last
 	private Runnable connected = () -> {
 	};
+	private boolean broken;
 
 	public TestBackend(TGAudioDevice input, int inputLatency, int outputLatency) {
 		this(input, () -> inputLatency, () -> outputLatency);
@@ -58,10 +59,19 @@ public final class TestBackend implements TGAudioBackend {
 		this.connected = () -> this.list(defaultInput, defaultOutput, devices);
 	}
 
-	// as PortAudio, whose streams are gone once it looks again
-	public void refresh() {
+	// looking again fails from now on
+	public void breakDown() {
+		this.broken = true;
+	}
+
+	// as PortAudio, whose streams are gone once it looks again, and its devices when that fails
+	public void refresh() throws TGAudioDeviceException {
 		if (this.stream != null && this.stream.isRunning()) {
 			throw new IllegalStateException("a stream is open");
+		}
+		if (this.broken) {
+			this.list(NONE, NONE);
+			throw new TGAudioDeviceException("Unanticipated host error");
 		}
 		this.connected.run();
 	}

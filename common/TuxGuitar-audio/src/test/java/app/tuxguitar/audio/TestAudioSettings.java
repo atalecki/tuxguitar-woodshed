@@ -129,8 +129,9 @@ class TestAudioSettings {
 	void withoutAHostApiTheDevicesToChooseFromAreThoseOfTheDefaultOne() {
 		TGAudioDeviceInfo mic = new TGAudioDeviceInfo(1, "Mic", "ASIO", 1, 0, 48000);
 		TestBackend inputOnly = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(1, TGAudioBackend.NONE, new TGAudioDeviceInfo(0, "Speakers", "MME", 0, 2, 44100), mic);
+		TestBackend apart = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(1, 0, new TGAudioDeviceInfo(0, "Speakers", "MME", 0, 2, 44100), mic);
 		TestBackend nothing = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(TGAudioBackend.NONE, TGAudioBackend.NONE);
-		assertEquals("MME [Mic, Headset] [Speakers, Headset] | ASIO [Mic] [] |  [] []", listed(this.backend) + " | " + listed(inputOnly) + " | " + listed(nothing));
+		assertEquals("MME [Mic, Headset] [Speakers, Headset] | ASIO [Mic] [] | MME [] [Speakers] |  [] []", listed(this.backend) + " | " + listed(inputOnly) + " | " + listed(apart) + " | " + listed(nothing));
 	}
 
 	private static String listed(TGAudioBackend backend) {

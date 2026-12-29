@@ -342,6 +342,16 @@ class TestLiveAudio {
 		assertEquals("none, missing Spark, true / Spark (MME), missing null, false", none + " / " + this.found());
 	}
 
+	// it says why in the log, and that there is no device now
+	@Test
+	void whenLookingAgainFailsThereIsNoDeviceAndTheLogSaysWhy() {
+		this.startBeforeTheSpark(HEADSET);
+		this.backend.breakDown();
+		List<String> log = logged(this.audio::lookAgain);
+		assertTrue(log.stream().anyMatch(line -> line.startsWith("WARN audio devices could not be looked for again: Unanticipated host error")), log.toString());
+		assertEquals("none, missing Spark, true", this.found());
+	}
+
 	// with the input kept open, Record does not look: nothing stops sounding
 	@Test
 	void theInputIsLookedForOnlyWhileItIsMissing() {

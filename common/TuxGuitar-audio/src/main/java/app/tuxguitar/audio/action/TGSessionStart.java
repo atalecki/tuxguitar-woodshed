@@ -66,7 +66,7 @@ public final class TGSessionStart implements TGActionInterceptor {
 	private static final String ATTRIBUTE_TAB_TRACK = "session tab track";
 	// why the note detector could not be installed, for the start run again to be refused with
 	private static final String ATTRIBUTE_REFUSAL = "session refusal";
-	// that the audio devices were looked for again for this start (any value)
+	// that the audio devices were looked for again for this start (true)
 	private static final String ATTRIBUTE_LOOKED = "session devices looked for";
 	// the session's live recording, from the start until it has run
 	private static final String ATTRIBUTE_RECORDING = "session live recording";
@@ -115,7 +115,7 @@ public final class TGSessionStart implements TGActionInterceptor {
 	// whether the input to record from is missing and looked for now, once for a start, which runs again after: where the
 	// song is edited, as the app opens devices there
 	private boolean looksForDevices(TGActionContext context, Runnable then) {
-		boolean looked = context.getAttribute(ATTRIBUTE_LOOKED) != null;
+		boolean looked = Boolean.TRUE.equals(context.getAttribute(ATTRIBUTE_LOOKED));
 		context.removeAttribute(ATTRIBUTE_LOOKED);
 		TGLiveAudio audio = TGLiveAudio.getInstance(this.context);
 		if (looked || !audio.isWorthLooking()) {
