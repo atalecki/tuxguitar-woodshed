@@ -25,3 +25,17 @@ _Avoid_: Armed session, scored practice
 **Score**:
 How closely a **Take** matches the tab, from 0 to 100.
 _Avoid_: Using "score" alone for the written music; say tab or notation
+
+### Latency
+
+**Round trip**:
+How long after TuxGuitar plays a sound the player's answer to it arrives; a **Take** is placed earlier by it.
+_Avoid_: Using "latency" alone for the whole way; latency is what one part of it delays
+
+**Recording offset**:
+The correction to the **Round trip** for one combination of audio devices, made up of what their driver reports wrong.
+_Avoid_: Latency setting, delay, compensation
+
+**Calibration**:
+Measuring the **Recording offset** by playing clicks and timing their return on the input.
+_Avoid_: Latency test, sync, tuning
