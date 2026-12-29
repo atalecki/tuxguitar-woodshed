@@ -12,11 +12,9 @@ import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.view.main.TGWindow;
 import app.tuxguitar.app.view.util.TGDialogUtil;
 import app.tuxguitar.audio.TGAudioSession;
-import app.tuxguitar.audio.TGInputLevel;
 import app.tuxguitar.audio.TGInputMeters;
 import app.tuxguitar.audio.TGLiveAudio;
 import app.tuxguitar.audio.TGRecordInputQuestion;
-import app.tuxguitar.audio.TGTapMeter;
 import app.tuxguitar.ui.UIFactory;
 import app.tuxguitar.ui.layout.UITableLayout;
 import app.tuxguitar.ui.widget.UILabel;
@@ -35,7 +33,6 @@ final class TGRecordInputDialog implements TGRecordInputQuestion {
 
 	private static final long POLL_MILLISECONDS = 50;
 	private static final float METER_WIDTH = 220f;
-	private static final float METER_HEIGHT = 2 * TGMeterCanvas.BAR + 1f;
 
 	private final TGContext context;
 
@@ -100,10 +97,8 @@ final class TGRecordInputDialog implements TGRecordInputQuestion {
 			button.setText(name);
 			((UITableLayout) rows.getLayout()).set(button, channel, 1, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, false, false);
 			this.inputs.add(button);
-			TGInputLevel level = this.meters.getLevels().get(channel - 1);
-			TGTapMeter reader = new TGTapMeter(level.getTap(), level::getClipsSinceReset);
-			TGMeterCanvas meter = TGMeterCanvas.one(this.factory, TGApplication.getInstance(this.context).getApplication().getAppearance(), rows, channel, 2, METER_WIDTH, METER_HEIGHT, () -> this.select(button));
-			this.shown.add(() -> meter.show(reader.read(System.currentTimeMillis()), name));
+			TGInputMeter meter = new TGInputMeter(this.context, this.factory, rows, channel, 2, METER_WIDTH, this.meters.getLevels().get(channel - 1), () -> this.select(button));
+			this.shown.add(() -> meter.show(name));
 		}
 
 		private void select(UIRadioButton chosen) {
