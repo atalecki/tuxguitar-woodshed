@@ -41,8 +41,6 @@ public class TGAudioSettingsDialog {
 	private UIDropDownSelect<String> output;
 	private UISpinner inputChannels;
 	private UISpinner recordingOffset;
-	// OK pressed
-	private boolean chosen;
 
 	public TGAudioSettingsDialog(TGContext context) {
 		this.context = context;
@@ -117,16 +115,15 @@ public class TGAudioSettingsDialog {
 		return spinner;
 	}
 
+	// after OK the devices kept are open already, and stay as they are
 	private void closed() {
-		if (!this.chosen) {
-			this.audio.reopenKept();
-		}
+		this.audio.reopenKept();
 	}
 
+	// kept before the window closes: what it holds cannot be read after
 	private void choose() {
-		this.chosen = true;
-		this.dialog.dispose();
 		this.keep();
+		this.dialog.dispose();
 		TGAudioPlugin.showProblem(this.context);
 	}
 
