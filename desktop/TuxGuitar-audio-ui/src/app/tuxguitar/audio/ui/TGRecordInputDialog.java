@@ -121,7 +121,7 @@ final class TGRecordInputDialog implements TGRecordInputQuestion {
 		// this dialog closes, as its meters listen to the device the calibration opens again; then it asks anew
 		private void calibrate(IntConsumer chosen) {
 			this.dialog.dispose();
-			TGCalibrationDialog.open(this.context, TGWindow.getInstance(this.context).getWindow(), () -> this.askAgain(chosen));
+			TGCalibrationDialog.open(this.context, TGWindow.getInstance(this.context).getWindow(), used -> this.askAgain(chosen));
 		}
 
 		// unless the devices no longer open: a message says why

@@ -1,7 +1,9 @@
 package app.tuxguitar.audio.ui;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.ui.TGApplication;
@@ -41,8 +43,6 @@ public class TGAudioSettingsDialog {
 	private UIDropDownSelect<String> output;
 	private UISpinner inputChannels;
 	private UISpinner recordingOffset;
-	// OK pressed
-	private boolean chosen;
 
 	public TGAudioSettingsDialog(TGContext context) {
 		this.context = context;
@@ -64,13 +64,14 @@ public class TGAudioSettingsDialog {
 		this.output = this.select(4, "audio.settings.output", this.audio.getOutputs(settings.getHostApi()), settings.getOutput());
 		this.hostApi.addSelectionListener(event -> this.listDevices());
 		this.inputChannels = this.spinner(5, 2, "audio.settings.input-channels", 0, 64, settings.getInputChannels());
-		this.recordingOffset = this.spinner(6, 1, "audio.settings.recording-offset", -96000, 96000, this.audio.getRecordingOffset(settings));
+		this.recordingOffset = this.spinner(6, 1, "audio.settings.recording-offset", -96000, 96000, this.audio.getRecordingOffset(this.selected()));
 		this.input.addSelectionListener(event -> this.showOffset());
 		this.output.addSelectionListener(event -> this.showOffset());
 		TGDialogParts.button(this.factory, this.dialog, 6, 3, "audio.calibrate", this::calibrate);
 		TGDialogParts.button(this.factory, this.dialog, 7, 1, "ok", this::choose);
 		TGDialogParts.button(this.factory, this.dialog, 7, 3, "cancel", this.dialog::dispose);
-		this.dialog.addDisposeListener(event -> this.closed());
+		// after OK the devices kept are open already, and stay as they are
+		this.dialog.addDisposeListener(event -> this.audio.reopenKept());
 		TGDialogUtil.openDialog(this.dialog, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
 	}
 
@@ -104,7 +105,12 @@ public class TGAudioSettingsDialog {
 	}
 
 	private TGAudioSettings selected() {
-		return new TGAudioSettings(this.hostApi.getSelectedValue(), this.input.getSelectedValue(), this.output.getSelectedValue(), this.inputChannels.getValue());
+		return new TGAudioSettings(name(this.hostApi), name(this.input), name(this.output), this.inputChannels.getValue());
+	}
+
+	// the default ("") without a selection (null), as when the device kept is unplugged
+	private static String name(UIDropDownSelect<String> select) {
+		return Objects.requireNonNullElse(select.getSelectedValue(), "");
 	}
 
 	private UISpinner spinner(int row, int columns, String key, int minimum, int maximum, int value) {
@@ -117,16 +123,10 @@ public class TGAudioSettingsDialog {
 		return spinner;
 	}
 
-	private void closed() {
-		if (!this.chosen) {
-			this.audio.reopenKept();
-		}
-	}
-
+	// kept before the window closes: what it holds cannot be read after
 	private void choose() {
-		this.chosen = true;
-		this.dialog.dispose();
 		this.keep();
+		this.dialog.dispose();
 		TGAudioPlugin.showProblem(this.context);
 	}
 
@@ -144,20 +144,17 @@ public class TGAudioSettingsDialog {
 
 	private void calibrateOpened() {
 		if (this.audio.isOpen()) {
-			int before = this.audio.getRecordingOffset(this.selected());
-			TGCalibrationDialog.open(this.context, this.dialog, () -> this.calibrated(before));
+			TGCalibrationDialog.open(this.context, this.dialog, this::calibrated);
 		} else {
 			TGAudioPlugin.showProblem(this.context);
 		}
 	}
 
-	// what the device does now, and the offset when another one was used: one typed in stays otherwise
-	private void calibrated(int before) {
+	// what the device does now, and the offset used, if one was: one typed in stays otherwise
+	private void calibrated(OptionalInt used) {
 		if (!this.dialog.isDisposed()) {
 			this.status.setText(this.audio.describe());
-			if (this.audio.getRecordingOffset(this.selected()) != before) {
-				this.showOffset();
-			}
+			used.ifPresent(this.recordingOffset::setValue);
 		}
 	}
 

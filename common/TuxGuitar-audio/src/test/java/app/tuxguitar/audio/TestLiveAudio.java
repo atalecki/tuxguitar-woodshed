@@ -275,6 +275,22 @@ class TestLiveAudio {
 		assertEquals("0 x4, x2, x4, false, true", same + ", " + tried + ", " + channels + ", " + none + ", " + this.audio.isOpen());
 	}
 
+	// Windows cuts a long device name, at a space too, and the settings are read back without it: OK opens the device
+	// once, closing the window leaves it open, and it opens again as TuxGuitar starts
+	@Test
+	void aDeviceWhoseNameEndsWithASpaceStaysOpenAndOpensAtTheNextStart() {
+		this.backend.list(1, 1, new TGAudioDeviceInfo(0, "Line (Interface with a long ", "MME", 2, 2, 44100), new TGAudioDeviceInfo(1, "Headset", "MME", 2, 2, 44100));
+		this.audio.use(this.backend);
+		TGAudioSettings selected = new TGAudioSettings("MME", this.audio.getInputs("MME").get(0), this.audio.getOutputs("MME").get(0), 2);
+		TGAudioConfig.keep(this.fixture.context, selected::write);
+		this.audio.open(selected);
+		int openings = this.backend.countOpenings();
+		this.audio.reopenKept();
+		String closed = (this.backend.countOpenings() - openings) + " more, " + this.backend.getStream().getOpened();
+		this.audio.openKept();
+		assertEquals("0 more, 0 x2 to 0 at 44100; 0 x2 to 0 at 44100", closed + "; " + this.backend.getStream().getOpened());
+	}
+
 	// the settings window sets what its field holds: left as it was, the devices stay without an offset of their own
 	@Test
 	void anOffsetSetByHandIsTheDevicesOnceTheyOpenAndOneLeftAsItWasSetsNone() {

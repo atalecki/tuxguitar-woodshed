@@ -156,7 +156,7 @@ public class TGRecordingWindow {
 	}
 
 	private UIPanel createCalibrationNote() {
-		return TGDialogParts.calibrationNote(this.factory, this.window, 4, () -> TGCalibrationDialog.open(this.context, this.window, this::update));
+		return TGDialogParts.calibrationNote(this.factory, this.window, 4, () -> TGCalibrationDialog.open(this.context, this.window, used -> this.update()));
 	}
 
 	private void fit() {

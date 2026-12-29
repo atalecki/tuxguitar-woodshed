@@ -14,9 +14,10 @@ public final class TGAudioDeviceInfo {
 	private final int outputs;
 	private final double sampleRate;
 
+	// the name without outer spaces, as the settings read it back: Windows (MME) cuts long names, at a space too
 	public TGAudioDeviceInfo(int index, String name, String hostApi, int inputs, int outputs, double sampleRate) {
 		this.index = index;
-		this.name = name;
+		this.name = name.trim();
 		this.hostApi = hostApi;
 		this.inputs = inputs;
 		this.outputs = outputs;
