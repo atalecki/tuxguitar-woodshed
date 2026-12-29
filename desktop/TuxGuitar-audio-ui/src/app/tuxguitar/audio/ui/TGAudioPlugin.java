@@ -34,7 +34,7 @@ import app.tuxguitar.util.plugin.TGPlugin;
  * every 100 ms asks the plugins kept open that nothing else calls (so their editors' gestures come back), every 50 ms
  * has the UI thread drain the gestures of plugins' editors into the song, and every 250 ms reads the quiet hint
  * (TGStatusHint: why Record was just refused, else a plugin Play stopped waiting for), which the main window's status
- * line shows. Glue only:
+ * line shows. Every 50 ms the REC light under the tool bar is read (TGRecordingRow). Glue only:
  * every decision is in common/TuxGuitar-audio, which is tested.
  */
 public class TGAudioPlugin implements TGPlugin {
@@ -48,6 +48,9 @@ public class TGAudioPlugin implements TGPlugin {
 	private static final long POLL_MILLISECONDS = 100;
 	// how often the status line's hint is read
 	private static final long HINT_MILLISECONDS = 250;
+
+	// how often the REC light is read
+	private static final long LIGHT_MILLISECONDS = 50;
 
 	private ScheduledExecutorService plugins;
 	// tells the plugins TuxGuitar's language each time it changes (Woodshed Guitar follows it)
@@ -77,6 +80,8 @@ public class TGAudioPlugin implements TGPlugin {
 		this.plugins.scheduleWithFixedDelay(() -> drainLater(context), DRAIN_MILLISECONDS, DRAIN_MILLISECONDS, TimeUnit.MILLISECONDS);
 		this.plugins.scheduleWithFixedDelay(TGLivePlugins.getInstance(context)::poll, POLL_MILLISECONDS, POLL_MILLISECONDS, TimeUnit.MILLISECONDS);
 		this.plugins.scheduleWithFixedDelay(() -> showHintLater(context), HINT_MILLISECONDS, HINT_MILLISECONDS, TimeUnit.MILLISECONDS);
+		TGRecordingRow light = new TGRecordingRow(context);
+		this.plugins.scheduleWithFixedDelay(() -> TGSynchronizer.getInstance(context).executeLater(light::update), LIGHT_MILLISECONDS, LIGHT_MILLISECONDS, TimeUnit.MILLISECONDS);
 	}
 
 	public void disconnect(TGContext context) {
