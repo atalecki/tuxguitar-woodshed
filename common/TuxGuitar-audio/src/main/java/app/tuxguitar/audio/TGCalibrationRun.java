@@ -139,8 +139,8 @@ final class TGCalibrationRun {
 	private Optional<Integer> getDelay() {
 		List<Integer> sorted = new ArrayList<Integer>(this.delays);
 		Collections.sort(sorted);
-		List<Integer> agreeing = sorted.stream().filter(delay -> Math.abs(delay - sorted.get((sorted.size() - 1) / 2)) <= this.frames(SAME)).collect(Collectors.toList());
-		return (agreeing.size() < AGREEING ? Optional.empty() : Optional.of(agreeing.get((agreeing.size() - 1) / 2)));
+		List<Integer> agreeing = sorted.stream().filter(delay -> Math.abs(delay - sorted.get(sorted.size() / 2)) <= this.frames(SAME)).collect(Collectors.toList());
+		return (agreeing.size() < AGREEING ? Optional.empty() : Optional.of(agreeing.get(agreeing.size() / 2)));
 	}
 
 	// one click played, and heard on one of the channels, first to last

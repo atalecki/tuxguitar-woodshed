@@ -28,7 +28,7 @@ final class TGCalibrationClick {
 		for (int i = 0; i < length; i++) {
 			double seconds = i / (double) sampleRate;
 			double turns = (LOWEST + (HIGHEST - LOWEST) * seconds / (2 * SECONDS)) * seconds;
-			samples[i] = Math.sin(2 * Math.PI * turns) * (1 - Math.cos(2 * Math.PI * i / length)) / 2;
+			samples[i] = Math.sin(2 * Math.PI * turns) * (1 - Math.cos(2 * Math.PI * i / length));
 		}
 		return samples;
 	}

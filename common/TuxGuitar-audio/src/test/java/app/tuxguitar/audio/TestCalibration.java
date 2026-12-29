@@ -32,13 +32,17 @@ import app.tuxguitar.util.log.TGLogRecorder;
 /**
  * A calibration as an app runs it, where the features do not go: the audio device failing, ended or asked again while it
  * measures, what it tells, waiting in real time. A cable takes 1000 frames from the output to input channel 1; the
- * device reports 900 of input latency. What it starts on threads runs when the test says.
+ * device reports 840 of input and 60 of output latency. What it starts on threads runs when the test says.
  */
 class TestCalibration {
 
 	private static final TGAudioDevice REPORTING = new SilentDevice() {
 		public int getInputLatency() {
-			return 900;
+			return 840;
+		}
+
+		public int getOutputLatency() {
+			return 60;
 		}
 	};
 
@@ -46,7 +50,8 @@ class TestCalibration {
 	private static final String FOUND = "a recording offset of 100 samples, 16 clicks heard on input 1, 0 samples between openings";
 
 	private final SongActionFixture fixture = SongActionFixture.onDocument();
-	private final Cable cable = new Cable(new SilentDevice(), () -> 1000);
+	private int late = 1000;
+	private final Cable cable = new Cable(new SilentDevice(), () -> this.late);
 	private final List<Runnable> threads = new ArrayList<Runnable>();
 	private final List<String> told = new ArrayList<String>();
 	private final TGLiveAudio audio;
@@ -142,6 +147,32 @@ class TestCalibration {
 		this.measure(this.pullingOutAfter(13));
 		this.runThreads();
 		assertEquals(Arrays.asList("nothing: too few clicks were heard", "nothing: too few clicks were heard"), this.told);
+	}
+
+	// 6 clicks heard, one of them late: enough to tell that they do not agree
+	@Test
+	void clicksHeardThatDoNotAgreeAreNotTooFew() {
+		this.cable.spoil(2, 882);
+		assertEquals("nothing: the clicks do not agree", this.measured(this.pullingOutAfter(6)));
+	}
+
+	// a click is listened for in parts of 4096 frames, for a second: across the end of a part too
+	@Test
+	void aClickIsHeardWholeWhereverItComesBack() {
+		int[] lates = {3840, 3900, 3960, 4020, 4080, 4100};
+		this.calibration.begin();
+		for (int took : lates) {
+			this.late = took;
+			this.measure(count -> { });
+			this.runThreads();
+		}
+		assertEquals(Arrays.stream(lates).mapToObj(took -> FOUND.replace("100 samples", (took - 900) + " samples")).collect(Collectors.toList()), this.told);
+	}
+
+	@Test
+	void aClickIsHeardUpToASecondLate() {
+		this.late = 44090;
+		assertEquals(FOUND.replace("100 samples", "43190 samples"), this.measured(count -> { }));
 	}
 
 	private IntConsumer pullingOutAfter(int heard) {

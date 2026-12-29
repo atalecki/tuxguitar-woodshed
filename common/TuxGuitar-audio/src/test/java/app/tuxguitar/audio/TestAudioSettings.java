@@ -1,6 +1,7 @@
 package app.tuxguitar.audio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import org.junit.jupiter.api.Test;
 
@@ -127,5 +128,12 @@ class TestAudioSettings {
 		TGAudioBackend none = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(TGAudioBackend.NONE, 0, new TGAudioDeviceInfo(0, "Speakers", "MME", 0, 2, 44100));
 		TGAudioSettings settings = new TGAudioSettings("", "", "", 2);
 		assertEquals(TGAudioBackend.NONE + " 0", settings.chooseInput(none) + " " + settings.countInputChannels(none, settings.chooseInput(none)));
+	}
+
+	// a default output just past the devices there are
+	@Test
+	void aDefaultOutputThatIsNoDeviceMakesNoCombination() {
+		TestBackend backend = new TestBackend(new SilentDevice(), 0, 0).list(0, 1, new TGAudioDeviceInfo(0, "Interface", "ASIO", 2, 2, 44100));
+		assertFalse(new TGAudioSettings("", "", "", 2).chooseDevices(backend).isPresent());
 	}
 }

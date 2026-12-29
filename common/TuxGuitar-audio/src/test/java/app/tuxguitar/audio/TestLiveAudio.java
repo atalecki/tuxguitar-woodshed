@@ -621,7 +621,7 @@ class TestLiveAudio {
 	void calibrationIsNotOfferedForDevicesWithoutAnInputNorOnceTheyClose() {
 		this.open(settings("ASIO", "Interface", 0));
 		boolean noInput = this.audio.needsCalibration();
-		this.open(settings("ASIO", "Interface", 2));
+		this.open(settings("ASIO", "Interface", 1));
 		boolean input = this.audio.needsCalibration();
 		this.audio.close();
 		assertEquals("false true false", noInput + " " + input + " " + this.audio.needsCalibration());
