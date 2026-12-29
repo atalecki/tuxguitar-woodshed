@@ -37,10 +37,10 @@ before you measure.
 
 ## Notes
 
-- When you click OK while a kept device is unplugged, TuxGuitar keeps (default) in its place and forgets the device's name.
-  The offset kept for the device is not lost: choose the same devices again and it is back. Only an offset from an older
-  TuxGuitar that no devices have taken over yet is dropped.
-- After step 3 the devices of step 1 count as having an offset, even if it is 0, so TuxGuitar no longer calls them "not
-  calibrated".
+- Known, not to report: when you click OK while a kept device is unplugged, TuxGuitar keeps (default) in its place and
+  forgets the device's name. The offset kept for the device is not lost: choose the same devices again and it is back.
+  Only an offset from an older TuxGuitar that no devices have taken over yet is dropped.
+- Known, not to report: after step 3 the devices of step 1 count as having an offset, even if it is 0, so TuxGuitar no
+  longer calls them "not calibrated".
 - Windows (MME) cuts long device names, sometimes at a space. OK then switched to the default device. That needs a device
   with such a name, so the tests cover it.
