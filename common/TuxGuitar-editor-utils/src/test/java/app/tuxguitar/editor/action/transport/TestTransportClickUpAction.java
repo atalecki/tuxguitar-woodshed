@@ -84,10 +84,10 @@ public class TestTransportClickUpAction extends PracticeActionTest {
 	public void anAdaptiveClickUpNeedsATrackRecordedAndAdaptsWithOne() {
 		TGClickUpSettings settings = settings(1, 2);
 		settings.setAdapting(true);
-		String unarmed = start(settings);
+		String unrecorded = start(settings);
 		fixture.actionContext.setAttribute(TGTransportClickUpAction.ATTRIBUTE_RECORDING, 1);
-		String armed = start(settings);
-		assertEquals("Adapt to my scores needs a track armed to record from. | false | measure 1-2 50%-100 by 25 x1 | started | true | measure 1-2 50%-100 by 25 x1 true",
-			unarmed + " | " + armed + " " + TGPracticeUnderWay.getInstance(fixture.context).getCourse().getAdapting().isPresent());
+		String recorded = start(settings);
+		assertEquals("Adapt to my scores needs Record and score this session turned on. | false | measure 1-2 50%-100 by 25 x1 | started | true | measure 1-2 50%-100 by 25 x1 true",
+			unrecorded + " | " + recorded + " " + TGPracticeUnderWay.getInstance(fixture.context).getCourse().getAdapting().isPresent());
 	}
 }

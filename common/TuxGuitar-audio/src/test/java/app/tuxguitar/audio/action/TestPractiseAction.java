@@ -20,6 +20,9 @@ import app.tuxguitar.audio.TGAudioDevice;
 import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.TGRender;
 import app.tuxguitar.audio.TGTimeline;
+import app.tuxguitar.audio.scoring.TGComputer;
+import app.tuxguitar.audio.scoring.TGTakeScoring;
+import app.tuxguitar.editor.action.transport.TGSessionRecordingChoice;
 import app.tuxguitar.editor.action.SongActionFixture;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.player.base.MidiPlayerMode;
@@ -226,21 +229,23 @@ public class TestPractiseAction {
 		assertEquals(List.of(twoTimedTurns(" x29 4", 29), twoTimedTurns(" x15 60", 15)), List.of(practiseTimed(false), everyPass.practiseTimed(true)));
 	}
 
-	// a session plays as recording does (an armed track's takes silent, its input monitored) only with a track armed as
-	// it starts; armed, without a note detector it is refused, still as a recording
+	// a session plays as recording does (an armed track's takes silent, its input monitored) only while sessions are to be
+	// recorded; without a note detector it is refused, still as a recording
 	@Test
-	public void aSessionPlaysAsRecordingOnlyWithATrackArmed() {
+	public void aSessionPlaysAsRecordingOnlyWhenItIsToBeRecorded() {
 		TGPractiseAction action = new TGPractiseAction(fixture.context);
 		fixture.actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_SESSION, session);
 		fixture.actionContext.setAttribute(TGPractiseAction.ATTRIBUTE_SEED, SEED);
-		fixture.execute(action);
-		String unarmed = String.valueOf(action.recording(fixture.actionContext));
 		TGAudioSession.getInstance(fixture.context).arm(fixture.songManager.addAudioTrack(fixture.song, TGAudioInput.mono(1)));
+		fixture.execute(action);
+		String off = String.valueOf(action.recording(fixture.actionContext));
+		TGSessionRecordingChoice.getInstance(fixture.context).choose(true);
+		TGTakeScoring.getInstance(fixture.context).setComputer(new TGComputer("Mac OS X", "x86_64"));
 		try {
 			fixture.execute(action);
 		} catch (TGActionException refused) {
 			// no note detector
 		}
-		assertEquals("false true", unarmed + " " + action.recording(fixture.actionContext));
+		assertEquals("false true", off + " " + action.recording(fixture.actionContext));
 	}
 }

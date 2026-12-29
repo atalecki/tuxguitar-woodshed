@@ -5,6 +5,9 @@ sidebar:
   order: 53
 ---
 
+From commit `bf7a47b0e` on, tick **Record and score this session** in Play Mode instead of arming a track before Start: see
+[Recording a practice session](../session-checkbox/). This page tests the older commit it names.
+
 ## What it tests
 
 Commits `d2e008f6c` to `dc46d085a` on `feature/practice-session-takes` (three slices). For the user:

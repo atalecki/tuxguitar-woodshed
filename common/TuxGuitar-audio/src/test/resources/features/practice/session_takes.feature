@@ -1,9 +1,10 @@
 @practice-workflow @session-takes
 Feature: Recording and scoring takes during practice sessions
-  When I practise with a track armed, I want every turn I play heard and scored, so that the practice history knows
-  how each section went, and the song to keep my best take of each section without my recording it apart. An
-  interleaved practice or click-up session records only when an audio track is armed before Start; with none armed it
-  is a session as before. Each pass it plays is a take of its own, scored against the tab track I choose once at
+  When I practise, I want every turn I play heard and scored, so that the practice history knows how each section went,
+  and the song to keep my best take of each section without my recording it apart. An interleaved practice or click-up
+  session records only with "Record and score this session" on; with it off it is a session as before, whatever is
+  armed. Start sets up what recording needs: it offers to download the note detector, and arms the song's audio track,
+  or adds one, when none is armed. Each pass it plays is a take of its own, scored against the tab track I choose once at
   Start, and its score goes into the practice history. The takes stay with the session while it plays, not in the
   song, so practising makes no undo step; when the session ends, the song keeps the best-scoring take of each section,
   as one undo step, and the other takes are dropped. The takes it keeps do not change what the song plays: I choose one
@@ -20,18 +21,21 @@ Feature: Recording and scoring takes during practice sessions
     And I have set the audio device to "Test Interface"
     And the note detector is the Test Detector
     And I have added an audio track recording input channel 1
+    And I have turned on "Record and score this session"
 
-  # Recording only with a track armed before Start
+  # Recording only with "Record and score this session" on. Record leaves its track armed: that alone records no session
 
-  Scenario: a session with no track armed records nothing and scores nothing
-    Given I have set interleaved practice to measures over measures 1 to 1
+  Scenario: with "Record and score this session" off, a session records nothing and scores nothing, a track armed or not
+    Given I have turned off "Record and score this session"
+    And I have armed track 2
+    And I have set interleaved practice to measures over measures 1 to 1
     And I have set interleaved practice's plays per turn to 2
     When I practise 1 turn while the player plays the notes of track 1
     Then track 2 has no takes
     And the practice history's scores read ""
     And the undo history is as it was before practising
 
-  Scenario Outline: with a track armed before Start, each pass is scored into the practice history (<session>)
+  Scenario Outline: each pass is scored into the practice history (<session>)
     Given I have armed track 2
     And <set>
     When <practise> while the player plays pass by pass: the notes of track 1; the notes of track 1 without m1b1's note; the notes of track 1
@@ -48,8 +52,8 @@ Feature: Recording and scoring takes during practice sessions
     When I practise interleaved click-up while the player plays pass by pass: the notes of track 1 without m1b1's note; the notes of track 1
     Then the practice history's last score of measure 1 reads "100 at 100%, against track 1, Normal"
 
-  # armed means scored: a session does not record what it cannot score
-  Scenario: a session with a track armed scores its passes with scoring my takes off
+  # recorded means scored: a session does not record what it cannot score
+  Scenario: a session that records scores its passes with scoring my takes off
     Given I have armed track 2
     And I have turned off scoring my takes
     And I have set interleaved practice to measures over measures 1 to 1
@@ -211,12 +215,14 @@ Feature: Recording and scoring takes during practice sessions
 
   # Refused at Start: a session does not record what it cannot score
 
-  Scenario Outline: a session with a track armed is refused when the note detector is not installed, saying how to install it (<mode>)
+  Scenario Outline: when the note detector is not installed, Start offers to download it, and declining starts nothing (<mode>)
     Given no note detector is installed
+    And I will decline the download of the note detector
     And I have armed track 2
     And <set>
     When I try to <practise>
-    Then starting is refused, saying "<mode> records the armed tracks and scores every pass, but the note detector is not installed: turn on Score my takes in the Recording window to download it, or disarm the tracks."
+    Then TuxGuitar offers to download the note detector, saying "The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime, MIT License) is not installed. Download it now (48.8 MB)?"
+    And the test site was asked for nothing
     And the practice history's practice reads ""
 
     Examples:
@@ -224,24 +230,26 @@ Feature: Recording and scoring takes during practice sessions
       | Interleaved practice  | I have set interleaved practice to measures over measures 1 to 1                         | practise 1 turn                |
       | Interleaved click-up  | I have set interleaved click-up to measures over measures 1 to 1, from 50% to 100% by 50% | practise interleaved click-up  |
 
-  Scenario: a session with a track armed is refused on a computer the note detector does not run on
+  Scenario: a session that records is refused on a computer the note detector does not run on
     Given no note detector is installed
     And this computer is a Mac with an Intel processor
     And I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1
     When I try to practise 1 turn
-    Then starting is refused, saying "Interleaved practice records the armed tracks and scores every pass, but the note detector is not available on this computer: disarm the tracks to practise."
+    Then starting is refused, saying "Interleaved practice cannot record and score this session: the note detector is not available on this computer. Turn off Record and score this session to practise."
 
-  Scenario: without a track armed, a session needs no note detector
-    Given no note detector is installed
+  Scenario: with "Record and score this session" off, a session needs no note detector
+    Given I have turned off "Record and score this session"
+    And no note detector is installed
     And I have set interleaved practice to measures over measures 1 to 1
     When I practise 1 turn
     Then the practice history's practice reads "m1: 2.0 s at 100%"
 
   Scenario: the refusal is said as the language TuxGuitar shows says it
-    Given TuxGuitar's language says "{0} nimmt auf, aber die Notenerkennung fehlt." for the message "audio.session.refusal.detector-missing"
+    Given TuxGuitar's language says "{0} nimmt auf, aber die Notenerkennung fehlt." for the message "audio.session.refusal.detector-unsupported"
     And TuxGuitar's language says "Verschachteltes Üben" for the message "transport.practice.mode"
     And no note detector is installed
+    And this computer is a Mac with an Intel processor
     And I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 1
     When I try to practise 1 turn
@@ -292,7 +300,7 @@ Feature: Recording and scoring takes during practice sessions
     When I practise the session live while the player plays the notes of track 1
     Then the practice history holds 60 scores, each 100
 
-  Scenario: live, Record pressed during a session with a track armed before Start is still refused, and the session goes on recording
+  Scenario: live, Record pressed during a session while the session records is still refused, and the session goes on recording
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     When I practise 3 turns live, choosing Record during turn 2, while the player plays the notes of track 1
@@ -342,18 +350,35 @@ Feature: Recording and scoring takes during practice sessions
     Then TuxGuitar asked once which track to score against, offering "track 1: Track 1, track 3: Lead", track 1 chosen first
     And interleaved practice has not started
 
-  Scenario: live, a session with a track armed is refused at Start when the note detector is not installed
+  Scenario: live, when the note detector is not installed, Start offers to download it, and declining starts nothing
     Given no note detector is installed
+    And I will decline the download of the note detector
     And I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     When I try to practise 2 turns live
-    Then starting is refused, saying "Interleaved practice records the armed tracks and scores every pass, but the note detector is not installed: turn on Score my takes in the Recording window to download it, or disarm the tracks."
+    Then TuxGuitar offers to download the note detector, saying "The note detector (Spotify's Basic Pitch, Apache License 2.0, on Microsoft's ONNX Runtime, MIT License) is not installed. Download it now (48.8 MB)?"
+    And interleaved practice has not started
+
+  Scenario: live, with no track armed, Start arms the song's audio track and the session records on it
+    Given I have set interleaved practice to measures over measures 1 to 2
+    When I practise 2 turns live while the player plays the notes of track 1
+    Then track 2 is armed
+    And track 2's takes read "take 2: m1b1 to m2b1, take 1: m2b1 to m3b1"
+    And the practice history's scores read "m1: 100 | m2: 100"
+
+  Scenario: live, in a song without an audio track, Start adds one and the session records on it
+    Given I have removed track 2
+    And I have set interleaved practice to measures over measures 1 to 2
+    When I practise 2 turns live while the player plays the notes of track 1
+    Then track 2 is armed
+    And track 2's takes read "take 2: m1b1 to m2b1, take 1: m2b1 to m3b1"
+    And the practice history's scores read "m1: 100 | m2: 100"
 
   # a session that records does not play without recording: with no audio device open (the native library did not load,
   # or the devices did not open) it is refused at Start
-  Scenario: a session with a track armed is refused at Start when no audio device is open to record from
+  Scenario: a session that records is refused at Start when no audio device is open to record from
     Given I have armed track 2
     And I have set interleaved practice to measures over measures 1 to 2
     When I try to practise 2 turns with no audio device open
-    Then starting is refused, saying "Interleaved practice records the armed tracks, but there is no audio device to record from: choose one in Tools > Audio Device, or disarm the tracks."
+    Then starting is refused, saying "Interleaved practice cannot record this session: there is no audio device to record from. Choose one in Tools > Audio Device, or turn off Record and score this session."
     And interleaved practice has not started

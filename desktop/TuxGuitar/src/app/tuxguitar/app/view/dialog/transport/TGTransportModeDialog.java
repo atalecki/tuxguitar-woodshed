@@ -19,6 +19,7 @@ import app.tuxguitar.app.view.controller.TGViewContext;
 import app.tuxguitar.app.view.util.TGDialogUtil;
 import app.tuxguitar.document.TGDocumentContextAttributes;
 import app.tuxguitar.editor.action.TGActionProcessor;
+import app.tuxguitar.editor.action.transport.TGSessionRecordingChoice;
 import app.tuxguitar.editor.action.transport.TGTransportClickUpAction;
 import app.tuxguitar.editor.action.transport.TGTransportModeAction;
 import app.tuxguitar.editor.action.transport.TGTransportModeChoice;
@@ -51,7 +52,8 @@ import app.tuxguitar.util.TGBeatRange;
 /**
  * Transport > Play Mode: a radio for each mode (Simple, Training, Interleaved Practice, Interleaved Click-Up) and, under
  * them, the settings of the one chosen only, then its Loop Range (the player's for Simple and Training, one of its own
- * for each practice mode, which a highlight in the editor fills). OK sets Simple or Training as
+ * for each practice mode, which a highlight in the editor fills), and for the practice modes "Record and score this
+ * session", as last started, where TuxGuitar can record (TGSessionRecordingChoice). OK sets Simple or Training as
  * the player's mode; for Interleaved Practice and Interleaved Click-Up the button reads Start and starts the session at
  * once (a refusal shows as the app's error message). It opens on the mode asked for (ATTRIBUTE_CHOICE), else on the one
  * last started (TGTransportModeChoice.opening).
@@ -95,6 +97,8 @@ public class TGTransportModeDialog {
 	protected UIDropDownSelect<Integer> loopSHeader;
 	protected UIDropDownSelect<Integer> loopEHeader;
 
+	// for either practice mode
+	private UICheckBox record;
 	private TGPracticePanel practice;
 	private TGClickUpPanel clickUp;
 
@@ -126,6 +130,7 @@ public class TGTransportModeDialog {
 
 		UIPanel settings = this.cell(dialogLayout, 2);
 		UIPanel ranges = this.cell(dialogLayout, 3);
+		this.createRecord(dialogLayout);
 		this.createSimpleGroup(settings, mode);
 		this.createTrainingGroup(settings, mode);
 		this.createPlayerRange(ranges, mode);
@@ -133,7 +138,7 @@ public class TGTransportModeDialog {
 			this.range(ranges, TGTransportModeChoice.INTERLEAVED_PRACTICE));
 		this.practice.build();
 		this.clickUp = new TGClickUpPanel(this.context, this.dialog, this.group(settings, TGTransportModeChoice.INTERLEAVED_CLICK_UP),
-			this.range(ranges, TGTransportModeChoice.INTERLEAVED_CLICK_UP));
+			this.range(ranges, TGTransportModeChoice.INTERLEAVED_CLICK_UP), this.record);
 		this.clickUp.build();
 		this.selection().ifPresent(this::practise);
 
@@ -175,10 +180,11 @@ public class TGTransportModeDialog {
 	}
 
 	// the settings of the mode given shown, the others hidden; the Loop Range with Simple and Training; OK for them,
-	// Start for a session
+	// Start for a session, and whether to record it, where TuxGuitar can
 	private void select(TGTransportModeChoice choice) {
 		this.groups.forEach((each, group) -> this.show(group, each == choice));
 		this.ranges.values().stream().distinct().forEach(range -> this.show(range.control(), range == this.ranges.get(choice)));
+		this.show(this.record, this.canRecord(choice));
 		this.show(this.buttonOK, !choice.isSession());
 		this.show(this.buttonStart, choice.isSession());
 		(choice.isSession() ? this.buttonStart : this.buttonOK).setDefaultButton();
@@ -302,12 +308,27 @@ public class TGTransportModeDialog {
 		return Optional.ofNullable(beats).filter(range -> isSelectionActive && !range.isEmpty());
 	}
 
+	private void createRecord(UITableLayout dialogLayout) {
+		this.record = this.uiFactory.createCheckBox(this.dialog);
+		this.record.setText(TuxGuitar.getProperty("transport.practice.record"));
+		this.record.setSelected(this.recording().isOn());
+		dialogLayout.set(this.record, 4, 1, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, true, false);
+	}
+
+	private boolean canRecord(TGTransportModeChoice choice) {
+		return choice.isSession() && this.recording().isOffered();
+	}
+
+	private TGSessionRecordingChoice recording() {
+		return TGSessionRecordingChoice.getInstance(this.context.getContext());
+	}
+
 	// OK and Start share the first cell (one shows at a time), Cancel after them
 	private void createButtons(UITableLayout dialogLayout) {
 		UITableLayout buttonsLayout = new UITableLayout(0f);
 		UIPanel buttons = this.uiFactory.createPanel(this.dialog, false);
 		buttons.setLayout(buttonsLayout);
-		dialogLayout.set(buttons, 4, 1, UITableLayout.ALIGN_RIGHT, UITableLayout.ALIGN_FILL, true, true);
+		dialogLayout.set(buttons, 5, 1, UITableLayout.ALIGN_RIGHT, UITableLayout.ALIGN_FILL, true, true);
 
 		this.buttonOK = this.button(buttons, "ok", 1, this::confirm);
 		this.buttonStart = this.button(buttons, "transport.practice.start", 1, this::confirm);
@@ -344,10 +365,11 @@ public class TGTransportModeDialog {
 		this.confirms.get(choice).run();
 	}
 
-	// the practice as set starts (or is refused, saying why), once the window has closed
+	// the practice as set starts, recorded as chosen (or is refused, saying why), once the window has closed
 	private void start(String action, String attribute, Object settings) {
 		TGActionProcessor processor = new TGActionProcessor(this.context.getContext(), action);
 		processor.setAttribute(attribute, settings);
+		this.recording().choose(this.record.isSelected());
 		this.dialog.dispose();
 		processor.process();
 	}

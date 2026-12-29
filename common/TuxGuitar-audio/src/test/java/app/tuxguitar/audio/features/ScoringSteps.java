@@ -205,9 +205,11 @@ public class ScoringSteps {
 		this.intoTheInputs(this.tones(timeline, text));
 	}
 
-	// the player plays the tones (live, along what is about to play), on the input channel of each audio track
+	// the player plays the tones (live, along what is about to play), on the input channel of each audio track, and
+	// on the first (that of a track Start adds)
 	void playAlong(PlayerTones tones) {
 		played = tones;
+		world.device().play(1, tones.signal());
 		this.intoTheInputs(tones.signal());
 	}
 

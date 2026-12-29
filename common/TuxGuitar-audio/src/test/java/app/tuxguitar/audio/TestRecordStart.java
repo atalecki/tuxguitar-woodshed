@@ -59,7 +59,7 @@ class TestRecordStart {
 				return TestRecordStart.this.channels;
 			}
 		});
-		TGActionManager.getInstance(context).setActionContextFactory(this::newContext);
+		this.fixture.giveContexts();
 		this.fixture.map(new UndoableAdd(context), new TGArmTrackAction(context), new TGUndoAction(context), new TGRemoveTrackAction(context), new Recording(context), new Scoring(context));
 		this.start.setQuestion((device, channels, chosen) -> {
 			this.log.add("asks " + device + " x" + channels);
@@ -67,15 +67,6 @@ class TestRecordStart {
 		});
 		this.start.setTakeShown((track, take) -> this.log.add("shows take " + take + " of " + track));
 		this.start.setKeeper(input -> this.log.add("keeps " + input.getDevice() + ":" + input.getChannel()));
-	}
-
-	private TGActionContext newContext() {
-		TGActionContext context = new TGActionContext() {
-		};
-		context.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG_MANAGER, this.fixture.songManager);
-		context.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG, this.fixture.song);
-		context.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, this.fixture.song.getTrack(0));
-		return context;
 	}
 
 	/** Adding the track, kept as an undo step as the app keeps it. */
@@ -100,9 +91,7 @@ class TestRecordStart {
 
 		protected void processAction(TGActionContext context) {
 			TestRecordStart test = TestRecordStart.this;
-			StringBuilder on = new StringBuilder();
-			test.session.getArmedTracks(test.fixture.song).forEach(track -> on.append(" " + track.getNumber() + ":" + test.input(track)));
-			test.log.add("records from " + context.getAttribute(TGRecordAction.ATTRIBUTE_START) + " on" + on);
+			test.log.add("records from " + context.getAttribute(TGRecordAction.ATTRIBUTE_START) + " on" + test.armed());
 			Map<TGTrack, Integer> firstTakes = new LinkedHashMap<TGTrack, Integer>();
 			test.session.getArmedTracks(test.fixture.song).forEach(track -> {
 				firstTakes.put(track, track.getNextTakeNumber());
@@ -122,6 +111,11 @@ class TestRecordStart {
 			Map<TGTrack, Integer> firstTakes = context.getAttribute(TGRecordAction.ATTRIBUTE_FIRST_TAKES);
 			TestRecordStart.this.log.add("scores " + firstTakes.entrySet().stream().map(first -> first.getKey().getNumber() + " from " + first.getValue()).collect(Collectors.joining(", ")));
 		}
+	}
+
+	// the armed tracks, each with its input channel: " 2:1"
+	private String armed() {
+		return this.session.getArmedTracks(this.fixture.song).stream().map(track -> " " + track.getNumber() + ":" + this.input(track)).collect(Collectors.joining());
 	}
 
 	private int input(TGTrack track) {
@@ -208,6 +202,34 @@ class TestRecordStart {
 		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
+	// what follows needs a track armed, but is no recording: a practice session that records
+	private String armFor() {
+		this.start.withATrack(() -> this.log.add("goes on with" + this.armed()));
+		this.finish();
+		return this.told();
+	}
+
+	@Test
+	void withATrackTheSongsAudioTrackIsArmedThenItGoesOn() {
+		this.audioTrack(2);
+		assertEquals("goes on with 2:2 | 2 tracks", this.armFor());
+	}
+
+	@Test
+	void withATrackOneIsAddedOnTheInputChosenThenItGoesOn() {
+		String asked = this.armFor();
+		this.answer.accept(2);
+		this.finish();
+		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, keeps Scarlett:2, goes on with 2:2 | 2 tracks", asked + " / " + this.told());
+	}
+
+	@Test
+	void withATrackThatCannotBeAddedItDoesNotGoOn() {
+		this.channels = 1;
+		TGActionManager.getInstance(this.fixture.context).addInterceptor((id, context) -> TGAddRecordTrackAction.NAME.equals(id));
+		assertEquals(" | 1 tracks", this.armFor());
+	}
+
 	@Test
 	void anArmedTrackIsLeftAsItIs() {
 		this.audioTrack(1);
@@ -258,8 +280,8 @@ class TestRecordStart {
 		this.takes = 0;
 		this.channels = 1;
 		TGUndoableAddTrackController undoable = new TGUndoableAddTrackController();
-		TGUndoableEdit started = undoable.startUndoable(this.fixture.context, this.newContext());
-		TGActionContext edit = this.newContext();
+		TGActionContext edit = TGActionManager.getInstance(this.fixture.context).createActionContext();
+		TGUndoableEdit started = undoable.startUndoable(this.fixture.context, edit);
 		edit.setAttribute(TGDocumentContextAttributes.ATTRIBUTE_TRACK, this.fixture.songManager.addTrack(this.fixture.song));
 		TGUndoableManager.getInstance(this.fixture.context).addEdit(undoable.endUndoable(this.fixture.context, edit, started));
 		this.fixture.map(new TGAddRecordTrackAction(this.fixture.context) {

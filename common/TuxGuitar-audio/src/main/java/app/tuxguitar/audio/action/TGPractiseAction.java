@@ -42,13 +42,14 @@ import app.tuxguitar.util.TGContext;
  * either way the session has ended, and the measures its turns played to their end are practice: TuxGuitar's practice
  * journal is told them (TGPractised.session).
  *
- * With a track armed when it starts, the session records (README, Session takes): refused, saying why, without a note
- * detector (TGSessionRecording.refusal) or a tab track; else TuxGuitar asks once which tab track to score against
- * (declined: nothing plays). It plays as recording does, then records each whole pass on the armed tracks into the
+ * With "Record and score this session" on and a track armed when it starts, the session records (README, Session
+ * takes): refused, saying why, on a computer without the note detector (TGSessionRecording.refusal) or without a tab
+ * track; its download is offered when it is not installed, and TuxGuitar asks once which tab track to score against
+ * (either declined: nothing plays). It plays as recording does, then records each whole pass on the armed tracks into the
  * session's takes, scores each, and once all are scored keeps the best of each section in the song, one undo step
  * (TGSessionRecording).
  *
- * Interleaved click-up adapting to my scores needs a track armed (refused, saying why, with none: TGClickUpLadder.course
+ * Interleaved click-up adapting to my scores needs the session recorded (refused, saying why, else: TGClickUpLadder.course
  * of the tracks recorded); it plays as live does, each try decided on the scores of the one before: it is planned,
  * played up to the stop sample, recorded and scored, and the course decides the next, until the ladder is climbed, the
  * stop sample is reached, a try is still undecided once played (its scores left for later: the session ends there, as
@@ -70,7 +71,7 @@ public class TGPractiseAction extends TGPlayAction {
 
 	// what this play plays, made as it starts
 	private static final String ATTRIBUTE_COURSE = "practice course";
-	// whether this play records (a track armed as it starts)
+	// whether this play records (TGSessionRecording.tracks as it starts)
 	private static final String ATTRIBUTE_RECORDING = "practice recording";
 	// the session's recording and the tracks it records, while this play records
 	private static final String ATTRIBUTE_SESSION_RECORDING = "practice session recording";
@@ -82,7 +83,7 @@ public class TGPractiseAction extends TGPlayAction {
 
 	protected void processAction(TGActionContext context) {
 		TGSong song = context.getAttribute(TGDocumentContextAttributes.ATTRIBUTE_SONG);
-		List<TGTrack> armed = TGAudioSession.getInstance(getContext()).getArmedTracks(song);
+		List<TGTrack> armed = TGSessionRecording.tracks(getContext(), song);
 		TGPracticeCourse course = played(getContext(), context, armed.size());
 		context.setAttribute(ATTRIBUTE_COURSE, course);
 		context.setAttribute(ATTRIBUTE_RECORDING, !armed.isEmpty());
@@ -101,7 +102,7 @@ public class TGPractiseAction extends TGPlayAction {
 	}
 
 	// refused without a note detector or a tab track; else played, recorded and scored against the tab track I choose
-	// (declining plays nothing)
+	// (declining it, or the note detector's download, plays nothing)
 	private void record(TGActionContext context, TGPracticeCourse course, TGSong song, List<TGTrack> armed) {
 		TGTakeScoring scoring = TGTakeScoring.getInstance(getContext());
 		String refusal = TGSessionRecording.refusal(scoring, course.getModeName());
@@ -109,7 +110,9 @@ public class TGPractiseAction extends TGPlayAction {
 			throw new TGActionException(refusal);
 		}
 		try {
-			scoring.chooseTabTrack(song, tab -> this.record(context, course, song, armed, new TGSessionRecording(getContext(), getSongManager(context), song, tab)));
+			if (scoring.prepareDetector()) {
+				scoring.chooseTabTrack(song, tab -> this.record(context, course, song, armed, new TGSessionRecording(getContext(), getSongManager(context), song, tab)));
+			}
 		} catch (TGScoringRefusal refused) {
 			throw new TGActionException(refused.getMessage());
 		}

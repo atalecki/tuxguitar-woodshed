@@ -5,11 +5,7 @@ import java.util.OptionalInt;
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.view.controller.TGViewContext;
 import app.tuxguitar.document.TGDocumentManager;
-import app.tuxguitar.editor.TGEditorManager;
-import app.tuxguitar.editor.action.transport.TGArmedTracks;
 import app.tuxguitar.editor.action.transport.TGTransportClickUpAction;
-import app.tuxguitar.editor.util.TGSyncProcessLocked;
-import app.tuxguitar.event.TGEventListener;
 import app.tuxguitar.practice.TGClickUpLadder;
 import app.tuxguitar.practice.TGClickUpSettings;
 import app.tuxguitar.practice.TGTempoMode;
@@ -29,8 +25,7 @@ import app.tuxguitar.ui.widget.UIWindow;
  * step, whether each step has a Count In (the click-up's own, whether or not Transport > Count In is on) and,
  * if so, whether one comes before every pass (greyed out without one before each step); whether it adapts to my scores,
  * with its score to go on (50 to 100) and the misses before a slower try (1 to 10), greyed out unless it adapts;
- * "Adapt to my scores" itself greyed out, and off, while no track is armed (TGClickUpLadder.canAdapt of TGArmedTracks;
- * anew as a track is armed or disarmed); under them, how many steps that
+ * "Adapt to my scores" itself greyed out, and off, unless Play Mode's "Record and score this session" is on; under them, how many steps that
  * makes; the passage is a Loop Range of measures of its own, under them (every line or page they reach into; a highlight
  * in the editor fills it as Play Mode opens). Play Mode's Start runs
  * TGTransportClickUpAction with them (a refusal shows as the app's error message). It opens with the settings of the
@@ -45,6 +40,8 @@ class TGClickUpPanel {
 	private final TGViewContext context;
 	private final TGPracticeForm form;
 	private final TGLoopRange passage;
+	// "Record and score this session"
+	private final UICheckBox record;
 	private UIDropDownSelect<TGPracticeUnitKind> unit;
 	private UISpinner measuresPerLine;
 	private UISpinner linesPerPage;
@@ -60,11 +57,13 @@ class TGClickUpPanel {
 	private UISpinner misses;
 	private UILabel steps;
 
-	// its fields in the panel given, which lies in the window given; its passage the range given
-	TGClickUpPanel(TGViewContext context, UIWindow window, UILegendPanel panel, TGLoopRange passage) {
+	// its fields in the panel given, which lies in the window given; its passage the range given, and whether the session
+	// is recorded the check box given
+	TGClickUpPanel(TGViewContext context, UIWindow window, UILegendPanel panel, TGLoopRange passage, UICheckBox record) {
 		this.context = context;
 		this.form = new TGPracticeForm(context, window, panel);
 		this.passage = passage;
+		this.record = record;
 	}
 
 	void build() {
@@ -89,7 +88,7 @@ class TGClickUpPanel {
 		this.unit.addSelectionListener(event -> this.limit());
 		this.countInEachStep.addSelectionListener(event -> this.limit());
 		this.adapt.addSelectionListener(event -> this.limit());
-		this.followArming();
+		this.record.addSelectionListener(event -> this.limit());
 		this.tempoMode.addSelectionListener(event -> this.giveTempoAnew());
 		for (UISpinner field : new UISpinner[] {this.measuresPerLine, this.linesPerPage, this.start, this.goal, this.increment, this.passes}) {
 			field.addSelectionListener(event -> this.limit());
@@ -117,28 +116,12 @@ class TGClickUpPanel {
 		this.form.layout();
 	}
 
-	// "Adapt to my scores" only with a track armed, off without one; the score to go on and the misses only while it is on
+	// "Adapt to my scores" only while the session is to be recorded, off else; the score to go on and the misses only while it is on
 	private void limitAdapting() {
-		boolean adaptable = TGClickUpLadder.canAdapt(TGArmedTracks.getInstance(this.context.getContext()).count(song()));
-		this.adapt.setEnabled(adaptable);
-		this.adapt.setSelected(adaptable && this.adapt.isSelected());
+		this.adapt.setEnabled(this.record.isSelected());
+		this.adapt.setSelected(this.record.isSelected() && this.adapt.isSelected());
 		this.bar.setEnabled(this.adapt.isSelected());
 		this.misses.setEnabled(this.adapt.isSelected());
-	}
-
-	// a track armed or disarmed while the panel is open (an update) limits the fields anew, until the panel goes
-	private void followArming() {
-		TGSyncProcessLocked limit = new TGSyncProcessLocked(this.context.getContext(), this::limitShown);
-		TGEventListener updated = event -> limit.process();
-		TGEditorManager editor = TGEditorManager.getInstance(this.context.getContext());
-		editor.addUpdateListener(updated);
-		this.adapt.addDisposeListener(event -> editor.removeUpdateListener(updated));
-	}
-
-	private void limitShown() {
-		if (!this.adapt.isDisposed()) {
-			this.limit();
-		}
 	}
 
 	// "23 steps" ("1 step"), or why the settings cannot be played

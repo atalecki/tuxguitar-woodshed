@@ -5,6 +5,9 @@ sidebar:
   order: 54
 ---
 
+From commit `bf7a47b0e` on, tick **Record and score this session** in Play Mode instead of arming a track before Start: see
+[Recording a practice session](../session-checkbox/). This page tests the older commit it names.
+
 ## What it tests
 
 Commit `5b250eb06` on `feature/adaptive-click-up` (the desktop slice, after `3f1f0cf02`, `7e11bac91` and `b5b10a51f`; the engine is `f83e1252d` to `aab9cfdfa`,

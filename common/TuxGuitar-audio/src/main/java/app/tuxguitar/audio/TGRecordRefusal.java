@@ -41,6 +41,12 @@ public enum TGRecordRefusal {
 		return first(now, refusal -> refusal != NO_ARMED_TRACK);
 	}
 
+	// why a practice session cannot be recorded, of what Record needs too: the MIDI Port or the input (it says itself that
+	// there is no live audio device, and a track is armed as it starts: TGSessionStart)
+	public static TGRecordRefusal ofSession(TGRecordConditions now) {
+		return first(now, refusal -> refusal == MIDI_PORT || refusal == NO_INPUT);
+	}
+
 	private static TGRecordRefusal first(TGRecordConditions now, Predicate<TGRecordRefusal> asked) {
 		return Arrays.stream(values()).filter(asked).filter(refusal -> refusal.holds(now)).findFirst().orElse(null);
 	}

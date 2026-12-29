@@ -78,7 +78,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 	// the live device and runs VST3 effects and instruments (TGVst3Processors), the app's audio export writes through
 	// TGAudioExport, Play stopping its wait for a plugin still loading gives a hint (TGLoadingHint), and a channel without
 	// an instrument of its own plays the default instrument of its kind (TGDefaultInstrumentSource: none until the app
-	// gives the defaults of its settings), and the start of a practice session with a track armed is checked, the
+	// gives the defaults of its settings), and the start of a practice session to be recorded is checked, the
 	// session recorded (TGSessionStart)
 	public static synchronized TGLiveAudio install(TGContext context, Predicate<String> refused) {
 		TGLiveAudio audio = getInstance(context);

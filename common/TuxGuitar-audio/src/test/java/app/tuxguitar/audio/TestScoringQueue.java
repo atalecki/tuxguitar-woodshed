@@ -20,6 +20,8 @@ import app.tuxguitar.practice.history.TGPracticeJournal;
 import app.tuxguitar.practice.history.TGTabDigest;
 import app.tuxguitar.audio.action.TGKeepTakeScoresAction;
 import app.tuxguitar.audio.scoring.TGComputer;
+import app.tuxguitar.audio.scoring.TGDetectorInstall;
+import app.tuxguitar.audio.scoring.TGDetectorPins;
 import app.tuxguitar.audio.scoring.TGPlayedNote;
 import app.tuxguitar.audio.scoring.TGScoredTake;
 import app.tuxguitar.audio.scoring.TGScoringPreset;
@@ -79,6 +81,33 @@ public class TestScoringQueue {
 		runTheSongThread();
 		assertEquals("The note detector is not available on this computer.", told.get(1));
 		assertFalse(scoring.isOn());
+	}
+
+	// for what needs the note detector but not scoring my takes: a practice session that records
+	@Test
+	public void preparingTheDetectorIsAnsweredWhereTheSongIsEditedAndTurnsNothingOn() {
+		queue.prepareDetector(() -> told.add("ready"), told::add);
+		String before = told.toString();
+		runTheSongThread();
+		scoring.setDetector(null);
+		scoring.setComputer(new TGComputer("Mac OS X", "x86_64"));
+		queue.prepareDetector(() -> told.add("ready"), told::add);
+		runTheSongThread();
+		assertEquals("[] [ready, The note detector is not available on this computer.] false", before + " " + told + " " + scoring.isOn());
+	}
+
+	@Test
+	public void aDeclinedDownloadIsAnsweredWithNothing() throws java.io.IOException {
+		scoring.setDetector(null);
+		scoring.setComputer(new TGComputer("Windows 11", "amd64"));
+		scoring.setInstall(new TGDetectorInstall(TGDetectorPins.PRODUCTION, java.nio.file.Files.createTempDirectory("none-"), null));
+		scoring.setOffer(offer -> {
+			told.add("offered");
+			return false;
+		});
+		queue.prepareDetector(() -> told.add("ready"), told::add);
+		runTheSongThread();
+		assertEquals("[offered]", told.toString());
 	}
 
 	@Test
