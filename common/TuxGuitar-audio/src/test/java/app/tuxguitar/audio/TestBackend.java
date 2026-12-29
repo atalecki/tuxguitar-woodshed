@@ -43,6 +43,13 @@ public final class TestBackend implements TGAudioBackend {
 		return this;
 	}
 
+	// the default input and output are the host API's device of that name from now on
+	public void setDefaults(String hostApi, String name) {
+		int index = this.devices.stream().filter(device -> device.getHostApi().equals(hostApi) && device.getName().equals(name)).findFirst().get().getIndex();
+		this.defaultInput = index;
+		this.defaultOutput = index;
+	}
+
 	// its output wired back to its input, as a loopback cable would: input channel 1 delivers the left side the callback
 	// played, 2 the right, the output latency and the input latency later (silence before)
 	public static TestBackend loopback(int sampleRate, int inputLatency, int outputLatency) {

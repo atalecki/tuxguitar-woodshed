@@ -39,7 +39,7 @@ import app.tuxguitar.util.plugin.TGPlugin;
  */
 public class TGAudioPlugin implements TGPlugin {
 
-	public static final String MODULE_ID = "tuxguitar-audio";
+	public static final String MODULE_ID = TGLiveAudio.MODULE;
 
 	private static final TGLog LOG = TGLog.get(TGAudioPlugin.class);
 
@@ -68,7 +68,8 @@ public class TGAudioPlugin implements TGPlugin {
 		TGScoringWiring.install(context);
 		TGRecordWiring.install(context);
 		audio.load(TGLiveAudio.nativeFolder(System.getProperties()));
-		open(context, TGAudioSettings.read(config(context)));
+		audio.openKept();
+		LOG.info(audio.describe());
 		TGDefaultInstrumentSource.install(context).use(TGDefaultInstruments.read(config(context)));
 		this.settings = () -> new TGDefaultInstrumentsSettings(context);
 		TGSoundSettingsExtensions.getInstance(context).add(this.settings);

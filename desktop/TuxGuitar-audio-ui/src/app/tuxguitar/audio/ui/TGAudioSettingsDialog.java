@@ -18,11 +18,10 @@ import app.tuxguitar.ui.widget.UISelectItem;
 import app.tuxguitar.ui.widget.UISpinner;
 import app.tuxguitar.ui.widget.UIWindow;
 import app.tuxguitar.util.TGContext;
-import app.tuxguitar.util.configuration.TGConfigManager;
 
 /**
  * The audio device settings: what the device does now (or why there is none), the host API, the input and output
- * devices of that host API (or the default ones), the input channels and the recording offset. OK keeps them and opens
+ * devices of that host API (or the default ones), the input channels and the recording offset of the devices selected. OK keeps them and opens
  * those devices; when they do not open, a message says why.
  */
 public class TGAudioSettingsDialog {
@@ -58,7 +57,9 @@ public class TGAudioSettingsDialog {
 		this.output = this.select(4, "audio.settings.output", this.audio.getOutputs(settings.getHostApi()), settings.getOutput());
 		this.hostApi.addSelectionListener(event -> this.listDevices());
 		this.inputChannels = this.spinner(5, "audio.settings.input-channels", 0, 64, settings.getInputChannels());
-		this.recordingOffset = this.spinner(6, "audio.settings.recording-offset", -96000, 96000, settings.getRecordingOffset());
+		this.recordingOffset = this.spinner(6, "audio.settings.recording-offset", -96000, 96000, this.audio.getRecordingOffset(settings));
+		this.input.addSelectionListener(event -> this.showOffset());
+		this.output.addSelectionListener(event -> this.showOffset());
 		TGDialogParts.button(this.factory, this.dialog, 7, 1, "ok", this::keep);
 		TGDialogParts.button(this.factory, this.dialog, 7, 2, "cancel", this.dialog::dispose);
 		TGDialogUtil.openDialog(this.dialog, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
@@ -86,6 +87,15 @@ public class TGAudioSettingsDialog {
 	private void listDevices() {
 		fill(this.input, this.audio.getInputs(this.hostApi.getSelectedValue()), "");
 		fill(this.output, this.audio.getOutputs(this.hostApi.getSelectedValue()), "");
+		this.showOffset();
+	}
+
+	private void showOffset() {
+		this.recordingOffset.setValue(this.audio.getRecordingOffset(this.selected()));
+	}
+
+	private TGAudioSettings selected() {
+		return new TGAudioSettings(this.hostApi.getSelectedValue(), this.input.getSelectedValue(), this.output.getSelectedValue(), this.inputChannels.getValue());
 	}
 
 	private UISpinner spinner(int row, String key, int minimum, int maximum, int value) {
@@ -100,10 +110,9 @@ public class TGAudioSettingsDialog {
 
 	// the settings are kept, and their devices open
 	private void keep() {
-		TGAudioSettings settings = new TGAudioSettings(this.hostApi.getSelectedValue(), this.input.getSelectedValue(), this.output.getSelectedValue(), this.inputChannels.getValue(), this.recordingOffset.getValue());
-		TGConfigManager config = TGAudioPlugin.config(this.context);
-		settings.write(config);
-		config.save();
+		TGAudioSettings settings = this.selected();
+		TGAudioPlugin.keep(this.context, settings::write);
+		this.audio.setRecordingOffset(settings, this.recordingOffset.getValue());
 		this.dialog.dispose();
 		TGAudioPlugin.open(this.context, settings);
 		Optional.ofNullable(this.audio.getProblem()).ifPresent(problem -> TGMessageDialogUtil.errorMessage(this.context, TGWindow.getInstance(this.context).getWindow(), this.audio.describe()));

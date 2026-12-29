@@ -10,6 +10,7 @@ import java.util.Map;
 import app.tuxguitar.audio.LiveOutput;
 import app.tuxguitar.audio.TGAudioDevice;
 import app.tuxguitar.audio.TGAudioSession;
+import app.tuxguitar.audio.TGLiveAudio;
 import app.tuxguitar.player.base.MidiOutputPort;
 import app.tuxguitar.player.base.MidiOutputPortProvider;
 import app.tuxguitar.player.base.MidiPlayer;
@@ -109,9 +110,14 @@ public class SessionSteps {
 		setTheAudioDevice(name);
 	}
 
-	// a setting of the session, as the audio settings set it
+	// as the audio settings set it: kept for the audio devices open live, if any
 	@Given("I have set the recording offset to {int} samples")
 	public void setTheRecordingOffset(int samples) {
-		world.session().setRecordingOffset(samples);
+		TGLiveAudio audio = TGLiveAudio.getInstance(world.fixture().context);
+		if (audio.isOpen()) {
+			audio.keepRecordingOffset(samples);
+		} else {
+			world.session().setRecordingOffset(samples);
+		}
 	}
 }

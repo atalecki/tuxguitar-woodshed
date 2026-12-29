@@ -1,4 +1,4 @@
-@planned @calibration
+@calibration
 Feature: Calibrating the recording offset
   Some audio drivers report their latency wrong, so what I play in time lands early or late in my takes and costs me
   timing score. Calibration measures the error for me: TuxGuitar plays clicks, hears them come back on an input (over my
@@ -66,6 +66,7 @@ Feature: Calibrating the recording offset
 
   # Slice 2: measuring
 
+  @planned
   Rule: calibration finds what the driver reports wrong
 
     Scenario Outline: the offset is the real round trip less the reported one
@@ -118,6 +119,7 @@ Feature: Calibrating the recording offset
         | a cable carries the output to input channel 1, with noise at -60 dBFS           | 5         |
         | a cable carries the output to input channel 1, its echo 6 dB quieter 5 ms later | 5         |
 
+  @planned
   Rule: the clicks are no louder than they have to be
 
     Scenario Outline: they start quiet and get louder only until they are heard
@@ -139,6 +141,7 @@ Feature: Calibrating the recording offset
       When I calibrate the recording offset
       Then the loudest click it played was at -10 dBFS
 
+  @planned
   Rule: only a measurement to trust can be used
 
     Scenario: clicks that do not come back find nothing, and I am told what to check
@@ -183,6 +186,7 @@ Feature: Calibrating the recording offset
         | 40   | 293    | says the delay is steady                        |
         | 441  | 494    | warns that the delay changed by 10.0 ms between openings |
 
+  @planned
   Rule: nothing changes until I use what was found
 
     Background:
@@ -221,6 +225,7 @@ Feature: Calibrating the recording offset
       And take 1 of track 2 is unchanged
       And there is nothing new to undo
 
+  @planned
   Rule: a calibration has the audio device to itself
 
     Scenario: the clicks do not go round and round through a monitored track
@@ -240,8 +245,8 @@ Feature: Calibrating the recording offset
 
       Examples:
         | busy                                      | reason               |
-        | I am playing the song from measure 1      | the song is playing  |
-        | I am recording from measure 1             | TuxGuitar is recording |
+        | I am playing the song from measure 1 beat 1 | the song is playing  |
+        | I am recording from measure 1 beat 1      | TuxGuitar is recording |
         | I am practising with interleaved practice | a practice session is under way |
 
     Scenario Outline: it needs an output and an input
@@ -262,6 +267,7 @@ Feature: Calibrating the recording offset
 
   # Slice 3: the hint at Record
 
+  @planned
   Rule: Record says once that an audio device was never calibrated, and never insists
 
     # "The input question": which input to record from, asked at the first Record on an input device
@@ -276,6 +282,19 @@ Feature: Calibrating the recording offset
         | the recording offset was never set                       | offers calibration           |
         | I have set the recording offset to 64 samples            | does not mention calibration |
         | I have calibrated and used a recording offset of 0 samples | does not mention calibration |
+
+    # it also stands in the Recording window, for an audio device whose input question was answered before
+
+    Scenario Outline: the Recording window says so for as long as it holds
+      Given <before>
+      Then the Recording window <offer>
+
+      Examples:
+        | before                                                     | offer                        |
+        | the recording offset was never set                         | offers calibration           |
+        | I have set the recording offset to 64 samples              | does not mention calibration |
+        | I have calibrated and used a recording offset of 0 samples | does not mention calibration |
+        | there is no audio device                                   | does not mention calibration |
 
     Scenario: I can record without calibrating
       Given the recording offset was never set
