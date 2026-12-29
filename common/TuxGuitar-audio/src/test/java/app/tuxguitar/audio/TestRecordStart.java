@@ -55,6 +55,7 @@ class TestRecordStart {
 
 	TestRecordStart() {
 		TGContext context = this.fixture.context;
+		KeptSettings.install(context);
 		this.session.setDevice(new SilentDevice() {
 			public int getInputChannels() {
 				return TestRecordStart.this.channels;
@@ -67,7 +68,6 @@ class TestRecordStart {
 			this.answer = chosen;
 		});
 		this.start.setTakeShown((track, take) -> this.log.add("shows take " + take + " of " + track));
-		this.start.setKeeper(input -> this.log.add("keeps " + input.getDevice() + ":" + input.getChannel()));
 	}
 
 	/** Adding the track, kept as an undo step as the app keeps it. */
@@ -155,7 +155,7 @@ class TestRecordStart {
 		String asked = this.press();
 		this.answer.accept(2);
 		this.finish();
-		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, keeps Scarlett:2, records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", asked + " / " + this.told());
+		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", asked + " / " + this.told());
 	}
 
 	@Test
@@ -166,7 +166,7 @@ class TestRecordStart {
 
 	@Test
 	void theInputRememberedForTheDeviceIsNotAskedAgain() {
-		this.start.setRemembered(new TGRecordInput("Scarlett", 2));
+		new TGRecordInputs(this.fixture.context).set("Scarlett", 2);
 		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
@@ -180,9 +180,26 @@ class TestRecordStart {
 		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
+	// back on the first device after choosing on another
+	@Test
+	void eachDevicesInputIsAskedOnce() {
+		this.press();
+		this.answer.accept(2);
+		this.finish();
+		this.fixture.songManager.removeTrack(this.fixture.song, this.fixture.song.getTrack(1));
+		this.device = "Headset";
+		this.press();
+		this.answer.accept(1);
+		this.finish();
+		this.fixture.songManager.removeTrack(this.fixture.song, this.fixture.song.getTrack(1));
+		this.log.clear();
+		this.device = "Scarlett";
+		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
+	}
+
 	@Test
 	void anotherDeviceOrOneWithFewerInputsIsAsked() {
-		this.start.setRemembered(new TGRecordInput("Scarlett", 3));
+		new TGRecordInputs(this.fixture.context).set("Scarlett", 3);
 		this.press();
 		this.device = "Headset";
 		this.channels = 4;
@@ -219,7 +236,7 @@ class TestRecordStart {
 		String asked = this.armFor();
 		this.answer.accept(2);
 		this.finish();
-		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, keeps Scarlett:2, goes on with 2:2 | 2 tracks", asked + " / " + this.told());
+		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, goes on with 2:2 | 2 tracks", asked + " / " + this.told());
 	}
 
 	@Test
@@ -242,7 +259,7 @@ class TestRecordStart {
 		this.press();
 		this.answer.accept(2);
 		this.finish();
-		assertEquals("asks Scarlett x2, keeps Scarlett:2, records from 960 on 2:2 | 1 tracks", this.told());
+		assertEquals("asks Scarlett x2, records from 960 on 2:2 | 1 tracks", this.told());
 	}
 
 	// Play looped, each pass a take. A recording without one keeps the song's own audio track, and shows no older take
