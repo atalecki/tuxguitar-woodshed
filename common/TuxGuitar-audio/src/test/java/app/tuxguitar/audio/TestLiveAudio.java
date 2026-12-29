@@ -48,7 +48,6 @@ import app.tuxguitar.player.base.MidiSynthesizer;
 import app.tuxguitar.song.models.TGAudioInput;
 import app.tuxguitar.song.models.TGChannel;
 import app.tuxguitar.song.models.TGTrack;
-import app.tuxguitar.util.configuration.TGConfigManager;
 import app.tuxguitar.util.log.TGLogLevel;
 import app.tuxguitar.util.log.TGLogRecorder;
 import app.tuxguitar.vst3.TGVst3Element;
@@ -261,7 +260,7 @@ class TestLiveAudio {
 	@Test
 	void anOffsetSetByHandIsTheDevicesOnceTheyOpenAndOneLeftAsItWasSetsNone() {
 		TGAudioSettings settings = settings("ASIO", "Interface", 4);
-		TGRecordingOffsets kept = new TGRecordingOffsets(() -> new TGConfigManager(this.fixture.context, TGLiveAudio.MODULE));
+		TGRecordingOffsets kept = new TGRecordingOffsets(this.fixture.context);
 		TGAudioDevices devices = new TGAudioDevices("ASIO", "Interface", "Interface");
 		this.open(settings);
 		this.audio.setRecordingOffset(settings, 0);

@@ -26,7 +26,6 @@ import app.tuxguitar.midi.synth.TGSynthOutput;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.TGMessagesManager;
-import app.tuxguitar.util.configuration.TGConfigManager;
 import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 import app.tuxguitar.vst3.TGVst3Exception;
@@ -81,11 +80,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 
 	private TGLiveAudio(TGContext context) {
 		this.context = context;
-		this.offsets = new TGRecordingOffsets(this::config);
-	}
-
-	private TGConfigManager config() {
-		return new TGConfigManager(this.context, MODULE);
+		this.offsets = new TGRecordingOffsets(context);
 	}
 
 	public static TGLiveAudio getInstance(TGContext context) {
@@ -212,8 +207,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 
 	// as an app starts: the devices of the settings kept, which an older TuxGuitar's recording offset goes to
 	public synchronized void openKept() {
-		TGAudioSettings settings = TGAudioSettings.read(this.config());
-		this.offsets.adopt(settings.getNamedDevices().or(() -> this.choose(settings)));
+		TGAudioSettings settings = TGAudioSettings.read(TGAudioConfig.read(this.context));
+		this.offsets.adopt(settings.getNamedDevices().or(() -> this.choose(settings).filter(settings::areThoseNamed)));
 		this.open(settings);
 	}
 

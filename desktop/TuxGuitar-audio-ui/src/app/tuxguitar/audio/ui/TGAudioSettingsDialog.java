@@ -8,6 +8,7 @@ import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.util.TGMessageDialogUtil;
 import app.tuxguitar.app.view.main.TGWindow;
 import app.tuxguitar.app.view.util.TGDialogUtil;
+import app.tuxguitar.audio.TGAudioConfig;
 import app.tuxguitar.audio.TGAudioSettings;
 import app.tuxguitar.audio.TGCalibration;
 import app.tuxguitar.audio.TGCalibrationRefusal;
@@ -47,7 +48,7 @@ public class TGAudioSettingsDialog {
 	}
 
 	public void open() {
-		TGAudioSettings settings = TGAudioSettings.read(TGAudioPlugin.config(this.context));
+		TGAudioSettings settings = TGAudioSettings.read(TGAudioConfig.read(this.context));
 		this.layout = new UITableLayout();
 		this.dialog = this.factory.createWindow(TGWindow.getInstance(this.context).getWindow(), true, false);
 		this.dialog.setLayout(this.layout);
@@ -149,7 +150,7 @@ public class TGAudioSettingsDialog {
 	// the settings are kept, and their devices open
 	private void keep() {
 		TGAudioSettings settings = this.selected();
-		TGAudioPlugin.keep(this.context, settings::write);
+		TGAudioConfig.keep(this.context, settings::write);
 		this.audio.setRecordingOffset(settings, this.recordingOffset.getValue());
 		TGAudioPlugin.open(this.context, settings);
 	}

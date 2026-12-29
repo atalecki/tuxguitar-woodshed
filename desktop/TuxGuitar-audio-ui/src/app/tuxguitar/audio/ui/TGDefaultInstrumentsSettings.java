@@ -11,6 +11,7 @@ import java.util.Optional;
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.view.dialog.settings.items.TGSoundSettings;
+import app.tuxguitar.audio.TGAudioConfig;
 import app.tuxguitar.audio.TGDefaultInstrumentChoices;
 import app.tuxguitar.audio.TGDefaultInstrumentChoices.Choice;
 import app.tuxguitar.audio.TGDefaultInstrumentSource;
@@ -29,7 +30,6 @@ import app.tuxguitar.ui.widget.UIReadOnlyTextBox;
 import app.tuxguitar.ui.widget.UISelectItem;
 import app.tuxguitar.ui.widget.UIWindow;
 import app.tuxguitar.util.TGContext;
-import app.tuxguitar.util.configuration.TGConfigManager;
 import app.tuxguitar.vst3.TGVst3Hosting;
 
 /**
@@ -136,9 +136,7 @@ public class TGDefaultInstrumentsSettings implements TGSoundSettings {
 
 	private void keep(TGDefaultInstruments defaults) {
 		if (this.source().apply(defaults)) {
-			TGConfigManager config = TGAudioPlugin.config(this.context);
-			defaults.write(config);
-			config.save();
+			TGAudioConfig.keep(this.context, defaults::write);
 		}
 	}
 

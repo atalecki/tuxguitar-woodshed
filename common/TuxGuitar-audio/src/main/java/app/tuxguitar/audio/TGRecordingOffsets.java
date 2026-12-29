@@ -2,10 +2,10 @@ package app.tuxguitar.audio;
 
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.configuration.TGConfigManager;
 
 /**
@@ -17,11 +17,10 @@ final class TGRecordingOffsets {
 	// the one offset of an older TuxGuitar; followed by a combination, that combination's
 	private static final String KEY = "audio.recording-offset";
 
-	// the configuration as it is now: other settings of the module may have been kept since
-	private final Supplier<TGConfigManager> config;
+	private final TGContext context;
 
-	TGRecordingOffsets(Supplier<TGConfigManager> config) {
-		this.config = config;
+	TGRecordingOffsets(TGContext context) {
+		this.context = context;
 	}
 
 	// a device's name may hold any character, a separator's too
@@ -30,7 +29,7 @@ final class TGRecordingOffsets {
 	}
 
 	OptionalInt get(TGAudioDevices devices) {
-		return read(this.config.get(), key(devices));
+		return read(TGAudioConfig.read(this.context), key(devices));
 	}
 
 	private static OptionalInt read(TGConfigManager config, String key) {
@@ -38,22 +37,28 @@ final class TGRecordingOffsets {
 	}
 
 	void set(TGAudioDevices devices, int samples) {
-		TGConfigManager config = this.config.get();
-		config.setValue(key(devices), samples);
-		config.save();
+		TGAudioConfig.keep(this.context, config -> config.setValue(key(devices), samples));
 	}
 
-	// an older TuxGuitar's one offset becomes that of the devices chosen in it; it waits while they are not known. None
-	// (0) was never set
+	// an older TuxGuitar's one offset becomes that of the devices chosen in it, unless they have one of their own by now;
+	// it waits while they are not known, until others are chosen (forgetOld)
 	void adopt(Optional<TGAudioDevices> chosen) {
-		TGConfigManager config = this.config.get();
-		OptionalInt old = read(config, KEY);
-		if (old.isPresent() && chosen.isPresent()) {
-			if (old.getAsInt() != 0) {
-				config.setValue(key(chosen.get()), old.getAsInt());
-			}
-			config.remove(KEY);
-			config.save();
+		if (chosen.isPresent() && read(TGAudioConfig.read(this.context), KEY).isPresent()) {
+			TGAudioConfig.keep(this.context, config -> adopt(config, key(chosen.get())));
 		}
+	}
+
+	// none (0) was never set
+	private static void adopt(TGConfigManager config, String key) {
+		int old = config.getIntegerValue(KEY);
+		if (old != 0 && !read(config, key).isPresent()) {
+			config.setValue(key, old);
+		}
+		forgetOld(config);
+	}
+
+	// an older TuxGuitar's one offset is no other devices'
+	static void forgetOld(TGConfigManager config) {
+		config.remove(KEY);
 	}
 }

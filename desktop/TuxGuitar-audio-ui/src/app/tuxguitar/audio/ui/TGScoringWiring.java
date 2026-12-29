@@ -1,5 +1,6 @@
 package app.tuxguitar.audio.ui;
 
+import app.tuxguitar.audio.TGAudioConfig;
 import app.tuxguitar.audio.TGScoringQueue;
 import app.tuxguitar.audio.scoring.TGScoringSettings;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
@@ -27,8 +28,8 @@ final class TGScoringWiring {
 		TGTakeScoring scoring = TGTakeScoring.getInstance(context);
 		scoring.setQuestion(new TGScoringQuestionDialog(context));
 		scoring.setOffer(new TGDetectorDownloadDialog(context));
-		scoring.setRemembered(settings -> TGAudioPlugin.keep(context, settings::write));
-		queue.start(TGScoringSettings.read(TGAudioPlugin.config(context)), () -> {
+		scoring.setRemembered(settings -> TGAudioConfig.keep(context, settings::write));
+		queue.start(TGScoringSettings.read(TGAudioConfig.read(context)), () -> {
 		});
 	}
 }

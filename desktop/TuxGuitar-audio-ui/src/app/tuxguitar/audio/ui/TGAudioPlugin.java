@@ -3,7 +3,6 @@ package app.tuxguitar.audio.ui;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import app.tuxguitar.app.TuxGuitar;
@@ -13,6 +12,7 @@ import app.tuxguitar.app.view.dialog.settings.items.TGSoundSettings;
 import app.tuxguitar.app.view.dialog.settings.items.TGSoundSettingsExtensions;
 import app.tuxguitar.app.view.main.TGStatusLine;
 import app.tuxguitar.app.view.main.TGWindow;
+import app.tuxguitar.audio.TGAudioConfig;
 import app.tuxguitar.audio.TGAudioSettings;
 import app.tuxguitar.audio.TGDefaultInstrumentSource;
 import app.tuxguitar.audio.TGDefaultInstruments;
@@ -22,7 +22,6 @@ import app.tuxguitar.audio.TGStatusHint;
 import app.tuxguitar.event.TGEventListener;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.TGSynchronizer;
-import app.tuxguitar.util.configuration.TGConfigManager;
 import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.plugin.TGPlugin;
 
@@ -72,11 +71,11 @@ public class TGAudioPlugin implements TGPlugin {
 		audio.load(TGLiveAudio.nativeFolder(System.getProperties()));
 		audio.openKept();
 		LOG.info(audio.describe());
-		TGDefaultInstrumentSource.install(context).use(TGDefaultInstruments.read(config(context)));
+		TGDefaultInstrumentSource.install(context).use(TGDefaultInstruments.read(TGAudioConfig.read(context)));
 		this.settings = () -> new TGDefaultInstrumentsSettings(context);
 		TGSoundSettingsExtensions.getInstance(context).add(this.settings);
 		this.plugins = scheduler("TuxGuitar VST3 plugins");
-		TGLivePlugins.getInstance(context).setFrames(new TGConfigEditorFrames(config(context)));
+		TGLivePlugins.getInstance(context).setFrames(new TGConfigEditorFrames(context));
 		this.language = event -> this.plugins.execute(TGLivePlugins.getInstance(context)::languageChanged);
 		TuxGuitar.getInstance().getLanguageManager().addLoader(this.language);
 		this.plugins.execute(() -> LOG.info(audio.startPlugins()));
@@ -92,17 +91,6 @@ public class TGAudioPlugin implements TGPlugin {
 		this.plugins.shutdownNow();
 		TGSoundSettingsExtensions.getInstance(context).remove(this.settings);
 		TGLiveAudio.getInstance(context).close();
-	}
-
-	static TGConfigManager config(TGContext context) {
-		return new TGConfigManager(context, MODULE_ID);
-	}
-
-	// settings of the module kept at once: read again first, as its others may have been kept since startup
-	static void keep(TGContext context, Consumer<TGConfigManager> written) {
-		TGConfigManager config = config(context);
-		written.accept(config);
-		config.save();
 	}
 
 	// the devices of the settings; the log says why there is none
