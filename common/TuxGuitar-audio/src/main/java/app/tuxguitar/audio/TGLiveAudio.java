@@ -200,8 +200,10 @@ public final class TGLiveAudio implements TGSynthOutput {
 		this.backend = backend;
 	}
 
-	// as an app starts: the devices of the settings kept, which an older TuxGuitar's recording offset goes to
+	// as an app starts: the devices of the settings kept, which an older TuxGuitar's recording offset goes to; what it kept
+	// for a device whose name ended with a space is that device's still
 	public synchronized void openKept() {
+		TGKeptDeviceNames.trim(this.context);
 		TGAudioSettings settings = TGAudioSettings.read(TGAudioConfig.read(this.context));
 		this.offsets.adopt(settings.getNamedDevices().or(() -> this.choose(settings).filter(settings::areThoseNamed)));
 		this.open(settings);

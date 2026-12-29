@@ -15,7 +15,7 @@ import app.tuxguitar.util.configuration.TGConfigManager;
 final class TGRecordingOffsets {
 
 	// the one offset of an older TuxGuitar; followed by a combination, that combination's
-	private static final String KEY = "audio.recording-offset";
+	static final String KEY = "audio.recording-offset";
 
 	private final TGContext context;
 

@@ -12,7 +12,7 @@ import app.tuxguitar.util.configuration.TGConfigManager;
 final class TGRecordInputs {
 
 	// followed by the device; alone, that of the one device kept before each had its own
-	private static final String CHANNEL = "audio.record.input-channel";
+	static final String CHANNEL = "audio.record.input-channel";
 	private static final String ONLY_DEVICE = "audio.record.input-device";
 	private static final int NONE = 0;
 
@@ -33,7 +33,7 @@ final class TGRecordInputs {
 	}
 
 	private static int read(TGConfigManager config, String device) {
-		return config.getIntegerValue(key(device), device.equals(config.getStringValue(ONLY_DEVICE)) ? config.getIntegerValue(CHANNEL, NONE) : NONE);
+		return config.getIntegerValue(key(device), device.equals(TGKeptDeviceNames.trimmed(config.getStringValue(ONLY_DEVICE, ""))) ? config.getIntegerValue(CHANNEL, NONE) : NONE);
 	}
 
 	void set(String device, int channel) {
