@@ -24,6 +24,7 @@ import app.tuxguitar.audio.TGRecordRefusal;
 import app.tuxguitar.audio.TGRecordStart;
 import app.tuxguitar.audio.TGScoringQueue;
 import app.tuxguitar.audio.TGSessionRecording;
+import app.tuxguitar.audio.TGTrackInput;
 import app.tuxguitar.audio.scoring.TGScoringRefusal;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
 import app.tuxguitar.document.TGDocumentManager;
@@ -189,7 +190,7 @@ public final class TGSessionStart implements TGActionInterceptor {
 		TGSessionRecording recording = new TGSessionRecording(this.context, songManager, song, tab);
 		context.setAttribute(TGTransportClickUpAction.ATTRIBUTE_RECORDING, armed.size());
 		context.setAttribute(ATTRIBUTE_RECORDING, TGLiveSessionRecording.start(this.context, device, recording, armed,
-			armed.stream().map(track -> songManager.getChannel(song, track.getChannelId()).getAudioInput()).collect(Collectors.toList())));
+			armed.stream().map(track -> TGTrackInput.of(songManager, song, track)).collect(Collectors.toList())));
 	}
 
 	// the start ran: the recording follows the session it started

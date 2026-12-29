@@ -122,6 +122,6 @@ public final class TGRecording {
 	}
 
 	private float[][] capture(TGTrack track, long clock, int count) {
-		return this.device.capture(this.songManager.getChannel(this.song, track.getChannelId()).getAudioInput(), clock, count);
+		return this.device.capture(TGTrackInput.of(this.songManager, this.song, track), clock, count);
 	}
 }

@@ -179,7 +179,7 @@ public final class TGLiveTakes implements TGMidiProcessor {
 	private void deliver(TGAudioSession session, TGSong song, TGTrack track, long from, int frames, boolean monitored) {
 		if (monitored) {
 			TGAudioDevice device = session.getDevice();
-			TGAudioInput input = TGDocumentManager.getInstance(this.context).getSongManager().getChannel(song, track.getChannelId()).getAudioInput();
+			TGAudioInput input = TGTrackInput.of(TGDocumentManager.getInstance(this.context).getSongManager(), song, track);
 			this.input.set(from, device.capture(input, device.getClock(), frames));
 		}
 	}
