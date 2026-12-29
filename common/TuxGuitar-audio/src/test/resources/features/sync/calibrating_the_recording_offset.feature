@@ -8,7 +8,7 @@ Feature: Calibrating the recording offset
   # At 44100 Hz a millisecond is 44.1 samples. Takes that land late need a positive offset, takes that land early a
   # negative one. A calibration first finds how loud its clicks must be, then plays 8 (the ones counted), opens the audio
   # device again and plays 8 more; each click is played once the one before was heard, or was not within a second. "A cable carries the output to input channel 1": what the
-device sounds arrives there its real output and input latency later as loud as it was played unless said otherwise.
+  # device sounds arrives there its real output and input latency later as loud as it was played unless said otherwise.
 
   Background:
     Given a new song with one guitar track and 4 measures of 4/4 at 120 bpm
@@ -263,7 +263,6 @@ device sounds arrives there its real output and input latency later as loud as i
 
   # Slice 3: the hint at Record
 
-  @planned
   Rule: Record says once that an audio device was never calibrated, and never insists
 
     # "The input question": which input to record from, asked at the first Record on an input device

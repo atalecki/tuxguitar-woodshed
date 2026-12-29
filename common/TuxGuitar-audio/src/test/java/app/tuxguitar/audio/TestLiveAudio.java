@@ -604,6 +604,29 @@ class TestLiveAudio {
 		return open + " | " + this.audio.describe();
 	}
 
+	// offered while the devices open have an input and no offset of their own, one of 0 included
+	@Test
+	void calibrationIsOfferedUntilTheDevicesOpenHaveAnOffsetOfTheirOwn() {
+		TGAudioSettings settings = settings("ASIO", "Interface", 2);
+		boolean without = this.audio.needsCalibration();
+		this.open(settings);
+		boolean open = this.audio.needsCalibration();
+		this.audio.keepRecordingOffset(0);
+		boolean kept = this.audio.needsCalibration();
+		this.open(settings);
+		assertEquals("false true false false", without + " " + open + " " + kept + " " + this.audio.needsCalibration());
+	}
+
+	@Test
+	void calibrationIsNotOfferedForDevicesWithoutAnInputNorOnceTheyClose() {
+		this.open(settings("ASIO", "Interface", 0));
+		boolean noInput = this.audio.needsCalibration();
+		this.open(settings("ASIO", "Interface", 2));
+		boolean input = this.audio.needsCalibration();
+		this.audio.close();
+		assertEquals("false true false", noInput + " " + input + " " + this.audio.needsCalibration());
+	}
+
 	// what the settings offer: the backend's host APIs and the devices of one; nothing without a backend
 	@Test
 	void theHostApisAndDevicesToChooseFrom() {

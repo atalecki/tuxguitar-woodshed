@@ -73,6 +73,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 	private String problem;
 	// the combination of devices open; none without a device
 	private Optional<TGAudioDevices> devices = Optional.empty();
+	// an app's windows read it many times a second: known as the devices open, not read from the settings each time
+	private volatile boolean uncalibrated;
 	private boolean installed;
 	// what the last scan of the VST3 folders found (a scan runs off the app's UI thread, which reads it)
 	private volatile TGPluginScan pluginScan = TGPluginScan.NONE;
@@ -239,7 +241,14 @@ public final class TGLiveAudio implements TGSynthOutput {
 	// the recording offset of the devices open, from now on
 	public synchronized void keepRecordingOffset(int samples) {
 		this.devices.ifPresent(open -> this.offsets.set(open, samples));
+		this.uncalibrated = false;
 		TGAudioSession.getInstance(this.context).setRecordingOffset(samples);
+	}
+
+	// whether calibration is worth offering: the devices open have an input to hear its clicks on, and no recording offset
+	// of their own was ever set or found
+	public boolean needsCalibration() {
+		return this.uncalibrated;
 	}
 
 	// whether there is a device
@@ -297,6 +306,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 		int output = settings.chooseOutput(backend);
 		this.device = open(backend, input, settings.countInputChannels(backend, input), output);
 		this.devices = settings.chooseDevices(backend);
+		this.uncalibrated = (this.device.getInputChannels() > 0 && !this.offsetOf(this.devices).isPresent());
 		this.output = named(backend, output);
 		this.inputName = named(backend, input);
 		this.input = TGLiveInput.install(this.context, this.device);
@@ -350,6 +360,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 			TGAudioSession.getInstance(this.context).setDevice(null);
 			this.device = null;
 			this.devices = Optional.empty();
+			this.uncalibrated = false;
 			this.inputName = "";
 			LOG.info("audio devices closed: " + this.output);
 		}

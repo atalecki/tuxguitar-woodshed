@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
 import java.util.Optional;
 import java.util.function.IntConsumer;
 
 import app.tuxguitar.audio.Cable;
 import app.tuxguitar.audio.CalibrationRig;
 import app.tuxguitar.audio.Meters;
+import app.tuxguitar.audio.TGAudioStatus;
 import app.tuxguitar.audio.TGCalibration;
 import app.tuxguitar.audio.TGCalibrationFinding;
 import app.tuxguitar.audio.TGCalibrationRefusal;
@@ -44,6 +46,7 @@ public class CalibrationSteps {
 	private int openings;
 	private TGCalibrationFinding finding;
 	private Optional<TGCalibrationRefusal> refusal;
+	private FirstRecording firstRecording;
 
 	public CalibrationSteps(AudioWorld world) {
 		this.world = world;
@@ -320,6 +323,70 @@ public class CalibrationSteps {
 		rig.run(100);
 		float[] played = rig.getBackend().getStream().getPlayed()[0];
 		assertTrue(Meters.level(played, before + 20 * 512, played.length, 440, TestInterface.SAMPLE_RATE) > 0.1, "the input does not sound");
+	}
+
+	@Given("the recording offset was never set")
+	public void neverSet() {
+		open();
+		assertEquals(0, world.session().getRecordingOffset());
+	}
+
+	@Given("I have calibrated and used a recording offset of {int} samples")
+	public void calibratedAndUsed(int samples) throws InterruptedException {
+		cable.carry(1);
+		calibrateAndUse();
+		assertEquals(samples, world.session().getRecordingOffset());
+	}
+
+	// what either window shows: the input question the app's live audio itself, the Recording window its status
+	private void assertOffered(String offer, boolean offered) {
+		assertEquals("offers calibration".equals(offer), offered);
+	}
+
+	@Then("^the Recording window (offers calibration|does not mention calibration)$")
+	public void recordingWindow(String offer) {
+		open();
+		if (inputChannels < 0) {
+			world.session().setDevice(null);
+		}
+		assertOffered(offer, TGAudioStatus.of(world.fixture().context).needsCalibration());
+	}
+
+	@When("I record for the first time on the audio device")
+	public void recordForTheFirstTime() {
+		open();
+		rig.giveToSession(world.session());
+		firstRecording = new FirstRecording(world);
+		firstRecording.press();
+	}
+
+	@Given("^the input question (offers calibration|does not mention calibration)$")
+	public void inputQuestion(String offer) {
+		if (firstRecording == null) {
+			recordForTheFirstTime();
+		}
+		assertTrue(firstRecording.isAsked(), "it asks which input");
+		assertOffered(offer, TGLiveAudio.getInstance(world.fixture().context).needsCalibration());
+	}
+
+	@Then("the input question no longer mentions calibration")
+	public void inputQuestionNoLonger() {
+		inputQuestion("does not mention calibration");
+	}
+
+	@When("I choose input channel {int}")
+	public void chooseInput(int channel) throws InterruptedException {
+		firstRecording.choose(channel);
+	}
+
+	@Then("TuxGuitar is recording from input channel {int}")
+	public void isRecordingFrom(int channel) {
+		assertEquals(Collections.singletonList(channel), firstRecording.getRecorded());
+	}
+
+	@Then("TuxGuitar is not recording")
+	public void isNotRecording() {
+		assertEquals(Collections.emptyList(), firstRecording.getRecorded());
 	}
 
 	@When("I try to play the song")

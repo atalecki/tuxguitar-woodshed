@@ -40,6 +40,11 @@ public final class CalibrationRig {
 		this.audio.open(new TGAudioSettings("", "", "", inputChannels));
 	}
 
+	// the session's device is the live one again, as in the app
+	public void giveToSession(TGAudioSession session) {
+		this.audio.getDevice().ifPresent(session::setDevice);
+	}
+
 	public void run(int blocks) {
 		if (!this.streams.contains(this.backend.getStream())) {
 			this.streams.add(this.backend.getStream());
