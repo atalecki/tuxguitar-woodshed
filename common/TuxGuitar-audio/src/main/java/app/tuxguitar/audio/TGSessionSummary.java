@@ -16,22 +16,25 @@ import app.tuxguitar.practice.TGPracticeWording;
  * its takes are kept: a row per section, in the order first played, each the passes of it scored (of every armed
  * track), their average and the best, rounded, the section named as its turn names it (TGPracticeWording.section):
  * "Lick 3: 6 passes, average 88, best 100" (audio.session.summary.passes; of one pass, audio.session.summary.pass),
- * and the tab track they were scored against.
+ * the tab track they were scored against, and the audio track they were recorded on.
  * Made where the song is edited, read where it is shown.
  */
 public final class TGSessionSummary {
 
 	private final Map<TGPracticeSpan, Row> rows = new LinkedHashMap<TGPracticeSpan, Row>();
+	// the number of the audio track recorded on; 0 with no take
+	private final int audioTrack;
 	// the number of the tab track the passes were scored against
 	private final int tabTrack;
 
-	TGSessionSummary(int tabTrack) {
+	TGSessionSummary(int audioTrack, int tabTrack) {
+		this.audioTrack = audioTrack;
 		this.tabTrack = tabTrack;
 	}
 
 	// of the session's takes, those scored against the tab track (its number)
 	public static TGSessionSummary of(List<TGSessionTake> takes, int tabTrack) {
-		TGSessionSummary summary = new TGSessionSummary(tabTrack);
+		TGSessionSummary summary = new TGSessionSummary(takes.stream().findFirst().map(TGSessionTake::getTrack).orElse(0), tabTrack);
 		takes.stream().filter(take -> take.getScored() != null).forEach(take -> summary.add(take.getSection(), take.getPlan(), take.score()));
 		return summary;
 	}
@@ -44,6 +47,11 @@ public final class TGSessionSummary {
 	// the number of the tab track the passes were scored against (where a row's section is shown)
 	public int getTabTrack() {
 		return this.tabTrack;
+	}
+
+	// the number of the audio track the passes were recorded on, of several the first (where its takes are); 0 with none
+	public int getAudioTrack() {
+		return this.audioTrack;
 	}
 
 	// whether no pass was scored
@@ -60,7 +68,7 @@ public final class TGSessionSummary {
 		return this.rows.values().stream().map(row -> row.read(messages)).collect(Collectors.toList());
 	}
 
-	/** A section's row: its turn's plan (what names it) and the scores of its passes, unrounded. */
+	/** A section's row: its turn's plan (what names it) and the scores of its passes (one at least), unrounded. */
 	public static final class Row {
 
 		private final TGPracticePlan plan;
@@ -81,12 +89,12 @@ public final class TGSessionSummary {
 
 		// the average of its passes' scores, rounded
 		public int getAverage() {
-			return (int) Math.round(this.scores.stream().mapToDouble(Double::doubleValue).average().orElse(0));
+			return (int) Math.round(this.scores.stream().mapToDouble(Double::doubleValue).average().getAsDouble());
 		}
 
 		// the best of its passes' scores, rounded
 		public int getBest() {
-			return (int) Math.round(this.scores.stream().mapToDouble(Double::doubleValue).max().orElse(0));
+			return (int) Math.round(this.scores.stream().mapToDouble(Double::doubleValue).max().getAsDouble());
 		}
 
 		// "Lick 3: 6 passes, average 88, best 100"

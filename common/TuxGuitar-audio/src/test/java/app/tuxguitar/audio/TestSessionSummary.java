@@ -2,6 +2,7 @@ package app.tuxguitar.audio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
@@ -48,7 +49,7 @@ public class TestSessionSummary {
 
 	@Test
 	public void aRowPerSectionInTheOrderFirstPlayedWithItsPassesAverageAndBest() throws TGPracticeRefusal {
-		TGSessionSummary summary = new TGSessionSummary(1);
+		TGSessionSummary summary = new TGSessionSummary(2, 1);
 		summary.add(section(2), plan(2), 74.5);
 		summary.add(section(1), plan(1), 75);
 		summary.add(section(2), plan(2), 99.6);
@@ -63,13 +64,24 @@ public class TestSessionSummary {
 	// the tab track the passes were scored against, by its number (a row's section is there in it)
 	@Test
 	public void itKnowsTheTabTrackItsPassesWereScoredAgainst() {
-		assertEquals(3, new TGSessionSummary(3).getTabTrack());
+		assertEquals(3, new TGSessionSummary(2, 3).getTabTrack());
+	}
+
+	// the audio track the session recorded on (of several, the first), by its number: its takes are there. Passes not
+	// scored have no row
+	@Test
+	public void itKnowsTheAudioTrackItsPassesWereRecordedOn() {
+		List<TGSessionTake> takes = List.of(new TGSessionTake(4, null, null, null, null, null), new TGSessionTake(5, null, null, null, null, null));
+
+		TGSessionSummary summary = TGSessionSummary.of(takes, 1);
+
+		assertEquals("4 true 0", summary.getAudioTrack() + " " + summary.isEmpty() + " " + TGSessionSummary.of(List.of(), 1).getAudioTrack());
 	}
 
 	// one pass: "1 pass"; no pass scored: no row
 	@Test
 	public void aSectionOfOnePassSaysPassAndNoneScoredIsEmpty() throws TGPracticeRefusal {
-		TGSessionSummary summary = new TGSessionSummary(1);
+		TGSessionSummary summary = new TGSessionSummary(2, 1);
 		boolean empty = summary.isEmpty();
 		summary.add(section(1), plan(1), 62.4);
 
