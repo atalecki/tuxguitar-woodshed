@@ -8,12 +8,12 @@ Feature: Calibrating the recording offset
   # At 44100 Hz a millisecond is 44.1 samples. Takes that land late need a positive offset, takes that land early a
   # negative one. A calibration first finds how loud its clicks must be, then plays 8 (the ones counted), opens the audio
   # device again and plays 8 more; each click is played once the one before was heard, or was not within a second. "A cable carries the output to input channel 1": what the
-  # device sounds arrives there its real output and input latency later, as loud as it was played unless said otherwise.
+device sounds arrives there its real output and input latency later as loud as it was played unless said otherwise.
 
   Background:
     Given a new song with one guitar track and 4 measures of 4/4 at 120 bpm
     And I have set the MIDI Port to "TuxGuitar Synthesizer"
-    And I have set the audio device to "Test Interface"
+    And I have set the audio device to "Test Interface" with 900 samples of input latency and 0 of output latency
 
   # Slice 1: an offset per combination of audio devices
 
@@ -66,7 +66,6 @@ Feature: Calibrating the recording offset
 
   # Slice 2: measuring
 
-  @planned
   Rule: calibration finds what the driver reports wrong
 
     Scenario Outline: the offset is the real round trip less the reported one
@@ -79,12 +78,12 @@ Feature: Calibrating the recording offset
 
       Examples:
         | real | reported | offset | landing      |
-        | 573  | 300      | 273    | 6.2 ms late  |
-        | 300  | 573      | -273   | 6.2 ms early |
-        | 300  | 300      | 0      | in time      |
+        | 1173 | 900      | 273    | 6.2 ms late  |
+        | 900  | 1173     | -273   | 6.2 ms early |
+        | 900  | 900      | 0      | in time      |
 
     Scenario: an offset already set is measured anew, not added to
-      Given I have set the audio device to "Test Interface" with 573 samples of input latency, reporting 300
+      Given I have set the audio device to "Test Interface" with 1173 samples of input latency, reporting 900
       And I have set the recording offset to 100 samples
       And a cable carries the output to input channel 1
       When I calibrate the recording offset
@@ -92,7 +91,7 @@ Feature: Calibrating the recording offset
       And the calibration says my takes were landing 3.9 ms late
 
     Scenario: once I use it, what I play in time lands on the beat
-      Given I have set the audio device to "Test Interface" with 573 samples of input latency, reporting 300
+      Given I have set the audio device to "Test Interface" with 1173 samples of input latency, reporting 900
       And a cable carries the output to input channel 1
       And I have calibrated the recording offset and used what it found
       And I have added an audio track recording input channel 1
@@ -107,7 +106,7 @@ Feature: Calibrating the recording offset
       Then the calibration heard 16 of 16 clicks on input channel 2
 
     Scenario Outline: how the clicks come back does not change what is found
-      Given I have set the audio device to "Test Interface" with 573 samples of input latency, reporting 300
+      Given I have set the audio device to "Test Interface" with 1173 samples of input latency, reporting 900
       And <return>
       When I calibrate the recording offset
       Then the calibration found a recording offset of 273 samples within <tolerance> samples
@@ -119,7 +118,6 @@ Feature: Calibrating the recording offset
         | a cable carries the output to input channel 1, with noise at -60 dBFS           | 5         |
         | a cable carries the output to input channel 1, its echo 6 dB quieter 5 ms later | 5         |
 
-  @planned
   Rule: the clicks are no louder than they have to be
 
     Scenario Outline: they start quiet and get louder only until they are heard
@@ -141,7 +139,6 @@ Feature: Calibrating the recording offset
       When I calibrate the recording offset
       Then the loudest click it played was at -10 dBFS
 
-  @planned
   Rule: only a measurement to trust can be used
 
     Scenario: clicks that do not come back find nothing, and I am told what to check
@@ -160,7 +157,7 @@ Feature: Calibrating the recording offset
     # they agree when at least 6 of the 8 clicks after an opening took the same time, give or take 1 ms
 
     Scenario Outline: a few clicks spoilt by another sound do not spoil the measurement
-      Given I have set the audio device to "Test Interface" with 573 samples of input latency, reporting 300
+      Given I have set the audio device to "Test Interface" with 1173 samples of input latency, reporting 900
       And a cable carries the output to input channel 1, <spoilt> of each 8 clicks arriving 20 ms late
       When I calibrate the recording offset
       Then the calibration <result>
@@ -171,7 +168,7 @@ Feature: Calibrating the recording offset
         | 3      | found nothing, because "the clicks do not agree"        |
 
     Scenario Outline: a driver whose delay changes each time it is opened is told, and can still be used
-      Given I have set the audio device to "Test Interface" with 573 samples of input latency, reporting 300
+      Given I have set the audio device to "Test Interface" with 1173 samples of input latency, reporting 900
       And a cable carries the output to input channel 1
       And the input latency is <more> samples longer when the audio device is opened again
       When I calibrate the recording offset
@@ -186,11 +183,10 @@ Feature: Calibrating the recording offset
         | 40   | 293    | says the delay is steady                        |
         | 441  | 494    | warns that the delay changed by 10.0 ms between openings |
 
-  @planned
   Rule: nothing changes until I use what was found
 
     Background:
-      Given I have set the audio device to "Test Interface" with 573 samples of input latency, reporting 300
+      Given I have set the audio device to "Test Interface" with 1173 samples of input latency, reporting 900
       And I have set the recording offset to 100 samples
       And a cable carries the output to input channel 1
 
@@ -222,32 +218,32 @@ Feature: Calibrating the recording offset
       And I have recorded from measure 1 beat 1 to measure 3 beat 1
       When I calibrate the recording offset and use what it found
       Then track 2's takes read "take 1: m1b1 to m3b1"
-      And take 1 of track 2 is unchanged
+      And take 1 of track 2 is sample for sample what it was
       And there is nothing new to undo
 
-  @planned
   Rule: a calibration has the audio device to itself
 
     Scenario: the clicks do not go round and round through a monitored track
       Given I have added an audio track recording input channel 1
-      And I have set the monitoring of track 2 to "Always"
-      And I have armed track 2
+      And I have armed track 2 and set its monitoring to Always
       And a cable carries the output to input channel 1
       When I calibrate the recording offset
-      Then the device sounded each click once
+      Then the audio device sounded each click once
       And track 2 is monitored again
 
     Scenario Outline: it does not start while the audio device is busy
-      Given <busy>
+      Given I have added an audio track recording input channel 1
+      And I have armed track 2
+      And <busy>
       When I try to calibrate the recording offset
       Then the calibration is refused, because "<reason>"
       And no click was played
 
       Examples:
         | busy                                      | reason               |
-        | I am playing the song from measure 1 beat 1 | the song is playing  |
+        | the song is playing                         | the song is playing  |
         | I am recording from measure 1 beat 1      | TuxGuitar is recording |
-        | I am practising with interleaved practice | a practice session is under way |
+        | I am practising                           | a practice session is under way |
 
     Scenario Outline: it needs an output and an input
       Given <missing>

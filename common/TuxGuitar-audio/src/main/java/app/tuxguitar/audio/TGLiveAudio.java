@@ -63,6 +63,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 	private final TGRecordingOffsets offsets;
 	private TGAudioBackend backend;
 	private TGLiveDevice device;
+	// the settings opened last
+	private TGAudioSettings settings;
 	private TGLiveInput input;
 	// the output device open: "<name> (<host API>)"
 	private String output;
@@ -249,13 +251,42 @@ public final class TGLiveAudio implements TGSynthOutput {
 	public synchronized void open(TGAudioSettings settings) {
 		this.close();
 		TGAudioSession.getInstance(this.context).setRecordingOffset(this.getRecordingOffset(settings));
+		this.settings = settings;
+		this.tryStart();
+		this.reopenSynthesizer();
+	}
+
+	private void tryStart() {
 		try {
-			this.start(this.backend, settings);
+			this.start(this.backend, this.settings);
 		} catch (TGAudioDeviceException e) {
 			this.problem = e.getMessage();
 			LOG.warn("audio devices did not open: " + this.problem);
 		}
-		this.reopenSynthesizer();
+	}
+
+	synchronized Optional<TGLiveDevice> getDevice() {
+		return Optional.ofNullable(this.device);
+	}
+
+	// the source sounds on the device open instead of the synthesizer; null: the synthesizer does again
+	synchronized void takeOver(TGLiveDevice.Source source) {
+		this.getDevice().ifPresent(open -> open.takeOver(source));
+	}
+
+	// the same devices closed and opened again, the source sounding from the start, the synthesizer playing through them
+	// as before; none when they do not open: then it plays through its own output
+	synchronized Optional<TGLiveDevice> reopen(TGLiveDevice.Source source) {
+		TGSynthModel synthesizer = this.getDevice().map(TGLiveDevice::getSynthesizer).orElse(null);
+		this.close();
+		this.tryStart();
+		this.takeOver(source);
+		if (this.device == null) {
+			this.reopenSynthesizer();
+		} else if (synthesizer != null) {
+			this.device.play(synthesizer);
+		}
+		return this.getDevice();
 	}
 
 	private void start(TGAudioBackend backend, TGAudioSettings settings) throws TGAudioDeviceException {

@@ -81,6 +81,11 @@ final class TestInterface implements TGAudioDevice {
 		this.reportedInputLatency = reported;
 	}
 
+	// what a cable from the output to the input takes, whatever is reported
+	int getRealRoundTrip() {
+		return this.inputLatency + this.outputLatency;
+	}
+
 	public int getInputLatency() {
 		return this.reportedInputLatency;
 	}
