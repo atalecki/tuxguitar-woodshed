@@ -1,6 +1,7 @@
 package app.tuxguitar.audio;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -33,10 +34,11 @@ public final class TGAudioSettings {
 	private final String output;
 	private final int inputChannels;
 
+	// a name left blank (null: a drop-down without a selection, as the device kept is unplugged) is the default
 	public TGAudioSettings(String hostApi, String input, String output, int inputChannels) {
-		this.hostApi = hostApi;
-		this.input = input;
-		this.output = output;
+		this.hostApi = Objects.requireNonNullElse(hostApi, "");
+		this.input = Objects.requireNonNullElse(input, "");
+		this.output = Objects.requireNonNullElse(output, "");
 		this.inputChannels = inputChannels;
 	}
 

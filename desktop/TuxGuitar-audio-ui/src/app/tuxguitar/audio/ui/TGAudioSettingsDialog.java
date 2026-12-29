@@ -62,7 +62,7 @@ public class TGAudioSettingsDialog {
 		this.output = this.select(4, "audio.settings.output", this.audio.getOutputs(settings.getHostApi()), settings.getOutput());
 		this.hostApi.addSelectionListener(event -> this.listDevices());
 		this.inputChannels = this.spinner(5, 2, "audio.settings.input-channels", 0, 64, settings.getInputChannels());
-		this.recordingOffset = this.spinner(6, 1, "audio.settings.recording-offset", -96000, 96000, this.audio.getRecordingOffset(settings));
+		this.recordingOffset = this.spinner(6, 1, "audio.settings.recording-offset", -96000, 96000, this.audio.getRecordingOffset(this.selected()));
 		this.input.addSelectionListener(event -> this.showOffset());
 		this.output.addSelectionListener(event -> this.showOffset());
 		TGDialogParts.button(this.factory, this.dialog, 6, 3, "audio.calibrate", this::calibrate);
