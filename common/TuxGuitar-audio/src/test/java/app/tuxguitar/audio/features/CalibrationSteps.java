@@ -244,9 +244,13 @@ public class CalibrationSteps {
 		assertEquals(0, rig.countClicks());
 	}
 
+	private void assertSaid(int line, String said) {
+		assertEquals(said, finding.say().get(line));
+	}
+
 	@Then("the calibration heard {int} of 16 clicks on input channel {int}")
 	public void heard(int heard, int channel) {
-		assertEquals(heard + " of 16 clicks heard on input " + channel + ".", finding.say().get(0));
+		assertSaid(0, heard + " of 16 clicks heard on input " + channel + ".");
 	}
 
 	@Then("the calibration found a recording offset of {int} samples within {int} sample(s)")
@@ -255,19 +259,15 @@ public class CalibrationSteps {
 		assertEquals(samples, finding.getRecordingOffset(), within);
 	}
 
-	@Then("the calibration says my takes were landing in time")
-	public void landingInTime() {
-		assertEquals("Your takes already land in time.", finding.say().get(1));
-	}
-
 	@Then("the calibration says my takes were landing {double} ms {word}")
 	public void landing(double milliseconds, String way) {
-		assertEquals("Your takes were landing " + milliseconds + " ms " + way + ".", finding.say().get(1));
+		assertSaid(1, "Your takes were landing " + milliseconds + " ms " + way + ".");
 	}
 
-	@Then("the calibration says the delay is steady")
-	public void steady() {
-		assertEquals("The delay stayed the same when the audio device was opened again.", finding.say().get(2));
+	@Then("^the calibration says (my takes were landing in time|the delay is steady)$")
+	public void allIsWell(String what) {
+		boolean delay = what.equals("the delay is steady");
+		assertSaid(delay ? 2 : 1, delay ? "The delay stayed the same when the audio device was opened again." : "Your takes already land in time.");
 	}
 
 	@Then("the calibration warns that the delay changed by {double} ms between openings")

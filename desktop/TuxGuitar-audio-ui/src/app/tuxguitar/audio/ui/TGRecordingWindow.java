@@ -55,8 +55,8 @@ public class TGRecordingWindow {
 	private UIDropDownSelect<TGScoringPreset> preset;
 	private UILabel progress;
 	private UIPanel meters;
-	// that the audio devices were never calibrated, with Calibrate; null while there is nothing to say
-	private UIPanel calibrationNote;
+	// that the audio devices were never calibrated, with Calibrate; none while there is nothing to say
+	private Optional<UIPanel> calibrationNote = Optional.empty();
 	// the tracks the rows show, in order
 	private List<TGTrack> shown = new ArrayList<TGTrack>();
 	private final List<TGMeterRow> rows = new ArrayList<TGMeterRow>();
@@ -120,9 +120,16 @@ public class TGRecordingWindow {
 		Optional.ofNullable(refusal).ifPresent(reason -> TGMessageDialogUtil.errorMessage(this.context, this.window, reason));
 	}
 
-	// on the UI thread. A calibration opens the device again: the window stays as it is meanwhile
+	// on the UI thread
 	private void update() {
-		if (!this.window.isDisposed() && !TGCalibration.getInstance(this.context).isUnderWay()) {
+		if (!this.window.isDisposed()) {
+			this.follow();
+		}
+	}
+
+	// a calibration opens the device again: the window stays as it is meanwhile
+	private void follow() {
+		if (!TGCalibration.getInstance(this.context).isUnderWay()) {
 			this.show(TGAudioStatus.of(this.context));
 		}
 	}
@@ -141,14 +148,15 @@ public class TGRecordingWindow {
 	}
 
 	private void offerCalibration(boolean needed) {
-		if (needed && this.calibrationNote == null) {
-			this.calibrationNote = TGDialogParts.calibrationNote(this.factory, this.window, 4, () -> TGCalibrationDialog.open(this.context, this.window, this::update));
-			this.fit();
-		} else if (!needed && this.calibrationNote != null) {
-			this.calibrationNote.dispose();
-			this.calibrationNote = null;
+		if (needed != this.calibrationNote.isPresent()) {
+			this.calibrationNote.ifPresent(UIPanel::dispose);
+			this.calibrationNote = Optional.of(needed).filter(Boolean::booleanValue).map(offered -> this.createCalibrationNote());
 			this.fit();
 		}
+	}
+
+	private UIPanel createCalibrationNote() {
+		return TGDialogParts.calibrationNote(this.factory, this.window, 4, () -> TGCalibrationDialog.open(this.context, this.window, this::update));
 	}
 
 	private void fit() {

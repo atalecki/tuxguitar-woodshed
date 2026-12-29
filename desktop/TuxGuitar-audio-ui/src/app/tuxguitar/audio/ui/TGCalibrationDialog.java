@@ -1,6 +1,5 @@
 package app.tuxguitar.audio.ui;
 
-import java.util.List;
 import java.util.Optional;
 
 import app.tuxguitar.app.TuxGuitar;
@@ -27,6 +26,7 @@ import app.tuxguitar.util.TGSynchronizer;
 final class TGCalibrationDialog {
 
 	private static final float TEXT_WIDTH = 440f;
+	private static final float TEXT_GAP = 14f;
 
 	private final TGContext context;
 	private final TGCalibration calibration;
@@ -57,6 +57,7 @@ final class TGCalibrationDialog {
 		this.dialog.setText(TuxGuitar.getProperty("audio.calibration.title"));
 		TGDialogParts.wrapped(this.factory, this.dialog, 1, 3, TEXT_WIDTH).setText(TuxGuitar.getProperty("audio.calibration.instructions"));
 		this.told = TGDialogParts.wrapped(this.factory, this.dialog, 2, 3, TEXT_WIDTH);
+		((UITableLayout) this.dialog.getLayout()).set(this.told, UITableLayout.MARGIN_TOP, TEXT_GAP);
 		this.measure = TGDialogParts.button(this.factory, this.dialog, 3, 1, "audio.calibration.measure", this::measure);
 		this.measure.setDefaultButton();
 		this.use = TGDialogParts.button(this.factory, this.dialog, 3, 2, "audio.calibration.use", this::use);
@@ -95,13 +96,17 @@ final class TGCalibrationDialog {
 	}
 
 	private void found(TGCalibrationFinding finding) {
-		List<String> lines = finding.say();
-		this.tell(String.join("\n", lines) + (finding.isFound() ? "\n\n" + TuxGuitar.getProperty("audio.calibration.from-now-on") : ""));
+		this.tell(describe(finding));
 		this.measure.setText(TuxGuitar.getProperty("audio.calibration.measure-again"));
 		this.measure.setEnabled(true);
 		this.use.setEnabled(finding.isFound());
 		answerWith(finding.isFound() ? this.use : this.measure);
 		this.dialog.pack();
+	}
+
+	private static String describe(TGCalibrationFinding finding) {
+		String said = String.join("\n", finding.say());
+		return (finding.isFound() ? said + "\n\n" + TuxGuitar.getProperty("audio.calibration.from-now-on") : said);
 	}
 
 	// Enter presses it: Cancel, which had the focus while measuring, would lose what was found
