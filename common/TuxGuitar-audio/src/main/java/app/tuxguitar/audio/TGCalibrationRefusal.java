@@ -1,7 +1,8 @@
 package app.tuxguitar.audio;
 
-import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import app.tuxguitar.player.base.MidiPlayer;
@@ -21,6 +22,9 @@ public enum TGCalibrationRefusal {
 	NO_DEVICE("there is no audio device", "audio.calibration.refusal.no-device", context -> !TGLiveAudio.getInstance(context).isOpen()),
 	NO_INPUT("the audio device has no input", "audio.calibration.refusal.no-input", context -> TGLiveAudio.getInstance(context).countInputChannels() == 0);
 
+	// the audio device is busy, whichever it is
+	static final Set<TGCalibrationRefusal> BUSY = EnumSet.of(PRACTICE, RECORDING, PLAYING);
+
 	private final String english;
 	private final String message;
 	private final Predicate<TGContext> cause;
@@ -31,9 +35,9 @@ public enum TGCalibrationRefusal {
 		this.cause = cause;
 	}
 
-	// the first that holds now; none when a calibration can start
-	static Optional<TGCalibrationRefusal> of(TGContext context) {
-		return Arrays.stream(values()).filter(refusal -> refusal.cause.test(context)).findFirst();
+	// the first of these that holds now
+	static Optional<TGCalibrationRefusal> first(Set<TGCalibrationRefusal> refusals, TGContext context) {
+		return refusals.stream().filter(refusal -> refusal.cause.test(context)).findFirst();
 	}
 
 	public String say() {

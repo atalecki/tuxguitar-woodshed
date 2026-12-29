@@ -1,5 +1,6 @@
 package app.tuxguitar.audio;
 
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
@@ -22,6 +23,8 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
 public final class TGCalibration {
 
 	private static final TGLog LOG = TGLog.get(TGCalibration.class);
+	// how many clicks a measure that hears them all hears
+	public static final int CLICKS = 2 * TGCalibrationRun.CLICKS;
 	private static final long STALL_MILLISECONDS = 1000;
 
 	private final TGContext context;
@@ -31,6 +34,8 @@ public final class TGCalibration {
 	private volatile boolean underWay;
 	private volatile boolean stopped;
 	private boolean measuring;
+	// told once the audio device is free again
+	private Runnable freed;
 	// what was found last; none before, or when it was nothing
 	private TGCalibrationFinding found;
 
@@ -51,9 +56,14 @@ public final class TGCalibration {
 		return TGLiveAudio.getInstance(this.context);
 	}
 
+	// what the audio device is busy with, whatever else keeps a calibration from starting: ask before opening other devices
+	public Optional<TGCalibrationRefusal> getBusy() {
+		return TGCalibrationRefusal.first(TGCalibrationRefusal.BUSY, this.context);
+	}
+
 	// it has the audio device from now on, until ended; or why it cannot
 	public synchronized Optional<TGCalibrationRefusal> begin() {
-		Optional<TGCalibrationRefusal> refusal = TGCalibrationRefusal.of(this.context);
+		Optional<TGCalibrationRefusal> refusal = TGCalibrationRefusal.first(EnumSet.allOf(TGCalibrationRefusal.class), this.context);
 		if (refusal.isPresent()) {
 			LOG.info("calibration refused: " + refusal.get());
 		} else {
@@ -68,8 +78,8 @@ public final class TGCalibration {
 		return this.underWay;
 	}
 
-	// measures on a thread of its own, unless it does already (false): heard is told how many clicks were heard so far, told what
-	// was found; stopped before, told nothing. Both are told on that thread
+	// measures on a thread of its own, unless it does already (false): heard is told how many clicks were heard so far,
+	// told what was found; stopped before, told nothing. Both are told on that thread
 	public synchronized boolean measure(IntConsumer heard, Consumer<TGCalibrationFinding> told) {
 		boolean starts = (this.underWay && !this.measuring);
 		if (starts) {
@@ -85,7 +95,7 @@ public final class TGCalibration {
 	private synchronized Optional<TGCalibrationFinding> finish(TGCalibrationFinding finding) {
 		this.measuring = false;
 		if (!this.underWay) {
-			this.audio().takeOver(null);
+			this.free();
 		}
 		if (this.stopped) {
 			return Optional.empty();
@@ -142,13 +152,20 @@ public final class TGCalibration {
 		}
 	}
 
-	// the TuxGuitar Synthesizer has the audio device again, once a measure under way has stopped
-	public synchronized void end() {
+	// the TuxGuitar Synthesizer has the audio device again, once a measure under way has stopped: then freed is told, on
+	// this thread or the measuring one
+	public synchronized void end(Runnable freed) {
 		this.stop();
 		this.underWay = false;
+		this.freed = freed;
 		if (!this.measuring) {
-			this.audio().takeOver(null);
+			this.free();
 		}
+	}
+
+	private void free() {
+		this.audio().takeOver(null);
+		this.freed.run();
 	}
 
 	// while it is under way these actions, which start to play, are refused too

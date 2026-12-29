@@ -95,7 +95,7 @@ public final class TGCalibrationFinding {
 		if (!this.isFound()) {
 			return Collections.singletonList(TGMessagesManager.getProperty(this.problem.message));
 		}
-		return Arrays.asList(say("audio.calibration.heard", this.heard, 2 * TGCalibrationRun.CLICKS, this.channel), this.sayLanding(),
+		return Arrays.asList(say("audio.calibration.heard", this.heard, TGCalibration.CLICKS, this.channel), this.sayLanding(),
 			say(this.isSteady() ? "audio.calibration.steady" : "audio.calibration.unsteady", number(this.milliseconds(this.change))));
 	}
 

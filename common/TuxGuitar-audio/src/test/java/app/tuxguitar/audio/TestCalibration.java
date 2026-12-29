@@ -19,6 +19,7 @@ import app.tuxguitar.audio.device.TGAudioDeviceInfo;
 import app.tuxguitar.editor.TuxGuitarMessages;
 import app.tuxguitar.editor.action.SongActionFixture;
 import app.tuxguitar.midi.synth.TGSynthModel;
+import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.thread.TGThreadHandler;
 import app.tuxguitar.thread.TGThreadLoop;
 import app.tuxguitar.thread.TGThreadManager;
@@ -97,7 +98,7 @@ class TestCalibration {
 	void whatItFoundOrWhyItIsRefusedIsLogged() {
 		assertEquals(Arrays.asList("INFO calibration found a recording offset of 100 samples, 16 clicks heard on input 1, 0 samples between openings"),
 			TGLogRecorder.during(TGLogLevel.INFO, () -> this.measured(count -> { })).recorded().stream().filter(line -> line.contains("calibration")).collect(Collectors.toList()));
-		this.calibration.end();
+		this.calibration.end(() -> { });
 		this.audio.close();
 		assertEquals(Arrays.asList("INFO calibration refused: there is no audio device"), TGLogRecorder.during(TGLogLevel.INFO, () -> this.calibration.begin()).recorded());
 	}
@@ -127,7 +128,7 @@ class TestCalibration {
 	@Test
 	void whatWasFoundInACalibrationEndedIsNotUsedInTheNext() {
 		this.measured(count -> { });
-		this.calibration.end();
+		this.calibration.end(() -> { });
 		this.calibration.begin();
 		this.calibration.use();
 		assertEquals(0, TGAudioSession.getInstance(this.fixture.context).getRecordingOffset());
@@ -161,7 +162,7 @@ class TestCalibration {
 		this.measure(count -> { });
 		this.runThreads();
 		int measured = this.rendered(synthesizer);
-		this.calibration.end();
+		this.calibration.end(() -> { });
 		assertEquals("10 0 0 10", before + " " + begun + " " + measured + " " + this.rendered(synthesizer));
 	}
 
@@ -173,7 +174,7 @@ class TestCalibration {
 		int[] rendered = {-1};
 		String found = this.measured(count -> {
 			if (count == 3) {
-				this.calibration.end();
+				this.calibration.end(() -> { });
 				rendered[0] = this.rendered(synthesizer);
 			}
 		});
@@ -185,13 +186,45 @@ class TestCalibration {
 	}
 
 	// Record, both practice modes and the app's own Play, not another action; and none once it has ended
+	// so an app opens what else uses the device only then
+	@Test
+	void endedItSaysWhenTheDeviceIsFreeAtOnceOrOnceItStoppedMeasuring() {
+		this.calibration.begin();
+		this.calibration.end(() -> this.told.add("free at once"));
+		this.calibration.begin();
+		this.measure(heard -> {
+			if (heard == 3) {
+				this.calibration.end(() -> this.told.add("free after measuring"));
+				this.told.add("ended");
+			}
+		});
+		this.runThreads();
+		assertEquals(Arrays.asList("free at once", "ended", "free after measuring"), this.told);
+	}
+
+	// an app asks before it opens other devices for a calibration
+	@Test
+	void itIsBusyWhileTheSongPlaysWhateverDeviceIsOpen() {
+		MidiPlayer player = MidiPlayer.getInstance(this.fixture.context);
+		this.audio.close();
+		String stopped = this.busy();
+		player.setRunning(true);
+		String playing = this.busy();
+		player.setRunning(false);
+		assertEquals("no / the song is playing", stopped + " / " + playing);
+	}
+
+	private String busy() {
+		return this.calibration.getBusy().map(Object::toString).orElse("no");
+	}
+
 	@Test
 	void nothingThatPlaysStartsWhileItIsUnderWay() {
 		String[] actions = {"action.audio.play", "action.audio.record", "action.transport.practise", "action.transport.click-up", "app.play", "action.transport.stop"};
 		this.calibration.refuse("app.play");
 		this.calibration.begin();
 		String during = this.intercepted(actions);
-		this.calibration.end();
+		this.calibration.end(() -> { });
 		assertEquals("true true true true true false | false false false false false false", during + " | " + this.intercepted(actions));
 	}
 

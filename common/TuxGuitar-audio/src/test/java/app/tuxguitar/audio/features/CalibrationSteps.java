@@ -216,7 +216,7 @@ public class CalibrationSteps {
 	}
 
 	private void end() {
-		calibration().end();
+		calibration().end(() -> { });
 		world.session().setDevice(world.device());
 	}
 
@@ -317,7 +317,7 @@ public class CalibrationSteps {
 	@Then("track {int} is monitored again")
 	public void isMonitoredAgain(int number) {
 		cable.carry(0);
-		calibration().end();
+		calibration().end(() -> { });
 		world.device().play(1, sample -> 0.5 * Math.sin(2 * Math.PI * 440 * sample / TestInterface.SAMPLE_RATE));
 		int before = rig.getBackend().getStream().getPlayed()[0].length;
 		rig.run(100);

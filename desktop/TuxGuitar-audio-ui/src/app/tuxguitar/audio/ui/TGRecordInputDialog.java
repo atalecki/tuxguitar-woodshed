@@ -14,6 +14,7 @@ import app.tuxguitar.app.view.util.TGDialogUtil;
 import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.TGInputLevel;
 import app.tuxguitar.audio.TGInputMeters;
+import app.tuxguitar.audio.TGLiveAudio;
 import app.tuxguitar.audio.TGRecordInputQuestion;
 import app.tuxguitar.audio.TGTapMeter;
 import app.tuxguitar.ui.UIFactory;
@@ -27,8 +28,8 @@ import app.tuxguitar.util.TGSynchronizer;
 
 /**
  * The question which input to record from, as a dialog: each input channel of the device with its live meter (the
- * Recording window's), so I play and choose the one that moves; the first chosen at first. Record answers; Cancel, or
- * closing it, declines.
+ * Recording window's), so I play and choose the one that moves; the first chosen at first. Devices never calibrated are
+ * said to be, with Calibrate, after which it asks again. Record answers; Cancel, or closing it, declines.
  */
 final class TGRecordInputDialog implements TGRecordInputQuestion {
 
@@ -50,6 +51,7 @@ final class TGRecordInputDialog implements TGRecordInputQuestion {
 	private static final class Asking {
 
 		private final TGContext context;
+		private final String device;
 		private final UIFactory factory;
 		private final TGInputMeters meters;
 		private final UIWindow dialog;
@@ -59,6 +61,7 @@ final class TGRecordInputDialog implements TGRecordInputQuestion {
 
 		Asking(TGContext context, String device) {
 			this.context = context;
+			this.device = device;
 			this.factory = TGApplication.getInstance(context).getFactory();
 			this.meters = TGInputMeters.listen(TGAudioSession.getInstance(context).getDevice());
 			this.dialog = this.factory.createWindow(TGWindow.getInstance(context).getWindow(), true, false);
@@ -80,8 +83,11 @@ final class TGRecordInputDialog implements TGRecordInputQuestion {
 			((UITableLayout) this.dialog.getLayout()).set(rows, 3, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 2);
 			IntStream.rangeClosed(1, this.meters.getLevels().size()).forEach(channel -> this.input(rows, channel));
 			this.inputs.get(0).setSelected(true);
-			TGDialogParts.button(this.factory, this.dialog, 4, 1, "audio.record", () -> this.choose(chosen));
-			TGDialogParts.button(this.factory, this.dialog, 4, 2, "cancel", this.dialog::dispose);
+			if (TGLiveAudio.getInstance(this.context).needsCalibration()) {
+				TGDialogParts.calibrationNote(this.factory, this.dialog, 4, () -> this.calibrate(chosen));
+			}
+			TGDialogParts.button(this.factory, this.dialog, 5, 1, "audio.record", () -> this.choose(chosen));
+			TGDialogParts.button(this.factory, this.dialog, 5, 2, "cancel", this.dialog::dispose);
 			this.dialog.addDisposeListener(event -> this.closed());
 			this.poll.scheduleAtFixedRate(() -> TGSynchronizer.getInstance(this.context).executeLater(this::show), POLL_MILLISECONDS, POLL_MILLISECONDS, TimeUnit.MILLISECONDS);
 			TGDialogUtil.openDialog(this.dialog, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
@@ -115,6 +121,21 @@ final class TGRecordInputDialog implements TGRecordInputQuestion {
 			int channel = 1 + IntStream.range(0, this.inputs.size()).filter(index -> this.inputs.get(index).isSelected()).findFirst().orElse(0);
 			this.dialog.dispose();
 			chosen.accept(channel);
+		}
+
+		// this dialog closes, as its meters listen to the device the calibration opens again; then it asks anew
+		private void calibrate(IntConsumer chosen) {
+			this.dialog.dispose();
+			TGCalibrationDialog.open(this.context, TGWindow.getInstance(this.context).getWindow(), () -> this.askAgain(chosen));
+		}
+
+		// unless the devices no longer open: a message says why
+		private void askAgain(IntConsumer chosen) {
+			if (TGLiveAudio.getInstance(this.context).isOpen()) {
+				new Asking(this.context, this.device).open(chosen);
+			} else {
+				TGAudioPlugin.showProblem(this.context);
+			}
 		}
 
 		private void closed() {

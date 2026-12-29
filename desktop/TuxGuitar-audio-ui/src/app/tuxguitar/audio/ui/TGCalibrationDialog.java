@@ -1,0 +1,122 @@
+package app.tuxguitar.audio.ui;
+
+import java.util.List;
+import java.util.Optional;
+
+import app.tuxguitar.app.TuxGuitar;
+import app.tuxguitar.app.ui.TGApplication;
+import app.tuxguitar.app.util.TGMessageDialogUtil;
+import app.tuxguitar.app.view.util.TGDialogUtil;
+import app.tuxguitar.audio.TGCalibration;
+import app.tuxguitar.audio.TGCalibrationFinding;
+import app.tuxguitar.audio.TGCalibrationRefusal;
+import app.tuxguitar.ui.UIFactory;
+import app.tuxguitar.ui.layout.UITableLayout;
+import app.tuxguitar.ui.widget.UIButton;
+import app.tuxguitar.ui.widget.UILabel;
+import app.tuxguitar.ui.widget.UIWindow;
+import app.tuxguitar.util.TGContext;
+import app.tuxguitar.util.TGSynchronizer;
+
+/**
+ * Calibrating the audio devices open (TGCalibration), as a dialog: how to connect them, Measure (Enter; then Measure
+ * again), how many clicks were heard so far, what was found in plain words, Use (Enter) once an offset was found, and
+ * Cancel. The
+ * calibration has the audio device to itself while the dialog is open.
+ */
+final class TGCalibrationDialog {
+
+	private static final float TEXT_WIDTH = 440f;
+
+	private final TGContext context;
+	private final TGCalibration calibration;
+	private final UIFactory factory;
+	private final UIWindow dialog;
+	private final UILabel told;
+	private final UIButton measure;
+	private final UIButton use;
+
+	// closed: run on the UI thread once the dialog closed and the audio device is free again, or when it cannot start,
+	// which a message says
+	static void open(TGContext context, UIWindow parent, Runnable closed) {
+		Optional<TGCalibrationRefusal> refusal = TGCalibration.getInstance(context).begin();
+		if (refusal.isPresent()) {
+			TGMessageDialogUtil.errorMessage(context, parent, refusal.get().say());
+			closed.run();
+		} else {
+			new TGCalibrationDialog(context, parent).open(closed);
+		}
+	}
+
+	private TGCalibrationDialog(TGContext context, UIWindow parent) {
+		this.context = context;
+		this.calibration = TGCalibration.getInstance(context);
+		this.factory = TGApplication.getInstance(context).getFactory();
+		this.dialog = this.factory.createWindow(parent, true, false);
+		this.dialog.setLayout(new UITableLayout());
+		this.dialog.setText(TuxGuitar.getProperty("audio.calibration.title"));
+		TGDialogParts.wrapped(this.factory, this.dialog, 1, 3, TEXT_WIDTH).setText(TuxGuitar.getProperty("audio.calibration.instructions"));
+		this.told = TGDialogParts.wrapped(this.factory, this.dialog, 2, 3, TEXT_WIDTH);
+		this.measure = TGDialogParts.button(this.factory, this.dialog, 3, 1, "audio.calibration.measure", this::measure);
+		this.measure.setDefaultButton();
+		this.use = TGDialogParts.button(this.factory, this.dialog, 3, 2, "audio.calibration.use", this::use);
+		this.use.setEnabled(false);
+		TGDialogParts.button(this.factory, this.dialog, 3, 3, "cancel", this.dialog::dispose);
+	}
+
+	private void open(Runnable closed) {
+		this.dialog.addDisposeListener(event -> this.calibration.end(() -> this.later(closed)));
+		TGDialogUtil.openDialog(this.dialog, TGDialogUtil.OPEN_STYLE_CENTER | TGDialogUtil.OPEN_STYLE_PACK);
+	}
+
+	private void later(Runnable shown) {
+		TGSynchronizer.getInstance(this.context).executeLater(shown::run);
+	}
+
+	// what the measuring thread tells is shown unless the dialog closed meanwhile
+	private void showLater(Runnable shown) {
+		this.later(() -> {
+			if (!this.dialog.isDisposed()) {
+				shown.run();
+			}
+		});
+	}
+
+	private void measure() {
+		if (this.calibration.measure(heard -> this.showLater(() -> this.count(heard)), finding -> this.showLater(() -> this.found(finding)))) {
+			this.measure.setEnabled(false);
+			this.use.setEnabled(false);
+			this.tell(TuxGuitar.getProperty("audio.calibration.playing"));
+		}
+	}
+
+	private void count(int heard) {
+		this.tell(TuxGuitar.getProperty("audio.calibration.count", new String[] {String.valueOf(heard), String.valueOf(TGCalibration.CLICKS)}));
+	}
+
+	private void found(TGCalibrationFinding finding) {
+		List<String> lines = finding.say();
+		this.tell(String.join("\n", lines) + (finding.isFound() ? "\n\n" + TuxGuitar.getProperty("audio.calibration.from-now-on") : ""));
+		this.measure.setText(TuxGuitar.getProperty("audio.calibration.measure-again"));
+		this.measure.setEnabled(true);
+		this.use.setEnabled(finding.isFound());
+		answerWith(finding.isFound() ? this.use : this.measure);
+		this.dialog.pack();
+	}
+
+	// Enter presses it: Cancel, which had the focus while measuring, would lose what was found
+	private static void answerWith(UIButton button) {
+		button.setDefaultButton();
+		button.setFocus();
+	}
+
+	private void tell(String text) {
+		this.told.setText(text);
+		this.dialog.layout();
+	}
+
+	private void use() {
+		this.calibration.use();
+		this.dialog.dispose();
+	}
+}
