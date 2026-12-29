@@ -3,6 +3,7 @@ package app.tuxguitar.audio;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.IntSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -20,14 +21,20 @@ import app.tuxguitar.audio.device.TGAudioStream;
 public final class TestBackend implements TGAudioBackend {
 
 	private final TGAudioDevice input;
-	private final int inputLatency;
-	private final int outputLatency;
+	private final IntSupplier inputLatency;
+	private final IntSupplier outputLatency;
 	private List<TGAudioDeviceInfo> devices;
 	private int defaultInput;
 	private int defaultOutput;
 	private Stream stream;
+	private int openings;
 
 	public TestBackend(TGAudioDevice input, int inputLatency, int outputLatency) {
+		this(input, () -> inputLatency, () -> outputLatency);
+	}
+
+	// the latencies reported as they are each time they are asked
+	public TestBackend(TGAudioDevice input, IntSupplier inputLatency, IntSupplier outputLatency) {
 		this.input = input;
 		this.inputLatency = inputLatency;
 		this.outputLatency = outputLatency;
@@ -41,6 +48,13 @@ public final class TestBackend implements TGAudioBackend {
 		this.defaultInput = defaultInput;
 		this.defaultOutput = defaultOutput;
 		return this;
+	}
+
+	// the default input and output are the host API's device of that name from now on
+	public void setDefaults(String hostApi, String name) {
+		int index = this.devices.stream().filter(device -> device.getHostApi().equals(hostApi) && device.getName().equals(name)).findFirst().get().getIndex();
+		this.defaultInput = index;
+		this.defaultOutput = index;
 	}
 
 	// its output wired back to its input, as a loopback cable would: input channel 1 delivers the left side the callback
@@ -108,9 +122,15 @@ public final class TestBackend implements TGAudioBackend {
 		if (outputDevice < 0 || outputDevice >= this.devices.size()) {
 			throw new TGAudioDeviceException("no output device " + outputDevice);
 		}
+		this.openings++;
 		this.stream = new Stream(inputChannels, outputChannels, sampleRate, frames, callback);
 		this.stream.opened = inputDevice + " x" + inputChannels + " to " + outputDevice + " at " + this.stream.getSampleRate();
 		return this.stream;
+	}
+
+	// how many streams were opened
+	public int countOpenings() {
+		return this.openings;
 	}
 
 	// the stream last opened
@@ -148,11 +168,11 @@ public final class TestBackend implements TGAudioBackend {
 		}
 
 		public int getInputLatency() {
-			return TestBackend.this.inputLatency;
+			return TestBackend.this.inputLatency.getAsInt();
 		}
 
 		public int getOutputLatency() {
-			return TestBackend.this.outputLatency;
+			return TestBackend.this.outputLatency.getAsInt();
 		}
 
 		public void start() {
@@ -186,7 +206,7 @@ public final class TestBackend implements TGAudioBackend {
 		}
 
 		// what the callback played on the output channel at the frame of the clock; silence where it played nothing
-		private float playedAt(int channel, long frame) {
+		public float playedAt(int channel, long frame) {
 			int block = (int) Math.floorDiv(frame, (long) this.getBlock());
 			return (block >= 0 && block < this.played.size() ? this.played.get(block)[channel][(int) (frame % this.getBlock())] : 0f);
 		}

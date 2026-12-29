@@ -8,9 +8,11 @@ import java.util.function.Supplier;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.action.TGActionAdapterManager;
+import app.tuxguitar.app.util.TGMessageDialogUtil;
 import app.tuxguitar.app.view.dialog.settings.items.TGSoundSettings;
 import app.tuxguitar.app.view.dialog.settings.items.TGSoundSettingsExtensions;
 import app.tuxguitar.app.view.main.TGStatusLine;
+import app.tuxguitar.app.view.main.TGWindow;
 import app.tuxguitar.audio.TGAudioSettings;
 import app.tuxguitar.audio.TGDefaultInstrumentSource;
 import app.tuxguitar.audio.TGDefaultInstruments;
@@ -39,7 +41,7 @@ import app.tuxguitar.util.plugin.TGPlugin;
  */
 public class TGAudioPlugin implements TGPlugin {
 
-	public static final String MODULE_ID = "tuxguitar-audio";
+	public static final String MODULE_ID = TGLiveAudio.MODULE;
 
 	private static final TGLog LOG = TGLog.get(TGAudioPlugin.class);
 
@@ -68,7 +70,8 @@ public class TGAudioPlugin implements TGPlugin {
 		TGScoringWiring.install(context);
 		TGRecordWiring.install(context);
 		audio.load(TGLiveAudio.nativeFolder(System.getProperties()));
-		open(context, TGAudioSettings.read(config(context)));
+		audio.openKept();
+		LOG.info(audio.describe());
 		TGDefaultInstrumentSource.install(context).use(TGDefaultInstruments.read(config(context)));
 		this.settings = () -> new TGDefaultInstrumentsSettings(context);
 		TGSoundSettingsExtensions.getInstance(context).add(this.settings);
@@ -107,6 +110,14 @@ public class TGAudioPlugin implements TGPlugin {
 		TGLiveAudio audio = TGLiveAudio.getInstance(context);
 		audio.open(settings);
 		LOG.info(audio.describe());
+	}
+
+	// why there is no device, in a message, if there is none
+	static void showProblem(TGContext context) {
+		TGLiveAudio audio = TGLiveAudio.getInstance(context);
+		if (!audio.isOpen()) {
+			TGMessageDialogUtil.errorMessage(context, TGWindow.getInstance(context).getWindow(), audio.describe());
+		}
 	}
 
 	// one daemon thread running tasks in turn

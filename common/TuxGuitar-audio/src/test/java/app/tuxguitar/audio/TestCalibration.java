@@ -1,0 +1,401 @@
+package app.tuxguitar.audio;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.function.IntConsumer;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import app.tuxguitar.action.TGActionManager;
+import app.tuxguitar.audio.device.TGAudioDeviceException;
+import app.tuxguitar.audio.device.TGAudioDeviceInfo;
+import app.tuxguitar.editor.TuxGuitarMessages;
+import app.tuxguitar.editor.action.SongActionFixture;
+import app.tuxguitar.midi.synth.TGSynthModel;
+import app.tuxguitar.player.base.MidiPlayer;
+import app.tuxguitar.thread.TGThreadHandler;
+import app.tuxguitar.thread.TGThreadLoop;
+import app.tuxguitar.thread.TGThreadManager;
+import app.tuxguitar.thread.TGThreadPriority;
+import app.tuxguitar.util.log.TGLogLevel;
+import app.tuxguitar.util.log.TGLogRecorder;
+
+/**
+ * A calibration as an app runs it, where the features do not go: the audio device failing, ended or asked again while it
+ * measures, what it tells, waiting in real time. A cable takes 1000 frames from the output to input channel 1; the
+ * device reports 840 of input and 60 of output latency. What it starts on threads runs when the test says.
+ */
+class TestCalibration {
+
+	private static final TGAudioDevice REPORTING = new SilentDevice() {
+		public int getInputLatency() {
+			return 840;
+		}
+
+		public int getOutputLatency() {
+			return 60;
+		}
+	};
+
+	// 100 frames more than reported
+	private static final String FOUND = "a recording offset of 100 samples, 16 clicks heard on input 1, 0 samples between openings";
+
+	private final SongActionFixture fixture = SongActionFixture.onDocument();
+	private int late = 1000;
+	private final Cable cable = new Cable(new SilentDevice(), () -> this.late);
+	private final List<Runnable> threads = new ArrayList<Runnable>();
+	private final List<String> told = new ArrayList<String>();
+	private final TGLiveAudio audio;
+	private final CalibrationRig rig;
+	private final TGCalibration calibration;
+
+	TestCalibration() {
+		KeptSettings.install(this.fixture.context);
+		TGThreadManager.getInstance(this.fixture.context).setThreadHandler(new TGThreadHandler() {
+			public void start(TGThreadPriority priority, Runnable runnable) { TestCalibration.this.threads.add(runnable); }
+			public void loop(TGThreadLoop loop) { }
+			public void yield() { }
+			public void dispose() { }
+			public Object getThreadId() { return null; }
+		});
+		this.audio = TGLiveAudio.getInstance(this.fixture.context);
+		this.rig = new CalibrationRig(this.fixture.context, this.cable, REPORTING);
+		this.calibration = this.rig.getCalibration();
+		this.cable.carry(1);
+		this.rig.open(2);
+	}
+
+	@AfterEach
+	void close() {
+		this.audio.close();
+	}
+
+	private boolean measure(IntConsumer heard) {
+		return this.calibration.measure(heard, finding -> this.told.add(finding.toString()));
+	}
+
+	private void runThreads() {
+		List<Runnable> started = new ArrayList<Runnable>(this.threads);
+		this.threads.clear();
+		started.forEach(Runnable::run);
+	}
+
+	// begun, measured, and what it told
+	private String measured(IntConsumer heard) {
+		this.calibration.begin();
+		this.measure(heard);
+		this.runThreads();
+		return String.join(", ", this.told);
+	}
+
+	@Test
+	void itTellsEachClickHeardThenWhatItFound() {
+		List<Integer> heard = new ArrayList<Integer>();
+		assertEquals("a recording offset of 100 samples, 16 clicks heard on input 1, 0 samples between openings", this.measured(heard::add));
+		assertEquals(IntStream.rangeClosed(1, 16).boxed().collect(Collectors.toList()), heard);
+	}
+
+	@Test
+	void whatItFoundOrWhyItIsRefusedIsLogged() {
+		assertEquals(Arrays.asList("INFO calibration found a recording offset of 100 samples, 16 clicks heard on input 1, 0 samples between openings"),
+			TGLogRecorder.during(TGLogLevel.INFO, () -> this.measured(count -> { })).recorded().stream().filter(line -> line.contains("calibration")).collect(Collectors.toList()));
+		this.calibration.end(() -> { });
+		this.audio.close();
+		assertEquals(Arrays.asList("INFO calibration refused: there is no audio device"), TGLogRecorder.during(TGLogLevel.INFO, () -> this.calibration.begin()).recorded());
+	}
+
+	// the output device gone once the first clicks were heard
+	@Test
+	void aDeviceThatDoesNotOpenAgainHasStopped() {
+		String found = this.measured(count -> {
+			if (count == 8) {
+				this.rig.getBackend().list(0, 5, new TGAudioDeviceInfo(0, "Test Interface", "Test", 2, 2, 44100));
+			}
+		});
+		assertEquals("nothing: the audio device stopped false", found + " " + this.audio.isOpen());
+	}
+
+	// plugged in again
+	@Test
+	void aDeviceThatStoppedIsOpenedAgainToMeasureAgain() {
+		TestBackend backend = this.rig.getBackend();
+		this.measured(count -> {
+			if (count == 8) {
+				backend.list(0, 5, new TGAudioDeviceInfo(0, "Test Interface", "Test", 2, 2, 44100));
+			}
+		});
+		backend.list(0, 0, new TGAudioDeviceInfo(0, "Test Interface", "Test", 2, 2, 44100));
+		this.measure(count -> { });
+		this.runThreads();
+		assertEquals(FOUND, this.told.get(1));
+	}
+
+	// so many clicks heard, then the cable pulled out: it does not blame the clicks that came
+	@Test
+	void aCablePulledOutLeavesTooFewClicks() {
+		this.measured(this.pullingOutAfter(5));
+		this.cable.carry(1);
+		this.measure(this.pullingOutAfter(13));
+		this.runThreads();
+		assertEquals(Arrays.asList("nothing: too few clicks were heard", "nothing: too few clicks were heard"), this.told);
+	}
+
+	// 6 clicks heard, one of them late: enough to tell that they do not agree
+	@Test
+	void clicksHeardThatDoNotAgreeAreNotTooFew() {
+		this.cable.spoil(2, 882);
+		assertEquals("nothing: the clicks do not agree", this.measured(this.pullingOutAfter(6)));
+	}
+
+	// a click is listened for in parts of 4096 frames, for a second: across the end of a part too
+	@Test
+	void aClickIsHeardWholeWhereverItComesBack() {
+		int[] lates = {3834, 3840, 3900, 3960, 4020, 4080, 4100};
+		this.calibration.begin();
+		for (int took : lates) {
+			this.late = took;
+			this.measure(count -> { });
+			this.runThreads();
+		}
+		assertEquals(Arrays.stream(lates).mapToObj(took -> FOUND.replace("100 samples", (took - 900) + " samples")).collect(Collectors.toList()), this.told);
+	}
+
+	@Test
+	void aClickIsHeardUpToASecondLate() {
+		this.late = 44090;
+		assertEquals(FOUND.replace("100 samples", "43190 samples"), this.measured(count -> { }));
+	}
+
+	private IntConsumer pullingOutAfter(int heard) {
+		return count -> {
+			if (count == heard) {
+				this.cable.carry(0);
+			}
+		};
+	}
+
+	// some drivers work only on the thread that opens an app's audio devices
+	@Test
+	void theDeviceIsOpenedAgainWhereTheAppOpensDevices() throws InterruptedException {
+		BlockingQueue<Runnable> app = new LinkedBlockingQueue<Runnable>();
+		this.calibration.setOpener(app::add);
+		int openings = this.rig.getBackend().countOpenings();
+		Thread measuring = this.measuring();
+		Runnable opening = app.take();
+		int waiting = this.rig.getBackend().countOpenings();
+		opening.run();
+		measuring.join();
+		assertEquals("0 1 " + FOUND, (waiting - openings) + " " + (this.rig.getBackend().countOpenings() - openings) + " " + this.told.get(0));
+	}
+
+	// it measures on a thread of its own
+	private Thread measuring() {
+		this.calibration.begin();
+		this.measure(count -> { });
+		Thread measuring = new Thread(this::runThreads);
+		measuring.start();
+		return measuring;
+	}
+
+	// the window closed just before: the device stays as it is, and what was asked later opens nothing
+	@Test
+	void endedWhileItWaitsForTheDeviceToOpenAgainItDoesNotOpenIt() throws InterruptedException {
+		BlockingQueue<Runnable> app = new LinkedBlockingQueue<Runnable>();
+		this.calibration.setOpener(app::add);
+		int openings = this.rig.getBackend().countOpenings();
+		Thread measuring = this.measuring();
+		Runnable opening = app.take();
+		this.calibration.end(() -> this.told.add("free"));
+		measuring.join();
+		opening.run();
+		assertEquals("[free] 0 true", this.told + " " + (this.rig.getBackend().countOpenings() - openings) + " " + this.audio.isOpen());
+	}
+
+	// ended, it is under way until its measure has stopped: nothing plays, and no other begins
+	@Test
+	void itIsUnderWayUntilTheDeviceIsFree() {
+		List<String> states = new ArrayList<String>();
+		this.measured(count -> {
+			if (count == 3) {
+				this.calibration.end(() -> { });
+				states.add(this.calibration.isUnderWay() + " " + this.calibration.begin());
+			}
+		});
+		assertEquals("[true Optional[a calibration is under way]] false", states + " " + this.calibration.isUnderWay());
+	}
+
+	// it finds nothing to use, not what it found before either
+	@Test
+	void afterFindingNothingThereIsNothingToUse() {
+		this.measured(count -> { });
+		this.cable.carry(0);
+		this.measure(count -> { });
+		this.runThreads();
+		this.calibration.use();
+		assertEquals("nothing: no click was heard, 0", this.told.get(1) + ", " + this.audio.getRecordingOffset(new TGAudioSettings("", "", "", 2)));
+	}
+
+	@Test
+	void whatWasFoundInACalibrationEndedIsNotUsedInTheNext() {
+		this.measured(count -> { });
+		this.calibration.end(() -> { });
+		this.calibration.begin();
+		this.calibration.use();
+		assertEquals(0, TGAudioSession.getInstance(this.fixture.context).getRecordingOffset());
+	}
+
+	@Test
+	void itMeasuresOnlyWhileUnderWayAndOnceAtATime() {
+		boolean before = this.measure(count -> { });
+		this.calibration.begin();
+		boolean first = this.measure(count -> { });
+		boolean second = this.measure(count -> { });
+		this.runThreads();
+		assertEquals("false true false true, 1 told", before + " " + first + " " + second + " " + this.measure(count -> { }) + ", " + this.told.size() + " told");
+	}
+
+	// how many blocks the synthesizer renders of 10 the device plays
+	private int rendered(TGSynthModel synthesizer) {
+		int[] frames = new int[1];
+		synthesizer.setListener((clock, count) -> frames[0] += count);
+		this.rig.run(10);
+		return frames[0] / TGBlocks.FRAMES;
+	}
+
+	@Test
+	void theSynthesizerPlaysNothingFromBeginToEndThoughTheDeviceOpenedAgain() {
+		TGSynthModel synthesizer = LiveOutput.synthesizer(this.fixture.context, 44100);
+		this.audio.play(synthesizer);
+		int before = this.rendered(synthesizer);
+		this.calibration.begin();
+		int begun = this.rendered(synthesizer);
+		this.measure(count -> { });
+		this.runThreads();
+		int measured = this.rendered(synthesizer);
+		this.calibration.end(() -> { });
+		assertEquals("10 0 0 10", before + " " + begun + " " + measured + " " + this.rendered(synthesizer));
+	}
+
+	// the window closed while it measures: it stops, tells nothing, and then gives the device back
+	@Test
+	void endedWhileItMeasuresItGivesTheDeviceBackOnceStopped() {
+		TGSynthModel synthesizer = LiveOutput.synthesizer(this.fixture.context, 44100);
+		this.audio.play(synthesizer);
+		int[] rendered = {-1};
+		String found = this.measured(count -> {
+			if (count == 3) {
+				this.calibration.end(() -> { });
+				rendered[0] = this.rendered(synthesizer);
+			}
+		});
+		assertEquals("[] 0 10", "[" + found + "] " + rendered[0] + " " + this.rendered(synthesizer));
+	}
+
+	private String intercepted(String... actions) {
+		return Arrays.stream(actions).map(action -> String.valueOf(TGActionManager.getInstance(this.fixture.context).intercept(action, this.fixture.actionContext))).collect(Collectors.joining(" "));
+	}
+
+	// so an app opens what else uses the device only then
+	@Test
+	void endedItSaysWhenTheDeviceIsFreeAtOnceOrOnceItStoppedMeasuring() {
+		this.calibration.begin();
+		this.calibration.end(() -> this.told.add("free at once"));
+		this.calibration.begin();
+		this.measure(heard -> {
+			if (heard == 3) {
+				this.calibration.end(() -> this.told.add("free after measuring"));
+				this.told.add("ended");
+			}
+		});
+		this.runThreads();
+		assertEquals(Arrays.asList("free at once", "ended", "free after measuring"), this.told);
+	}
+
+	// an app asks before it opens other devices for a calibration
+	@Test
+	void itIsBusyWhileTheSongPlaysWhateverDeviceIsOpen() {
+		MidiPlayer player = MidiPlayer.getInstance(this.fixture.context);
+		this.audio.close();
+		String stopped = this.busy();
+		player.setRunning(true);
+		String playing = this.busy();
+		player.setRunning(false);
+		assertEquals("no / the song is playing", stopped + " / " + playing);
+	}
+
+	private String busy() {
+		return this.calibration.getBusy().map(Object::toString).orElse("no");
+	}
+
+	// Record, both practice modes and the app's own Play, not another action; and none once it has ended
+	@Test
+	void nothingThatPlaysStartsWhileItIsUnderWay() {
+		String[] actions = {"action.audio.play", "action.audio.record", "action.transport.practise", "action.transport.click-up", "app.play", "action.transport.stop"};
+		this.calibration.refuse("app.play");
+		this.calibration.begin();
+		String during = this.intercepted(actions);
+		this.calibration.end(() -> { });
+		assertEquals("true true true true true false | false false false false false false", during + " | " + this.intercepted(actions));
+	}
+
+	// waited for in real time, the blocks run on another thread
+	@Test
+	void waitingEndsWhenTheClockGetsThereWhenStoppedAndWhenTheDeviceStalls() throws TGAudioDeviceException, InterruptedException {
+		TestBackend backend = new TestBackend(new SilentDevice(), 0, 0);
+		try (TGLiveDevice device = TGLiveDevice.open(backend, 0, 2, 0)) {
+			Thread blocks = new Thread(() -> IntStream.range(0, 20).forEach(block -> {
+				try {
+					Thread.sleep(20);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				backend.getStream().run(1);
+			}));
+			blocks.start();
+			boolean there = TGCalibrationWait.looking(5000).until(device, 5 * TGBlocks.FRAMES, () -> false);
+			boolean reached = device.getClock() >= 5 * TGBlocks.FRAMES;
+			boolean stopped = TGCalibrationWait.looking(5000).until(device, Long.MAX_VALUE, () -> true);
+			blocks.join();
+			long since = System.nanoTime();
+			boolean stalled = TGCalibrationWait.looking(200).until(device, Long.MAX_VALUE, () -> false);
+			long waited = (System.nanoTime() - since) / 1000000;
+			assertEquals("true true false false", there + " " + reached + " " + stopped + " " + stalled);
+			assertTrue(waited >= 200 && waited < 4000, "stalled after " + waited + " ms");
+		}
+	}
+
+	// a device that delivers a block now and then has not stalled, however long the wait
+	@Test
+	void aSlowDeviceHasNotStalled() throws TGAudioDeviceException {
+		long[] clock = {0};
+		TestBackend backend = new TestBackend(new SilentDevice(), 0, 0);
+		try (TGLiveDevice device = TGLiveDevice.open(backend, 0, 2, 0)) {
+			assertTrue(TGCalibrationWait.looking(300).until(device, 6 * TGBlocks.FRAMES, () -> {
+				if (++clock[0] % 10 == 0) {
+					backend.getStream().run(1);
+				}
+				return false;
+			}));
+		}
+	}
+
+	private static String said(TGCalibrationFinding.Problem problem) {
+		return TGCalibrationFinding.nothing(problem).say().toString().replaceAll("\\..*", "");
+	}
+
+	@Test
+	void whyNothingWasFoundAndWhyItCannotStartAreSaidInTuxGuitarsLanguage() {
+		assertEquals("[No click was heard [Too few clicks were heard [The clicks did not all take the same time [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
+		assertEquals("Wait until the last calibration has stopped, End the practice session to calibrate, Stop recording to calibrate, Stop the song to calibrate, Choose an audio device to calibrate, Choose an input device to calibrate",
+			TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationRefusal.values()).map(TGCalibrationRefusal::say).collect(Collectors.joining(", "))));
+	}
+}

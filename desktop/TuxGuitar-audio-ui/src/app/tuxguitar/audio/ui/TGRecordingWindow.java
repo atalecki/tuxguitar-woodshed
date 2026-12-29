@@ -16,6 +16,7 @@ import app.tuxguitar.app.util.TGMessageDialogUtil;
 import app.tuxguitar.app.view.main.TGWindow;
 import app.tuxguitar.app.view.util.TGDialogUtil;
 import app.tuxguitar.audio.TGAudioStatus;
+import app.tuxguitar.audio.TGCalibration;
 import app.tuxguitar.audio.TGScoringQueue;
 import app.tuxguitar.audio.scoring.TGScoringPreset;
 import app.tuxguitar.audio.scoring.TGTakeScoring;
@@ -35,7 +36,7 @@ import app.tuxguitar.util.TGSynchronizer;
 /**
  * The Recording window (not modal): whether a recording is under way (or why there is no device), Record (greyed
  * while it cannot start one), Score my takes and its preset (Relaxed, Normal, Strict), the scoring progress, and a row
- * per armed track with its input meter. It shows TGAudioStatus and the scoring progress (TGScoringQueue), read on the
+ * per armed track with its input meter; while the audio devices were never calibrated it says so, with Calibrate. It shows TGAudioStatus and the scoring progress (TGScoringQueue), read on the
  * UI thread every 50 ms while the window is open: what it shows is decided there. Ticking Score my takes turns scoring
  * on through the install check on scoring's own thread (the box greyed meanwhile): it may offer the download; a refusal
  * leaves it off and is shown in an error message.
@@ -54,6 +55,8 @@ public class TGRecordingWindow {
 	private UIDropDownSelect<TGScoringPreset> preset;
 	private UILabel progress;
 	private UIPanel meters;
+	// that the audio devices were never calibrated, with Calibrate; none while there is nothing to say
+	private Optional<UIPanel> calibrationNote = Optional.empty();
 	// the tracks the rows show, in order
 	private List<TGTrack> shown = new ArrayList<TGTrack>();
 	private final List<TGMeterRow> rows = new ArrayList<TGMeterRow>();
@@ -120,6 +123,13 @@ public class TGRecordingWindow {
 	// on the UI thread
 	private void update() {
 		if (!this.window.isDisposed()) {
+			this.follow();
+		}
+	}
+
+	// a calibration opens the device again: the window stays as it is meanwhile
+	private void follow() {
+		if (!TGCalibration.getInstance(this.context).isUnderWay()) {
 			this.show(TGAudioStatus.of(this.context));
 		}
 	}
@@ -129,11 +139,29 @@ public class TGRecordingWindow {
 		this.record.setEnabled(status.canRecord());
 		this.progress.setText(TGScoringQueue.getInstance(this.context).getProgress());
 		this.followScoring();
+		this.offerCalibration(status.needsCalibration());
 		List<TGTrack> tracks = status.getMeters().stream().map(TGAudioStatus.Meter::getTrack).collect(Collectors.toList());
 		if (!tracks.equals(this.shown)) {
 			this.rebuild(tracks);
 		}
 		IntStream.range(0, this.rows.size()).forEach(row -> this.rows.get(row).show(status.getMeters().get(row)));
+	}
+
+	private void offerCalibration(boolean needed) {
+		if (needed != this.calibrationNote.isPresent()) {
+			this.calibrationNote.ifPresent(UIPanel::dispose);
+			this.calibrationNote = Optional.of(needed).filter(Boolean::booleanValue).map(offered -> this.createCalibrationNote());
+			this.fit();
+		}
+	}
+
+	private UIPanel createCalibrationNote() {
+		return TGDialogParts.calibrationNote(this.factory, this.window, 4, () -> TGCalibrationDialog.open(this.context, this.window, this::update));
+	}
+
+	private void fit() {
+		this.window.pack();
+		this.window.layout();
 	}
 
 	// the box as scoring is now (it may have been started or turned off elsewhere), unless it is being turned on
@@ -148,11 +176,10 @@ public class TGRecordingWindow {
 		this.meters.dispose();
 		this.meters = this.factory.createPanel(this.window, false);
 		this.meters.setLayout(new UITableLayout());
-		((UITableLayout) this.window.getLayout()).set(this.meters, 4, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 2);
+		((UITableLayout) this.window.getLayout()).set(this.meters, 5, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 2);
 		this.rows.clear();
 		IntStream.range(0, tracks.size()).forEach(row -> this.rows.add(new TGMeterRow(this.context, this.factory, this.meters, row + 1, tracks.get(row))));
 		this.shown = tracks;
-		this.window.pack();
-		this.window.layout();
+		this.fit();
 	}
 }

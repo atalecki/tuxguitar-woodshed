@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Properties;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -47,6 +48,7 @@ import app.tuxguitar.player.base.MidiSynthesizer;
 import app.tuxguitar.song.models.TGAudioInput;
 import app.tuxguitar.song.models.TGChannel;
 import app.tuxguitar.song.models.TGTrack;
+import app.tuxguitar.util.configuration.TGConfigManager;
 import app.tuxguitar.util.log.TGLogLevel;
 import app.tuxguitar.util.log.TGLogRecorder;
 import app.tuxguitar.vst3.TGVst3Element;
@@ -99,6 +101,7 @@ class TestLiveAudio {
 	}
 
 	TestLiveAudio() throws MidiPlayerException {
+		KeptSettings.install(this.fixture.context);
 		List<MidiOutputPort> ports = Arrays.<MidiOutputPort>asList(new Port());
 		this.player.addOutputPortProvider(new MidiOutputPortProvider() {
 			public List<MidiOutputPort> listPorts() { return ports; }
@@ -110,8 +113,8 @@ class TestLiveAudio {
 		this.player.openOutputPort(TGAudioSession.SYNTHESIZER_PORT_KEY);
 	}
 
-	private static TGAudioSettings settings(String hostApi, String device, int inputChannels, int recordingOffset) {
-		return new TGAudioSettings(hostApi, device, device, inputChannels, recordingOffset);
+	private static TGAudioSettings settings(String hostApi, String device, int inputChannels) {
+		return new TGAudioSettings(hostApi, device, device, inputChannels);
 	}
 
 	// the devices chosen on the backend double
@@ -123,7 +126,7 @@ class TestLiveAudio {
 	@Test
 	void theInputDeviceIsNamedWhileItIsOpen() {
 		String before = this.audio.getInputName();
-		open(settings("ASIO", "Interface", 2, 0));
+		open(settings("ASIO", "Interface", 2));
 		String opened = this.audio.getInputName();
 		this.audio.close();
 		assertEquals("[] [Interface (ASIO)] []", "[" + before + "] [" + opened + "] [" + this.audio.getInputName() + "]");
@@ -133,7 +136,7 @@ class TestLiveAudio {
 	void aNativeLibraryMissingFromItsFolderIsTheProblemAndOpensNothing() {
 		File folder = new File("target/no-native-library");
 		this.audio.load(folder);
-		this.audio.open(settings("", "", 2, 0));
+		this.audio.open(settings("", "", 2));
 		String said = "the native audio library did not load from " + folder.getAbsolutePath() + ": ";
 		assertEquals("true null", this.audio.getProblem().startsWith(said) + " " + this.session.getDevice(), this.audio.getProblem());
 	}
@@ -231,13 +234,13 @@ class TestLiveAudio {
 	@Test
 	void theInputChannelsAreThoseOpenedOnTheDevice() {
 		int none = this.audio.countInputChannels();
-		this.open(settings("ASIO", "Interface", 4, 0));
+		this.open(settings("ASIO", "Interface", 4));
 		assertEquals("0 4", none + " " + this.audio.countInputChannels());
 	}
 
 	@Test
 	void theSynthesizerPlaysThroughTheDeviceTheSettingsChooseAtItsOwnRate() {
-		this.open(settings("ASIO", "Interface", 4, 0));
+		this.open(settings("ASIO", "Interface", 4));
 		openPort();
 		this.backend.getStream().run(2);
 		assertEquals("1 x4 to 1 at 44100 1024", this.backend.getStream().getOpened() + " " + this.rendered);
@@ -246,16 +249,33 @@ class TestLiveAudio {
 	}
 
 	@Test
-	void theDeviceIsTheSessionsWithTheRecordingOffsetOfTheSettings() {
-		this.open(settings("ASIO", "Interface", 4, -12));
+	void theDeviceIsTheSessionsWithTheRecordingOffsetKeptForIt() {
+		this.open(settings("ASIO", "Interface", 4));
+		this.audio.keepRecordingOffset(-12);
+		this.session.setRecordingOffset(0);
+		this.open(settings("ASIO", "Interface", 4));
 		assertEquals("44100 -12", this.session.getDevice().getSampleRate() + " " + this.session.getRecordingOffset());
+	}
+
+	// the settings window sets what its field holds: left as it was, the devices stay without an offset of their own
+	@Test
+	void anOffsetSetByHandIsTheDevicesOnceTheyOpenAndOneLeftAsItWasSetsNone() {
+		TGAudioSettings settings = settings("ASIO", "Interface", 4);
+		TGRecordingOffsets kept = new TGRecordingOffsets(() -> new TGConfigManager(this.fixture.context, TGLiveAudio.MODULE));
+		TGAudioDevices devices = new TGAudioDevices("ASIO", "Interface", "Interface");
+		this.open(settings);
+		this.audio.setRecordingOffset(settings, 0);
+		OptionalInt left = kept.get(devices);
+		this.audio.setRecordingOffset(settings, 31);
+		this.open(settings);
+		assertEquals("OptionalInt.empty OptionalInt[31] 31", left + " " + kept.get(devices) + " " + this.session.getRecordingOffset());
 	}
 
 	// the backend's default output is not one it lists: it does not open
 	@Test
 	void withoutADeviceTheSynthesizerPlaysThroughItsOwnOutputAndTheProblemIsSaid() {
 		this.backend.list(0, 5, new TGAudioDeviceInfo(0, "Mic", "MME", 2, 0, 44100));
-		String problem = this.problemOf(settings("", "", 2, 0));
+		String problem = this.problemOf(settings("", "", 2));
 		openPort();
 		assertEquals("[played] no output device 5: input Mic (MME), output none", this.own + " " + problem);
 		assertNull(this.session.getDevice());
@@ -264,7 +284,7 @@ class TestLiveAudio {
 	// the backend's default output is another host API's: it is not opened instead
 	@Test
 	void aHostApiWithoutAnOutputDeviceOpensNoneAndSaysSo() {
-		assertEquals("no output device was found", this.problemOf(settings("MME", "", 2, 0)));
+		assertEquals("no output device was found", this.problemOf(settings("MME", "", 2)));
 		assertNull(this.backend.getStream());
 	}
 
@@ -273,7 +293,7 @@ class TestLiveAudio {
 	@Test
 	void withoutADeviceRecordingIsRefused() {
 		this.audio.load(new File("target/no-native-library"));
-		this.audio.open(settings("", "", 2, 0));
+		this.audio.open(settings("", "", 2));
 		openPort();
 		TGTrack track = this.fixture.songManager.addAudioTrack(this.fixture.song, TGAudioInput.mono(1));
 		this.session.arm(track);
@@ -292,10 +312,10 @@ class TestLiveAudio {
 	// the devices chosen again: the first stream closes and the open port's synthesizer plays through the next one
 	@Test
 	void choosingAgainMovesTheSynthesizerOntoTheNewDevice() {
-		this.open(settings("", "", 2, 0));
+		this.open(settings("", "", 2));
 		openPort();
 		TestBackend.Stream first = this.backend.getStream();
-		this.open(settings("ASIO", "Interface", 2, 0));
+		this.open(settings("ASIO", "Interface", 2));
 		this.backend.getStream().run(1);
 		assertFalse(first.isRunning(), "the first device still runs");
 		assertEquals("1 x2 to 1 at 44100 512 []", this.backend.getStream().getOpened() + " " + this.rendered + " " + this.own);
@@ -317,10 +337,10 @@ class TestLiveAudio {
 	// a song channel the synthesizer had open before it moved is open on it again
 	@Test
 	void theSongsChannelsAreOpenAgainOnTheMovedSynthesizer() throws MidiPlayerException {
-		this.open(settings("", "", 2, 0));
+		this.open(settings("", "", 2));
 		openPort();
 		this.player.updateChannels();
-		this.open(settings("ASIO", "Interface", 2, 0));
+		this.open(settings("ASIO", "Interface", 2));
 		int channel = this.fixture.song.getChannel(0).getChannelId();
 		assertTrue(this.player.getChannelRouter().getMidiChannel(channel) instanceof TGSynthChannel);
 	}
@@ -354,7 +374,7 @@ class TestLiveAudio {
 		assertSame(opened.getLevels(), live.get());
 		this.player.closeOutputPort();
 		assertNull(live.get());
-		this.open(settings("ASIO", "Interface", 2, 0));
+		this.open(settings("ASIO", "Interface", 2));
 		openPort();
 		assertSame(this.synthesizer.getLevels(), live.get());
 		this.player.closeOutputPort();
@@ -392,22 +412,22 @@ class TestLiveAudio {
 	@Test
 	void theDevicesOpenedAreLoggedWithTheirRateBlockAndLatencies() {
 		assertEquals(Arrays.asList("INFO audio devices opened: input Interface (ASIO), 4 channels; output Interface (ASIO); 44100 Hz, blocks of 512 frames, latency in 0 out 300 frames"),
-				logged(() -> this.open(settings("ASIO", "Interface", 4, 0))));
+				logged(() -> this.open(settings("ASIO", "Interface", 4))));
 	}
 
 	@Test
 	void devicesThatDoNotOpenAreLoggedWithWhy() {
 		this.backend.list(0, 5, new TGAudioDeviceInfo(0, "Mic", "MME", 2, 0, 44100));
-		assertEquals(Arrays.asList("WARN audio devices did not open: no output device 5: input Mic (MME), output none"), logged(() -> this.problemOf(settings("", "", 2, 0))));
+		assertEquals(Arrays.asList("WARN audio devices did not open: no output device 5: input Mic (MME), output none"), logged(() -> this.problemOf(settings("", "", 2))));
 	}
 
 	@Test
 	void whatTheSynthesizerPlaysThroughIsLogged() {
-		this.open(settings("ASIO", "Interface", 4, 0));
+		this.open(settings("ASIO", "Interface", 4));
 		List<String> live = logged(this::openPort);
 		this.player.closeOutputPort();
 		this.backend.list(0, 5, new TGAudioDeviceInfo(0, "Mic", "MME", 2, 0, 44100));
-		this.problemOf(settings("", "", 2, 0));
+		this.problemOf(settings("", "", 2));
 		List<String> own = logged(this::openPort);
 
 		assertEquals(Arrays.asList("INFO the TuxGuitar Synthesizer plays through Interface (ASIO) at 44100 Hz"), live);
@@ -416,7 +436,7 @@ class TestLiveAudio {
 
 	@Test
 	void aClosedDeviceIsLogged() {
-		this.open(settings("ASIO", "Interface", 4, 0));
+		this.open(settings("ASIO", "Interface", 4));
 		assertEquals(Arrays.asList("INFO audio devices closed: Interface (ASIO)"), logged(this.audio::close));
 		assertEquals(Arrays.asList(), logged(this.audio::close));
 	}
@@ -443,7 +463,7 @@ class TestLiveAudio {
 	// no live audio device (the native library did not load), an audio track, not armed, and Record set to start at 960
 	private TGTrack unarmedWithoutDevice() {
 		this.audio.load(new File("target/no-native-library"));
-		this.audio.open(settings("", "", 2, 0));
+		this.audio.open(settings("", "", 2));
 		this.fixture.actionContext.setAttribute(TGRecordAction.ATTRIBUTE_START, 960L);
 		return this.fixture.songManager.addAudioTrack(this.fixture.song, TGAudioInput.mono(1));
 	}
@@ -518,7 +538,7 @@ class TestLiveAudio {
 
 	@Test
 	void closedTheDeviceStopsAndTheSessionHasNone() {
-		this.open(settings("", "", 2, 0));
+		this.open(settings("", "", 2));
 		this.audio.close();
 		assertFalse(this.backend.getStream().isRunning());
 		assertNull(this.session.getDevice());
@@ -551,7 +571,7 @@ class TestLiveAudio {
 	// the port closed, its synthesizer plays through the device no more
 	@Test
 	void aClosedPortsSynthesizerIsNotPlayed() {
-		this.open(settings("", "", 2, 0));
+		this.open(settings("", "", 2));
 		openPort();
 		this.backend.getStream().run(1);
 		this.player.closeOutputPort();
@@ -562,7 +582,7 @@ class TestLiveAudio {
 	// what the log and the settings say, as an English user reads it
 	@Test
 	void itDescribesTheDeviceOrWhyThereIsNone() {
-		this.open(settings("ASIO", "Interface", 2, 0));
+		this.open(settings("ASIO", "Interface", 2));
 		assertEquals("TuxGuitar audio: Interface (ASIO) at 44100 Hz, latency in 0 out 300 frames | TuxGuitar audio: no device (no library), the TuxGuitar Synthesizer plays through Java Sound",
 			TuxGuitarMessages.english(this::openThenFailed));
 	}
@@ -570,7 +590,7 @@ class TestLiveAudio {
 	// as the language TuxGuitar shows says it (a made-up German); the reason there is none stays as it was given
 	@Test
 	void itDescribesTheDeviceOrWhyThereIsNoneInTuxGuitarsLanguage() {
-		this.open(settings("ASIO", "Interface", 2, 0));
+		this.open(settings("ASIO", "Interface", 2));
 		Map<String, String> german = Map.of("audio.device.open", "TuxGuitar-Audio: {0} mit {1} Hz, Latenz {2} ein und {3} aus",
 			"audio.device.none", "TuxGuitar-Audio: kein Gerät ({0}), der TuxGuitar-Synthesizer spielt über Java Sound");
 		assertEquals("TuxGuitar-Audio: Interface (ASIO) mit 44100 Hz, Latenz 0 ein und 300 aus | TuxGuitar-Audio: kein Gerät (no library), der TuxGuitar-Synthesizer spielt über Java Sound",
@@ -582,6 +602,29 @@ class TestLiveAudio {
 		String open = this.audio.describe();
 		this.audio.fail("no library");
 		return open + " | " + this.audio.describe();
+	}
+
+	// offered while the devices open have an input and no offset of their own, one of 0 included
+	@Test
+	void calibrationIsOfferedUntilTheDevicesOpenHaveAnOffsetOfTheirOwn() {
+		TGAudioSettings settings = settings("ASIO", "Interface", 2);
+		boolean without = this.audio.needsCalibration();
+		this.open(settings);
+		boolean open = this.audio.needsCalibration();
+		this.audio.keepRecordingOffset(0);
+		boolean kept = this.audio.needsCalibration();
+		this.open(settings);
+		assertEquals("false true false false", without + " " + open + " " + kept + " " + this.audio.needsCalibration());
+	}
+
+	@Test
+	void calibrationIsNotOfferedForDevicesWithoutAnInputNorOnceTheyClose() {
+		this.open(settings("ASIO", "Interface", 0));
+		boolean noInput = this.audio.needsCalibration();
+		this.open(settings("ASIO", "Interface", 1));
+		boolean input = this.audio.needsCalibration();
+		this.audio.close();
+		assertEquals("false true false", noInput + " " + input + " " + this.audio.needsCalibration());
 	}
 
 	// what the settings offer: the backend's host APIs and the devices of one; nothing without a backend

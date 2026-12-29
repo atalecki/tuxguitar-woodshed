@@ -12,8 +12,8 @@ import app.tuxguitar.util.TGContext;
 /**
  * What an app shows of its audio, read at one moment (an app polls it): whether a recording is under way (its state,
  * a message key), whether Record can start one (a device, an armed track, no recording nor practice session under way;
- * the MIDI Port does not grey it out, the record action refuses then: TGRecordRefusal) and the input meter
- * of each armed track of the song open, in track order. Without a device nothing is metered.
+ * the MIDI Port does not grey it out, the record action refuses then: TGRecordRefusal), whether to offer calibration
+ * (TGLiveAudio.needsCalibration) and the input meter of each armed track of the song open, in track order. Without a device nothing is metered.
  */
 public final class TGAudioStatus {
 
@@ -23,22 +23,24 @@ public final class TGAudioStatus {
 
 	private final String state;
 	private final boolean canRecord;
+	private final boolean needsCalibration;
 	private final List<Meter> meters;
 
-	private TGAudioStatus(String state, boolean canRecord, List<Meter> meters) {
+	private TGAudioStatus(String state, boolean canRecord, boolean needsCalibration, List<Meter> meters) {
 		this.state = state;
 		this.canRecord = canRecord;
+		this.needsCalibration = needsCalibration;
 		this.meters = meters;
 	}
 
 	public static TGAudioStatus of(TGContext context) {
 		TGAudioSession session = TGAudioSession.getInstance(context);
 		if (session.getDevice() == null) {
-			return new TGAudioStatus(NO_DEVICE, false, Collections.<Meter>emptyList());
+			return new TGAudioStatus(NO_DEVICE, false, false, Collections.<Meter>emptyList());
 		}
 		List<Meter> meters = session.getArmedTracks(TGDocumentManager.getInstance(context).getSong()).stream().map(track -> new Meter(track, session.getInputLevel(track))).collect(Collectors.toList());
 		boolean recording = session.isRecording();
-		return new TGAudioStatus(recording ? RECORDING : NOT_RECORDING, !recording && TGPracticeUnderWay.getInstance(context).getCourse() == null, meters);
+		return new TGAudioStatus(recording ? RECORDING : NOT_RECORDING, !recording && TGPracticeUnderWay.getInstance(context).getCourse() == null, TGLiveAudio.getInstance(context).needsCalibration(), meters);
 	}
 
 	/**
@@ -55,6 +57,11 @@ public final class TGAudioStatus {
 
 	public boolean canRecord() {
 		return this.canRecord;
+	}
+
+	// whether to say that the audio devices open were never calibrated, and offer it
+	public boolean needsCalibration() {
+		return this.needsCalibration;
 	}
 
 	public List<Meter> getMeters() {

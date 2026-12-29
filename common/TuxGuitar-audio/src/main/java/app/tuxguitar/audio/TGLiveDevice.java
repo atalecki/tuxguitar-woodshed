@@ -42,6 +42,8 @@ public final class TGLiveDevice implements TGAudioDevice, TGAudioCallback, AutoC
 	private volatile long delivered;
 	private volatile TGAudioBufferProcessor synthesizer;
 	private volatile TGSynthModel model;
+	// what sounds instead of the synthesizer; null when it does not
+	private volatile Source source;
 
 	private TGLiveDevice(TGAudioBackend backend, int inputDevice, int inputChannels, int outputDevice, double sampleRate) throws TGAudioDeviceException {
 		this.stream = backend.open(inputDevice, inputChannels, outputDevice, 2, sampleRate, TGBlocks.FRAMES, this);
@@ -145,8 +147,19 @@ public final class TGLiveDevice implements TGAudioDevice, TGAudioCallback, AutoC
 		}
 	}
 
-	// the next block the synthesizer playing through the device renders; silence while none does
+	// from now on the source sounds, and the synthesizer playing through the device renders nothing; null: it does again
+	void takeOver(Source source) {
+		this.source = source;
+	}
+
+	// the next block of the source that has taken over, else of the synthesizer playing through the device; silence while
+	// none does
 	private float[][] rendered() {
+		Source source = this.source;
+		if (source != null) {
+			source.fill(this.clock, this.block);
+			return this.block;
+		}
 		TGAudioBufferProcessor synthesizer = this.synthesizer;
 		if (synthesizer == null) {
 			return SILENCE;
@@ -189,6 +202,12 @@ public final class TGLiveDevice implements TGAudioDevice, TGAudioCallback, AutoC
 
 	public void close() {
 		this.stream.close();
+	}
+
+	// sounds instead of the synthesizer, on the device's thread
+	interface Source {
+		// the whole block, left and right, that starts at the clock
+		void fill(long clock, float[][] block);
 	}
 
 	// told each block once it is played, on the device's thread: where on the clock it starts, and its frames

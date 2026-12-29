@@ -12,8 +12,8 @@ import app.tuxguitar.util.configuration.TGConfigManager;
 
 /**
  * TuxGuitar's choice of audio devices, kept in its configuration: the host API, the input and the output device by name
- * (none named: the host API's default ones, the backend's when no host API is named), how many input channels to open from channel 1, and the recording offset
- * (samples added to the input latency the device reports, for drivers that report it wrong).
+ * (none named: the host API's default ones, the backend's when no host API is named), and how many input channels to open
+ * from channel 1. The recording offset of the devices chosen is kept apart (TGRecordingOffsets).
  */
 public final class TGAudioSettings {
 
@@ -21,7 +21,6 @@ public final class TGAudioSettings {
 	public static final String INPUT = "audio.input";
 	public static final String OUTPUT = "audio.output";
 	public static final String INPUT_CHANNELS = "audio.input-channels";
-	public static final String RECORDING_OFFSET = "audio.recording-offset";
 
 	// the host API that opens one device for input and output both
 	private static final String ONE_DEVICE = "ASIO";
@@ -33,19 +32,17 @@ public final class TGAudioSettings {
 	private final String input;
 	private final String output;
 	private final int inputChannels;
-	private final int recordingOffset;
 
-	public TGAudioSettings(String hostApi, String input, String output, int inputChannels, int recordingOffset) {
+	public TGAudioSettings(String hostApi, String input, String output, int inputChannels) {
 		this.hostApi = hostApi;
 		this.input = input;
 		this.output = output;
 		this.inputChannels = inputChannels;
-		this.recordingOffset = recordingOffset;
 	}
 
 	public static TGAudioSettings read(TGConfigManager config) {
 		return new TGAudioSettings(config.getStringValue(HOST_API, ""), config.getStringValue(INPUT, ""), config.getStringValue(OUTPUT, ""),
-			config.getIntegerValue(INPUT_CHANNELS, DEFAULT_INPUT_CHANNELS), config.getIntegerValue(RECORDING_OFFSET, 0));
+			config.getIntegerValue(INPUT_CHANNELS, DEFAULT_INPUT_CHANNELS));
 	}
 
 	public void write(TGConfigManager config) {
@@ -53,7 +50,6 @@ public final class TGAudioSettings {
 		config.setValue(INPUT, this.input);
 		config.setValue(OUTPUT, this.output);
 		config.setValue(INPUT_CHANNELS, this.inputChannels);
-		config.setValue(RECORDING_OFFSET, this.recordingOffset);
 	}
 
 	public String getHostApi() {
@@ -72,8 +68,22 @@ public final class TGAudioSettings {
 		return this.inputChannels;
 	}
 
-	public int getRecordingOffset() {
-		return this.recordingOffset;
+	// the combination chosen on the backend, each default the device it is; none without an output device
+	Optional<TGAudioDevices> chooseDevices(TGAudioBackend backend) {
+		int input = this.chooseInput(backend);
+		int output = this.chooseOutput(backend);
+		if (output < 0 || output >= backend.getDevices().size()) {
+			return Optional.empty();
+		}
+		TGAudioDeviceInfo device = backend.getDevices().get(output);
+		return Optional.of(new TGAudioDevices(device.getHostApi(), (input == TGAudioBackend.NONE ? "" : backend.getDevices().get(input).getName()), device.getName()));
+	}
+
+	// the combination chosen by name, whether or not it is there now (on ASIO one name is both); none with a default
+	Optional<TGAudioDevices> getNamedDevices() {
+		String input = (this.isOneDevice() && this.input.isEmpty() ? this.output : this.input);
+		String output = (this.isOneDevice() && this.output.isEmpty() ? this.input : this.output);
+		return (this.hostApi.isEmpty() || input.isEmpty() || output.isEmpty() ? Optional.empty() : Optional.of(new TGAudioDevices(this.hostApi, input, output)));
 	}
 
 	// the output device: the one of that name on the host API that has outputs, else on ASIO the input device named if it

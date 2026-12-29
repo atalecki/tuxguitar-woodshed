@@ -5,6 +5,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Properties;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -24,6 +26,7 @@ import app.tuxguitar.midi.synth.TGSynthOutput;
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.TGMessagesManager;
+import app.tuxguitar.util.configuration.TGConfigManager;
 import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 import app.tuxguitar.vst3.TGVst3Exception;
@@ -42,6 +45,8 @@ import app.tuxguitar.vst3.TGVst3Processors;
  */
 public final class TGLiveAudio implements TGSynthOutput {
 
+	// the module TuxGuitar keeps its audio settings under
+	public static final String MODULE = "tuxguitar-audio";
 	// the system property an app gives the folder of the native libraries with
 	public static final String NATIVE_PATH = "tuxguitar.audio.native.path";
 
@@ -55,20 +60,32 @@ public final class TGLiveAudio implements TGSynthOutput {
 	private static final String NO_OUTPUT = "audio.device.no-output";
 
 	private final TGContext context;
+	private final TGRecordingOffsets offsets;
 	private TGAudioBackend backend;
 	private TGLiveDevice device;
+	// the settings opened last
+	private TGAudioSettings settings;
 	private TGLiveInput input;
 	// the output device open: "<name> (<host API>)"
 	private String output;
 	// the input device open, named so; "" without a device
 	private String inputName = "";
 	private String problem;
+	// the combination of devices open; none without a device
+	private Optional<TGAudioDevices> devices = Optional.empty();
+	// an app's windows read it many times a second: known as the devices open, not read from the settings each time
+	private volatile boolean uncalibrated;
 	private boolean installed;
 	// what the last scan of the VST3 folders found (a scan runs off the app's UI thread, which reads it)
 	private volatile TGPluginScan pluginScan = TGPluginScan.NONE;
 
 	private TGLiveAudio(TGContext context) {
 		this.context = context;
+		this.offsets = new TGRecordingOffsets(this::config);
+	}
+
+	private TGConfigManager config() {
+		return new TGConfigManager(this.context, MODULE);
 	}
 
 	public static TGLiveAudio getInstance(TGContext context) {
@@ -193,17 +210,92 @@ public final class TGLiveAudio implements TGSynthOutput {
 		this.backend = backend;
 	}
 
+	// as an app starts: the devices of the settings kept, which an older TuxGuitar's recording offset goes to
+	public synchronized void openKept() {
+		TGAudioSettings settings = TGAudioSettings.read(this.config());
+		this.offsets.adopt(settings.getNamedDevices().or(() -> this.choose(settings)));
+		this.open(settings);
+	}
+
+	private Optional<TGAudioDevices> choose(TGAudioSettings settings) {
+		return Optional.ofNullable(this.backend).flatMap(settings::chooseDevices);
+	}
+
+	// the recording offset of the devices the settings choose: 0 until one is set or found
+	public synchronized int getRecordingOffset(TGAudioSettings settings) {
+		return this.offsetOf(this.choose(settings)).orElse(0);
+	}
+
+	private OptionalInt offsetOf(Optional<TGAudioDevices> devices) {
+		return devices.map(this.offsets::get).orElse(OptionalInt.empty());
+	}
+
+	// the recording offset set by hand for the devices the settings choose; the one they have already, left as it is, sets
+	// none. They take it when they open
+	public synchronized void setRecordingOffset(TGAudioSettings settings, int samples) {
+		if (samples != this.getRecordingOffset(settings)) {
+			this.choose(settings).ifPresent(devices -> this.offsets.set(devices, samples));
+		}
+	}
+
+	// the recording offset of the devices open, from now on
+	public synchronized void keepRecordingOffset(int samples) {
+		this.devices.ifPresent(open -> this.offsets.set(open, samples));
+		this.uncalibrated = false;
+		TGAudioSession.getInstance(this.context).setRecordingOffset(samples);
+	}
+
+	// whether calibration is worth offering: the devices open have an input to hear its clicks on, and no recording offset
+	// of their own was ever set or found
+	public boolean needsCalibration() {
+		return this.uncalibrated;
+	}
+
+	// whether there is a device
+	public synchronized boolean isOpen() {
+		return this.device != null;
+	}
+
 	// the devices the settings choose on the backend, instead of those open; none without a backend
 	public synchronized void open(TGAudioSettings settings) {
 		this.close();
-		TGAudioSession.getInstance(this.context).setRecordingOffset(settings.getRecordingOffset());
+		TGAudioSession.getInstance(this.context).setRecordingOffset(this.getRecordingOffset(settings));
+		this.settings = settings;
+		this.tryStart();
+		this.reopenSynthesizer();
+	}
+
+	private void tryStart() {
 		try {
-			this.start(this.backend, settings);
+			this.start(this.backend, this.settings);
 		} catch (TGAudioDeviceException e) {
 			this.problem = e.getMessage();
 			LOG.warn("audio devices did not open: " + this.problem);
 		}
-		this.reopenSynthesizer();
+	}
+
+	synchronized Optional<TGLiveDevice> getDevice() {
+		return Optional.ofNullable(this.device);
+	}
+
+	// the source sounds on the device open instead of the synthesizer; null: the synthesizer does again
+	synchronized void takeOver(TGLiveDevice.Source source) {
+		this.getDevice().ifPresent(open -> open.takeOver(source));
+	}
+
+	// the same devices closed, unless they are, and opened again, the source sounding from the start, the synthesizer playing through them
+	// as before; none when they do not open: then it plays through its own output
+	synchronized Optional<TGLiveDevice> reopen(TGLiveDevice.Source source) {
+		TGSynthModel synthesizer = this.getDevice().map(TGLiveDevice::getSynthesizer).orElse(null);
+		this.close();
+		this.tryStart();
+		this.takeOver(source);
+		if (this.device != null && synthesizer != null) {
+			this.device.play(synthesizer);
+		} else {
+			this.reopenSynthesizer();
+		}
+		return this.getDevice();
 	}
 
 	private void start(TGAudioBackend backend, TGAudioSettings settings) throws TGAudioDeviceException {
@@ -213,6 +305,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 		int input = settings.chooseInput(backend);
 		int output = settings.chooseOutput(backend);
 		this.device = open(backend, input, settings.countInputChannels(backend, input), output);
+		this.devices = settings.chooseDevices(backend);
+		this.uncalibrated = (this.device.getInputChannels() > 0 && !this.offsetOf(this.devices).isPresent());
 		this.output = named(backend, output);
 		this.inputName = named(backend, input);
 		this.input = TGLiveInput.install(this.context, this.device);
@@ -265,6 +359,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 			this.device.close();
 			TGAudioSession.getInstance(this.context).setDevice(null);
 			this.device = null;
+			this.devices = Optional.empty();
+			this.uncalibrated = false;
 			this.inputName = "";
 			LOG.info("audio devices closed: " + this.output);
 		}
