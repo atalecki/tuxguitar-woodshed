@@ -75,6 +75,8 @@ public class TGWindow implements TGEventListener {
 		TGMainToolBar tgToolBar = TGMainToolBar.getInstance(this.context);
 		tgToolBar.createToolBar(this.window, tgConfig.getBooleanValue(TGConfigKeys.SHOW_MAIN_TOOLBAR));
 
+		UIPanel topRow = TGTopRow.getInstance(this.context).create(uiFactory, this.window);
+
 		UITableLayout topContainerLayout = new UITableLayout(0f);
 		UIPanel topContainer = uiFactory.createPanel(this.window, false);
 		topContainer.setLayout(topContainerLayout);
@@ -113,7 +115,7 @@ public class TGWindow implements TGEventListener {
 		UICanvas rest = TGRestOverlay.create(this.context, uiFactory, this.window);
 
 		// Layout
-		this.window.setLayout(new TGWindowLayout(tgToolBar.getControl(), topContainer, tgWindowDivider.getControl(), tgTableViewer.getControl(), bottom, rest));
+		this.window.setLayout(new TGWindowLayout(tgToolBar.getControl(), topRow, topContainer, tgWindowDivider.getControl(), tgTableViewer.getControl(), bottom, rest));
 	}
 
 	private void loadInitialBounds() {

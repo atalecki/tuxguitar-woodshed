@@ -9,6 +9,8 @@ import app.tuxguitar.ui.widget.UILayoutContainer;
 public class TGWindowLayout extends UITableLayout {
 
 	private UIControl top;
+	// a plugin's row (TGTopRow)
+	private UIControl topRow;
 	private UIControl topContainer;
 	private UIControl divider;
 	private UIControl bottomContainer;
@@ -16,8 +18,9 @@ public class TGWindowLayout extends UITableLayout {
 	// over all the others, from the top row to the bottom one, while shown (TGRestOverlay); never sized by its content
 	private UIControl overlay;
 
-	public TGWindowLayout(UIControl top, UIControl topContainer, UIControl divider, UIControl bottomContainer, UIControl bottom, UIControl overlay) {
+	public TGWindowLayout(UIControl top, UIControl topRow, UIControl topContainer, UIControl divider, UIControl bottomContainer, UIControl bottom, UIControl overlay) {
 		this.top = top;
+		this.topRow = topRow;
 		this.topContainer = topContainer;
 		this.divider = divider;
 		this.bottomContainer = bottomContainer;
@@ -52,14 +55,15 @@ public class TGWindowLayout extends UITableLayout {
 		this.set(UITableLayout.MARGIN_TOP, 0f);
 		this.set(UITableLayout.IGNORE_INVISIBLE, true);
 		this.set(this.top, 1, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_TOP, false, false, 1, 1, null, null, 0f);
-		this.set(this.topContainer, 2, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 1, null, null, 0f);
+		this.set(this.topRow, 2, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_TOP, false, false, 1, 1, null, null, 0f);
+		this.set(this.topContainer, 3, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, true, 1, 1, null, null, 0f);
 		this.set(this.topContainer, UITableLayout.PACKED_HEIGHT, 0f);
-		this.set(this.divider, 3, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, false, false, 1, 1, null, null, 0f);
+		this.set(this.divider, 4, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, false, false, 1, 1, null, null, 0f);
 		this.set(this.divider, UITableLayout.PACKED_HEIGHT, 4f);
 		this.set(this.divider, UITableLayout.MARGIN, 0f);
-		this.set(this.bottomContainer, 4, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, false, 1, 1, null, null, 0f);
-		this.set(this.bottom, 5, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, false, 1, 1, null, null, 0f);
-		this.set(this.overlay, 1, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, false, false, 5, 1, null, null, 0f);
+		this.set(this.bottomContainer, 5, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, false, 1, 1, null, null, 0f);
+		this.set(this.bottom, 6, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, true, false, 1, 1, null, null, 0f);
+		this.set(this.overlay, 1, 1, UITableLayout.ALIGN_FILL, UITableLayout.ALIGN_FILL, false, false, 6, 1, null, null, 0f);
 		this.set(this.overlay, MAXIMUM_PACKED_WIDTH, 0f);
 		this.set(this.overlay, MAXIMUM_PACKED_HEIGHT, 0f);
 	}
