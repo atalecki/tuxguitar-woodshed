@@ -22,6 +22,9 @@ import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Spinner;
 
+import app.tuxguitar.util.TGContext;
+import app.tuxguitar.util.error.TGErrorManager;
+
 /**
  * Uses TuxGuitar's dialogs through their own widgets: no keys and no mouse, so the desktop is left alone. It knows every
  * push button the dialogs showed, and which of them were pressed.
@@ -34,7 +37,16 @@ final class DialogDriver {
 	// "dialog: button"
 	private final Set<String> shown = new TreeSet<>();
 	private final Set<String> pressed = new TreeSet<>();
-	private String error = "";
+	private volatile String error = "";
+
+	// the errors TuxGuitar handles itself too: those of what a dialog left for later on the UI thread
+	DialogDriver(TGContext context) {
+		this.ui(() -> TGErrorManager.getInstance(context).addErrorHandler(this::note));
+	}
+
+	private void note(Throwable thrown) {
+		this.error = " ERROR " + thrown;
+	}
 
 	// what a dialog's own code throws is its user's problem, not the driver's: kept for takeError
 	void ui(Runnable action) {
@@ -43,7 +55,7 @@ final class DialogDriver {
 			try {
 				action.run();
 			} catch (RuntimeException | Error e) {
-				this.error = " ERROR " + e;
+				this.note(e);
 			}
 			this.noteButtons();
 		});
@@ -80,10 +92,14 @@ final class DialogDriver {
 	void until(String what, BooleanSupplier reached) {
 		long end = System.currentTimeMillis() + PATIENCE;
 		while (!reached.getAsBoolean()) {
-			if (System.currentTimeMillis() > end) {
-				throw new IllegalStateException("waited in vain for " + what);
-			}
+			checkTime(what, end);
 			pause(20);
+		}
+	}
+
+	private static void checkTime(String what, long end) {
+		if (System.currentTimeMillis() > end) {
+			throw new IllegalStateException("waited in vain for " + what);
 		}
 	}
 
