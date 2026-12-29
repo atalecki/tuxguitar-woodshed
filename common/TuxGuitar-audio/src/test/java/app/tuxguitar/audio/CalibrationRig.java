@@ -11,9 +11,6 @@ import app.tuxguitar.util.TGContext;
  */
 public final class CalibrationRig {
 
-	// silence at least this long parts two clicks
-	private static final int APART = 512;
-
 	private final TestBackend backend;
 	private final TGLiveAudio audio;
 	private final TGCalibration calibration;
@@ -28,10 +25,10 @@ public final class CalibrationRig {
 		cable.hangOn(this.backend);
 		this.calibration = TGCalibration.getInstance(context);
 		this.calibration.setWait((device, clock, stopped) -> {
-			while (device.getClock() < clock && !stopped.getAsBoolean()) {
+			while (device.getClock() < clock && !stopped.getAsBoolean() && this.backend.getStream().isRunning()) {
 				this.run(1);
 			}
-			return !stopped.getAsBoolean();
+			return !stopped.getAsBoolean() && device.getClock() >= clock;
 		});
 	}
 
@@ -67,9 +64,9 @@ public final class CalibrationRig {
 
 	private static int clicks(float[] samples) {
 		int clicks = 0;
-		int silent = APART;
+		int silent = Cable.APART;
 		for (float sample : samples) {
-			clicks += (sample != 0 && silent >= APART ? 1 : 0);
+			clicks += (sample != 0 && silent >= Cable.APART ? 1 : 0);
 			silent = (sample != 0 ? 0 : silent + 1);
 		}
 		return clicks;

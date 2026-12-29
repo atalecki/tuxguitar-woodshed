@@ -330,7 +330,7 @@ Feature: Interleaved click-up
       | removing the marker of measure 2             | -     |                    |
       | undoing                                      | -     |                    |
 
-  # a track armed before Start makes the click-up record its passes itself (see practice/session_takes); Record stays
+  # with "Record and score this session" on the click-up records its passes itself (see practice/session_takes); Record stays
   # refused all the same
   Scenario: Record during a session is refused, the status line saying why, and the session goes on
     Given I have added an audio track recording input channel 1

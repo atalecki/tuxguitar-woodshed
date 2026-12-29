@@ -16,7 +16,7 @@ import io.cucumber.java.en.When;
 /**
  * Steps that practise interleaved practice or click-up offline while the player plays along (README, Session takes):
  * the player's notes (Performance) along what the session is about to play, into the input of each audio track, as
- * recording takes them; with a track armed before Start the session records and scores its passes. "Trying" runs the
+ * recording takes them; with "Record and score this session" on the session records and scores its passes. "Trying" runs the
  * session's start as the app does, which may refuse, saying why.
  */
 public class SessionTakeSteps {

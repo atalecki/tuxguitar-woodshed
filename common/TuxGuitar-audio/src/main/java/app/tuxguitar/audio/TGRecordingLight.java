@@ -133,7 +133,7 @@ public final class TGRecordingLight {
 	// the input channels the track records from
 	private Stream<Integer> inputs(TGTrack track) {
 		TGDocumentManager document = TGDocumentManager.getInstance(this.context);
-		TGAudioInput input = document.getSongManager().getChannel(document.getSong(), track.getChannelId()).getAudioInput();
+		TGAudioInput input = TGTrackInput.of(document.getSongManager(), document.getSong(), track);
 		return IntStream.range(0, input.countChannels()).mapToObj(input::getChannel);
 	}
 

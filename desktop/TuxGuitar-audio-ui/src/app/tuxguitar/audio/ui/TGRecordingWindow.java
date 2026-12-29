@@ -35,7 +35,7 @@ import app.tuxguitar.util.TGSynchronizer;
 
 /**
  * The Recording window (not modal): whether a recording is under way (or why there is no device), Record (greyed
- * while it cannot start one), Score my takes and its preset (Relaxed, Normal, Strict), the scoring progress, and a row
+ * while one is under way, or a practice session), Score my takes and its preset (Relaxed, Normal, Strict), the scoring progress, and a row
  * per armed track with its input meter; while the audio devices were never calibrated it says so, with Calibrate. It shows TGAudioStatus and the scoring progress (TGScoringQueue), read on the
  * UI thread every 50 ms while the window is open: what it shows is decided there. Ticking Score my takes turns scoring
  * on through the install check on scoring's own thread (the box greyed meanwhile): it may offer the download; a refusal

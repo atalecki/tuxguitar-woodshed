@@ -3,6 +3,7 @@ package app.tuxguitar.audio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
+import java.util.OptionalInt;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,8 +45,8 @@ class TestRecordStart {
 	private final SongActionFixture fixture = SongActionFixture.onDocument();
 	private final TGAudioSession session = TGAudioSession.getInstance(this.fixture.context);
 	private final List<String> log = new ArrayList<String>();
-	private final List<Runnable> threads = new ArrayList<Runnable>();
-	private TGRecordConditions conditions = new TGRecordConditions(null, false, true, true, true);
+	private final LaterRuns threads = new LaterRuns();
+	private TGRecordConditions conditions = new TGRecordConditions(null, false, true, OptionalInt.of(2));
 	private String device = "Scarlett";
 	private int channels = 2;
 	private int takes = 1;
@@ -54,6 +55,7 @@ class TestRecordStart {
 
 	TestRecordStart() {
 		TGContext context = this.fixture.context;
+		KeptSettings.install(context);
 		this.session.setDevice(new SilentDevice() {
 			public int getInputChannels() {
 				return TestRecordStart.this.channels;
@@ -66,7 +68,6 @@ class TestRecordStart {
 			this.answer = chosen;
 		});
 		this.start.setTakeShown((track, take) -> this.log.add("shows take " + take + " of " + track));
-		this.start.setKeeper(input -> this.log.add("keeps " + input.getDevice() + ":" + input.getChannel()));
 	}
 
 	/** Adding the track, kept as an undo step as the app keeps it. */
@@ -135,9 +136,7 @@ class TestRecordStart {
 	}
 
 	private void finish() {
-		List<Runnable> started = new ArrayList<Runnable>(this.threads);
-		this.threads.clear();
-		started.forEach(Runnable::run);
+		this.threads.run();
 	}
 
 	// what happened, then how many tracks the song has
@@ -156,7 +155,7 @@ class TestRecordStart {
 		String asked = this.press();
 		this.answer.accept(2);
 		this.finish();
-		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, keeps Scarlett:2, records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", asked + " / " + this.told());
+		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", asked + " / " + this.told());
 	}
 
 	@Test
@@ -167,23 +166,38 @@ class TestRecordStart {
 
 	@Test
 	void theInputRememberedForTheDeviceIsNotAskedAgain() {
-		this.start.setRemembered(new TGRecordInput("Scarlett", 2));
+		new TGRecordInputs(this.fixture.context).set("Scarlett", 2);
 		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
+	}
+
+	// recorded from the input answered; then the song is as another one without an audio track
+	private void recordFrom(int input) {
+		this.press();
+		this.answer.accept(input);
+		this.finish();
+		this.fixture.songManager.removeTrack(this.fixture.song, this.fixture.song.getTrack(1));
+		this.log.clear();
 	}
 
 	@Test
 	void theInputChosenIsNotAskedAgainInAnotherSong() {
-		this.press();
-		this.answer.accept(2);
-		this.finish();
-		this.fixture.songManager.removeTrack(this.fixture.song, this.fixture.song.getTrack(1));
-		this.log.clear();
+		this.recordFrom(2);
+		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
+	}
+
+	// back on the first device after choosing on another
+	@Test
+	void eachDevicesInputIsAskedOnce() {
+		this.recordFrom(2);
+		this.device = "Headset";
+		this.recordFrom(1);
+		this.device = "Scarlett";
 		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
 	@Test
 	void anotherDeviceOrOneWithFewerInputsIsAsked() {
-		this.start.setRemembered(new TGRecordInput("Scarlett", 3));
+		new TGRecordInputs(this.fixture.context).set("Scarlett", 3);
 		this.press();
 		this.device = "Headset";
 		this.channels = 4;
@@ -220,7 +234,7 @@ class TestRecordStart {
 		String asked = this.armFor();
 		this.answer.accept(2);
 		this.finish();
-		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, keeps Scarlett:2, goes on with 2:2 | 2 tracks", asked + " / " + this.told());
+		assertEquals("asks Scarlett x2 | 1 tracks / asks Scarlett x2, goes on with 2:2 | 2 tracks", asked + " / " + this.told());
 	}
 
 	@Test
@@ -243,7 +257,7 @@ class TestRecordStart {
 		this.press();
 		this.answer.accept(2);
 		this.finish();
-		assertEquals("asks Scarlett x2, keeps Scarlett:2, records from 960 on 2:2 | 1 tracks", this.told());
+		assertEquals("asks Scarlett x2, records from 960 on 2:2 | 1 tracks", this.told());
 	}
 
 	// Play looped, each pass a take. A recording without one keeps the song's own audio track, and shows no older take
@@ -306,7 +320,7 @@ class TestRecordStart {
 	// refused, nothing is asked or set up, and the status line says why
 	@Test
 	void refusedItSetsNothingUpAndSaysWhy() {
-		this.conditions = new TGRecordConditions(null, false, true, false, false);
+		this.conditions = new TGRecordConditions(null, false, true, OptionalInt.empty());
 		this.session.setDevice(null);
 		String told = TuxGuitarMessages.english(() -> {
 			String pressed = this.press();

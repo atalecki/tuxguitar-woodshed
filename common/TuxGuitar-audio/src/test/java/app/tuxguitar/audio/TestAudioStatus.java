@@ -1,6 +1,7 @@
 package app.tuxguitar.audio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.stream.Collectors;
 
@@ -54,10 +55,18 @@ class TestAudioStatus {
 		return status.getState() + (status.canRecord() ? " record" : "") + meters;
 	}
 
+	// Record is not greyed out: pressed, it says to choose an audio device (TGRecordRefusal). In a practice session it is
 	@Test
-	void withoutADeviceItCannotRecordAndNothingIsMetered() {
+	void withoutADeviceRecordCanBePressedToBeToldWhyAndNothingIsMetered() throws TGPracticeRefusal {
 		this.session.arm(this.voice);
-		assertEquals("audio.status.no-device", status());
+		String idle = status();
+		practising();
+		assertEquals("audio.status.no-device record / audio.status.no-device", idle + " / " + status());
+	}
+
+	@Test
+	void withoutADeviceThereIsNothingToCalibrate() {
+		assertFalse(TGAudioStatus.of(this.fixture.context).needsCalibration());
 	}
 
 	@Test

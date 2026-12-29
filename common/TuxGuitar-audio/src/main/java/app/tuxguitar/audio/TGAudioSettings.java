@@ -45,11 +45,24 @@ public final class TGAudioSettings {
 			config.getIntegerValue(INPUT_CHANNELS, DEFAULT_INPUT_CHANNELS));
 	}
 
+	// other devices than those kept so far do not get their recording offset of an older TuxGuitar
 	public void write(TGConfigManager config) {
+		if (!this.choosesDevicesOf(read(config))) {
+			TGRecordingOffsets.forgetOld(config);
+		}
 		config.setValue(HOST_API, this.hostApi);
 		config.setValue(INPUT, this.input);
 		config.setValue(OUTPUT, this.output);
 		config.setValue(INPUT_CHANNELS, this.inputChannels);
+	}
+
+	private boolean choosesDevicesOf(TGAudioSettings other) {
+		return this.hostApi.equals(other.hostApi) && this.input.equals(other.input) && this.output.equals(other.output);
+	}
+
+	// the same devices, with as many input channels
+	boolean isSameAs(TGAudioSettings other) {
+		return this.choosesDevicesOf(other) && this.inputChannels == other.inputChannels;
 	}
 
 	public String getHostApi() {
@@ -84,6 +97,11 @@ public final class TGAudioSettings {
 		String input = (this.isOneDevice() && this.input.isEmpty() ? this.output : this.input);
 		String output = (this.isOneDevice() && this.output.isEmpty() ? this.input : this.output);
 		return (this.hostApi.isEmpty() || input.isEmpty() || output.isEmpty() ? Optional.empty() : Optional.of(new TGAudioDevices(this.hostApi, input, output)));
+	}
+
+	// whether they are the devices named, none standing in for one that is not there (a default is whichever it is)
+	boolean areThoseNamed(TGAudioDevices devices) {
+		return (this.input.isEmpty() || this.input.equals(devices.getInput())) && (this.output.isEmpty() || this.output.equals(devices.getOutput()));
 	}
 
 	// the output device: the one of that name on the host API that has outputs, else on ASIO the input device named if it

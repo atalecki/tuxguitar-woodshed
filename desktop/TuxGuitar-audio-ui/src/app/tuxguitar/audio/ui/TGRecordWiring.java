@@ -4,9 +4,9 @@ import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.action.impl.file.TGSaveAsFileAction;
 import app.tuxguitar.app.action.impl.transport.TGTransportPlayPauseAction;
 import app.tuxguitar.app.action.impl.transport.TGTransportPlayStopAction;
+import app.tuxguitar.audio.TGAudioConfig;
 import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.audio.TGCalibration;
-import app.tuxguitar.audio.TGRecordInput;
 import app.tuxguitar.audio.TGRecordStart;
 import app.tuxguitar.audio.TGTakesWarning;
 import app.tuxguitar.editor.action.transport.TGSessionRecordingChoice;
@@ -30,9 +30,7 @@ final class TGRecordWiring {
 	static void install(TGContext context) {
 		TGRecordStart start = TGRecordStart.getInstance(context);
 		start.setQuestion(new TGRecordInputDialog(context));
-		start.setRemembered(TGRecordInput.read(TGAudioPlugin.config(context)));
-		start.setKeeper(input -> TGAudioPlugin.keep(context, input::write));
-		TGSessionRecordingChoice.getInstance(context).remember(TGAudioPlugin.config(context).getBooleanValue(SESSION, false), on -> TGAudioPlugin.keep(context, config -> config.setValue(SESSION, on)));
+		TGSessionRecordingChoice.getInstance(context).remember(TGAudioConfig.read(context).getBooleanValue(SESSION, false), on -> TGAudioConfig.keep(context, config -> config.setValue(SESSION, on)));
 		start.setTakeShown((track, take) -> TGSynchronizer.getInstance(context).executeLater(() -> TGTakesWindow.getInstance(context).show(track, take)));
 		TGCalibration.getInstance(context).setOpener(TGSynchronizer.getInstance(context)::executeLater);
 		TGCalibration.getInstance(context).refuse(TGTransportPlayPauseAction.NAME, TGTransportPlayStopAction.NAME);

@@ -14,7 +14,6 @@ import app.tuxguitar.action.TGActionErrorEvent;
 import app.tuxguitar.action.TGActionException;
 import app.tuxguitar.audio.SessionStartDevices;
 import app.tuxguitar.audio.TGAudioSession;
-import app.tuxguitar.audio.TGRecordStart;
 import app.tuxguitar.audio.TGScoringQueue;
 import app.tuxguitar.audio.scoring.DetectorTestSite;
 import app.tuxguitar.audio.scoring.TGComputer;
@@ -240,8 +239,6 @@ public class TestSessionStart {
 	@Test
 	public void withoutAnAudioTrackOneIsAddedOnTheInputChosen() throws Exception {
 		fixture.songManager.removeTrack(fixture.song, audio());
-		List<Integer> chosen = new ArrayList<Integer>();
-		TGRecordStart.getInstance(fixture.context).setKeeper(input -> chosen.add(input.getChannel()));
 
 		live(() -> {
 			start(1, 2);

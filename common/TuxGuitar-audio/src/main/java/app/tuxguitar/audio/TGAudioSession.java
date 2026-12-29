@@ -143,7 +143,7 @@ public final class TGAudioSession {
 		for (int done = 0; done < count; done += BLOCK) {
 			int frames = Math.min(BLOCK, count - done);
 			for (TGTrack track : this.getArmedTracks(song)) {
-				TGAudioInput input = songManager.getChannel(song, track.getChannelId()).getAudioInput();
+				TGAudioInput input = TGTrackInput.of(songManager, song, track);
 				this.getInputLevel(track).deliver(this.device.capture(input, from + done, frames));
 			}
 		}

@@ -115,7 +115,7 @@ public class SessionSteps {
 	public void setTheRecordingOffset(int samples) {
 		TGLiveAudio audio = TGLiveAudio.getInstance(world.fixture().context);
 		if (audio.isOpen()) {
-			audio.keepRecordingOffset(samples);
+			audio.useRecordingOffset(samples);
 		} else {
 			world.session().setRecordingOffset(samples);
 		}

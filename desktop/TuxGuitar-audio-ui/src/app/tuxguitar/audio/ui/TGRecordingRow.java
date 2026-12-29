@@ -11,10 +11,8 @@ import app.tuxguitar.app.system.icons.TGIconManager;
 import app.tuxguitar.app.ui.TGApplication;
 import app.tuxguitar.app.view.main.TGTopRow;
 import app.tuxguitar.audio.TGAudioSession;
-import app.tuxguitar.audio.TGInputLevel;
 import app.tuxguitar.audio.TGRecordingLight;
 import app.tuxguitar.audio.TGRecordingNow;
-import app.tuxguitar.audio.TGTapMeter;
 import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.ui.UIFactory;
 import app.tuxguitar.ui.layout.UITableLayout;
@@ -34,7 +32,6 @@ final class TGRecordingRow {
 	// beside a meter
 	private static final float GAP = 8f;
 	private static final float METER_WIDTH = 160f;
-	private static final float METER_HEIGHT = 2 * TGMeterCanvas.BAR + 1f;
 
 	private final TGContext context;
 	// what the row holds now: its panel, the tracks it was made for (none: hidden) and their meters
@@ -113,12 +110,10 @@ final class TGRecordingRow {
 		UILabel name = factory.createLabel(this.content);
 		name.setText(track.getName());
 		layout.set(name, 1, column, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, false, false);
-		TGInputLevel input = TGAudioSession.getInstance(this.context).getInputLevel(track);
-		TGTapMeter reader = new TGTapMeter(input.getTap(), input::getClipsSinceReset);
-		TGMeterCanvas meter = TGMeterCanvas.one(factory, TGApplication.getInstance(this.context).getApplication().getAppearance(), this.content, 1, column + 1, METER_WIDTH, METER_HEIGHT, () -> TGMeterRow.resetClip(this.context, track));
+		TGInputMeter meter = new TGInputMeter(this.context, factory, this.content, 1, column + 1, METER_WIDTH, TGAudioSession.getInstance(this.context).getInputLevel(track), () -> TGMeterRow.resetClip(this.context, track));
 		layout.set(meter.getControl(), UITableLayout.FILL_X, false);
 		layout.set(meter.getControl(), UITableLayout.MARGIN_LEFT, GAP);
 		layout.set(meter.getControl(), UITableLayout.MARGIN_RIGHT, GAP);
-		this.meters.add(() -> meter.show(reader.read(System.currentTimeMillis()), track.getName()));
+		this.meters.add(() -> meter.show(track.getName()));
 	}
 }

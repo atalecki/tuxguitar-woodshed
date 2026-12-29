@@ -2,6 +2,8 @@ package app.tuxguitar.audio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -21,7 +23,7 @@ class TestRecordingOffsets {
 	private static final TGAudioDevices INTERFACE = new TGAudioDevices("ASIO", "Interface", "Interface");
 
 	private final TGContext context = new TGContext();
-	private final TGRecordingOffsets offsets = new TGRecordingOffsets(this::config);
+	private final TGRecordingOffsets offsets = new TGRecordingOffsets(this.context);
 	private final TGAudioBackend backend = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(0, 1,
 		new TGAudioDeviceInfo(0, "Mic", "MME", 2, 0, 44100),
 		new TGAudioDeviceInfo(1, "Speakers", "MME", 0, 2, 44100),
@@ -32,7 +34,7 @@ class TestRecordingOffsets {
 	}
 
 	private TGConfigManager config() {
-		return new TGConfigManager(this.context, "tuxguitar-audio");
+		return TGAudioConfig.read(this.context);
 	}
 
 	private void keepOld(int samples) {
@@ -97,9 +99,60 @@ class TestRecordingOffsets {
 	// 0 was what it kept when nobody had set one
 	@Test
 	void anOlderOffsetOfNoneSetsNone() {
-		this.keepOld(0);
+		assertEquals("OptionalInt.empty null", this.adopted(0));
+	}
+
+	private String adopted(int old) {
+		this.keepOld(old);
 		this.offsets.adopt(Optional.of(INTERFACE));
-		assertEquals("OptionalInt.empty null", this.kept(INTERFACE));
+		return this.kept(INTERFACE);
+	}
+
+	// set or found since, while the older one waited
+	@Test
+	void anOlderOffsetDoesNotReplaceTheDevicesOwn() {
+		this.offsets.set(INTERFACE, 50);
+		assertEquals("OptionalInt[50] null", this.adopted(100));
+	}
+
+	private void keepSettings(String hostApi, String input, String output, int inputChannels) {
+		TGConfigManager config = this.config();
+		new TGAudioSettings(hostApi, input, output, inputChannels).write(config);
+		config.save();
+	}
+
+	// it was that of the devices chosen before, never of those chosen since
+	@Test
+	void anOlderOffsetWaitsUntilOtherDevicesAreChosen() {
+		this.keepSettings("ASIO", "", "", 2);
+		this.keepOld(100);
+		this.keepSettings("ASIO", "", "", 4);
+		String same = this.config().getStringValue(OLD);
+		List<String> others = new ArrayList<String>();
+		for (String[] other : new String[][] {{"MME", "", ""}, {"ASIO", "Pedal", ""}, {"ASIO", "", "Pedal"}}) {
+			this.keepSettings("ASIO", "", "", 2);
+			this.keepOld(100);
+			this.keepSettings(other[0], other[1], other[2], 2);
+			others.add(this.config().getStringValue(OLD));
+		}
+		assertEquals("100 [null, null, null]", same + " " + others);
+	}
+
+	// the output named is unplugged: the host API's default one stands in for it, but the offset is not that one's
+	@Test
+	void anOlderOffsetDoesNotGoToDevicesStandingInForThoseNamed() {
+		String speakers = this.adoptedAsTheAppStarts("Interface");
+		assertEquals("OptionalInt.empty 100 | OptionalInt[100] null", speakers + " | " + this.adoptedAsTheAppStarts("Speakers"));
+	}
+
+	private String adoptedAsTheAppStarts(String output) {
+		this.keepSettings("MME", "", output, 2);
+		this.keepOld(100);
+		TGLiveAudio audio = TGLiveAudio.getInstance(this.context);
+		audio.use(this.backend);
+		audio.openKept();
+		audio.close();
+		return this.kept(new TGAudioDevices("MME", "Mic", "Speakers"));
 	}
 
 	// known by name even while unplugged; ASIO opens one device for both, so one name is enough
@@ -107,6 +160,13 @@ class TestRecordingOffsets {
 	void theDevicesNamedAreThoseChosenUnlessADefaultIsLeft() {
 		assertEquals("WASAPI: Mic > Speakers | none | none | none | ASIO: Pedal > Pedal | ASIO: Pedal > Pedal | none", String.join(" | ", named("WASAPI", "Mic", "Speakers"), named("WASAPI", "Mic", ""),
 			named("WASAPI", "", "Speakers"), named("", "Mic", "Speakers"), named("ASIO", "Pedal", ""), named("ASIO", "", "Pedal"), named("ASIO", "", "")));
+	}
+
+	// the first the backend lists
+	@Test
+	void aDeviceMayBeTheFirstListed() {
+		TGAudioBackend first = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(0, 0, new TGAudioDeviceInfo(0, "Interface", "ASIO", 2, 2, 44100));
+		assertEquals("Interface", new TGAudioSettings("ASIO", "", "", 2).chooseDevices(first).map(TGAudioDevices::getOutput).orElse("none"));
 	}
 
 	// the backend's defaults; a host API without an input; one without devices

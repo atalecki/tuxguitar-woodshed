@@ -30,7 +30,7 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * Record, pressed: it sets up what is missing, records, shows the take made (setTakeShown), and scores the takes made (TGScoreRecordingAction: nothing with
  * scoring my takes off). With no track armed it arms the song's audio track (TGRecordTrack), or adds one and arms it, on
  * the input channel chosen for the input device: asked the first time (TGRecordInputQuestion) unless the device has only
- * one, then remembered. A track it added goes again when the recording makes no take. Refused (TGRecordRefusal.ofPress),
+ * one, then remembered for that device (TGRecordInputs). A track it added goes again when the recording makes no take. Refused (TGRecordRefusal.ofPress),
  * it sets nothing up, and the status line says why (TGStatusHint). Pressed where the song is edited; the rest runs on a
  * thread of its own, as the recording lasts until it is stopped. One per context.
  */
@@ -47,9 +47,7 @@ public final class TGRecordStart {
 	private final AtomicBoolean underWay = new AtomicBoolean();
 	// an app without a question records from the first channel
 	private volatile TGRecordInputQuestion question = (device, channels, chosen) -> chosen.accept(1);
-	private volatile TGRecordInput remembered = TGRecordInput.NONE;
-	private volatile Consumer<TGRecordInput> keeper = input -> {
-	};
+	private final TGRecordInputs inputs;
 
 	private volatile BiConsumer<Integer, Integer> takeShown = (track, take) -> {
 	};
@@ -59,6 +57,7 @@ public final class TGRecordStart {
 		this.conditions = conditions;
 		this.device = device;
 		this.thread = thread;
+		this.inputs = new TGRecordInputs(context);
 	}
 
 	public static TGRecordStart getInstance(TGContext context) {
@@ -68,16 +67,6 @@ public final class TGRecordStart {
 
 	public void setQuestion(TGRecordInputQuestion question) {
 		this.question = question;
-	}
-
-	// the input channel chosen before, as the app kept it
-	public void setRemembered(TGRecordInput remembered) {
-		this.remembered = remembered;
-	}
-
-	// told each input channel chosen, to keep it
-	public void setKeeper(Consumer<TGRecordInput> keeper) {
-		this.keeper = keeper;
 	}
 
 	// told the audio track and the newest take a recording made on it, by numbers, to show them: of several armed tracks,
@@ -131,10 +120,9 @@ public final class TGRecordStart {
 	private void chooseInput(IntConsumer chosen) {
 		String device = this.device.get();
 		int channels = TGAudioSession.getInstance(this.context).getDevice().getInputChannels();
-		OptionalInt known = (channels == 1 ? OptionalInt.of(1) : this.remembered.on(device, channels));
+		OptionalInt known = (channels == 1 ? OptionalInt.of(1) : this.inputs.get(device, channels));
 		known.ifPresentOrElse(chosen, () -> this.question.ask(device, channels, channel -> {
-			this.remembered = new TGRecordInput(device, channel);
-			this.keeper.accept(this.remembered);
+			this.inputs.set(device, channel);
 			chosen.accept(channel);
 		}));
 	}

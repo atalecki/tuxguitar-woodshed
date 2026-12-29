@@ -1,12 +1,5 @@
 package app.tuxguitar.audio.action;
 
-import java.util.Arrays;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
-
-import app.tuxguitar.action.TGActionContext;
-import app.tuxguitar.action.TGActionInterceptor;
 import app.tuxguitar.action.TGActionManager;
 import app.tuxguitar.audio.TGAudioSession;
 import app.tuxguitar.editor.action.song.TGCopySongFromAction;
@@ -14,7 +7,6 @@ import app.tuxguitar.editor.action.track.TGMoveTrackDownAction;
 import app.tuxguitar.editor.action.track.TGMoveTrackUpAction;
 import app.tuxguitar.editor.action.transport.TGTransportModeAction;
 import app.tuxguitar.util.TGContext;
-import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
@@ -28,18 +20,10 @@ import app.tuxguitar.util.singleton.TGSingletonUtil;
  * (desktop: the actions it disables while playing). One per context, registered with the context's action manager when
  * first asked for.
  */
-public final class TGRecordingVeto implements TGActionInterceptor {
-
-	private static final TGLog LOG = TGLog.get(TGRecordingVeto.class);
-
-	private final TGAudioSession session;
-	private final Set<String> refused = ConcurrentHashMap.newKeySet();
-	// the actions refused: those named, and those of the rules an app gave
-	private volatile Predicate<String> rule = this.refused::contains;
+public final class TGRecordingVeto extends TGActionVeto {
 
 	private TGRecordingVeto(TGAudioSession session) {
-		this.session = session;
-		this.refuse(TGTransportModeAction.NAME, TGSetPunchRangeAction.NAME, TGArmTrackAction.NAME, TGDisarmTrackAction.NAME,
+		super(session::isRecording, "a recording is under way", TGTransportModeAction.NAME, TGSetPunchRangeAction.NAME, TGArmTrackAction.NAME, TGDisarmTrackAction.NAME,
 			TGSetInputChannelsAction.NAME, TGAddAudioTrackAction.NAME, TGAddRecordTrackAction.NAME, TGChooseTakeAction.NAME, TGDeleteTakeAction.NAME,
 			TGRecordAction.NAME, TGMoveTrackUpAction.NAME, TGMoveTrackDownAction.NAME, TGCopySongFromAction.NAME);
 	}
@@ -52,23 +36,5 @@ public final class TGRecordingVeto implements TGActionInterceptor {
 		TGRecordingVeto veto = new TGRecordingVeto(TGAudioSession.getInstance(context));
 		TGActionManager.getInstance(context).addInterceptor(veto);
 		return veto;
-	}
-
-	// these actions are refused during a recording too
-	public void refuse(String... actionIds) {
-		this.refused.addAll(Arrays.asList(actionIds));
-	}
-
-	// the actions the rule names are refused during a recording too
-	public void refuse(Predicate<String> rule) {
-		this.rule = this.rule.or(rule);
-	}
-
-	public boolean intercept(String id, TGActionContext context) {
-		boolean refuses = (this.session.isRecording() && this.rule.test(id));
-		if (refuses) {
-			LOG.info("action " + id + " refused: a recording is under way");
-		}
-		return refuses;
 	}
 }

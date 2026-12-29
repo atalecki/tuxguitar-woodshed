@@ -1,5 +1,7 @@
 package app.tuxguitar.audio;
 
+import java.util.OptionalInt;
+
 import app.tuxguitar.player.base.MidiPlayer;
 import app.tuxguitar.practice.TGPracticeCourse;
 import app.tuxguitar.practice.TGPracticeUnderWay;
@@ -18,15 +20,14 @@ public final class TGRecordConditions {
 	private final String practice;
 	private final boolean armed;
 	private final boolean synthesizerPort;
-	private final boolean device;
-	private final boolean input;
+	// those of the audio device; none without a device
+	private final OptionalInt inputChannels;
 
-	TGRecordConditions(String practice, boolean armed, boolean synthesizerPort, boolean device, boolean input) {
+	TGRecordConditions(String practice, boolean armed, boolean synthesizerPort, OptionalInt inputChannels) {
 		this.practice = practice;
 		this.armed = armed;
 		this.synthesizerPort = synthesizerPort;
-		this.device = device;
-		this.input = input;
+		this.inputChannels = inputChannels;
 	}
 
 	// as they are now, for the song
@@ -35,8 +36,8 @@ public final class TGRecordConditions {
 		TGAudioSession session = TGAudioSession.getInstance(context);
 		TGAudioDevice device = session.getDevice();
 		return new TGRecordConditions((course != null ? course.getModeName() : null), !session.getArmedTracks(song).isEmpty(),
-			MidiPlayer.getInstance(context).isOutputPortOpen(TGAudioSession.SYNTHESIZER_PORT_KEY), device != null,
-			device != null && device.getInputChannels() > 0);
+			MidiPlayer.getInstance(context).isOutputPortOpen(TGAudioSession.SYNTHESIZER_PORT_KEY),
+			(device != null ? OptionalInt.of(device.getInputChannels()) : OptionalInt.empty()));
 	}
 
 	String getPractice() {
@@ -52,10 +53,11 @@ public final class TGRecordConditions {
 	}
 
 	boolean hasDevice() {
-		return this.device;
+		return this.inputChannels.isPresent();
 	}
 
-	boolean hasInput() {
-		return this.input;
+	// a device it has, but none of its inputs to record from
+	boolean lacksInput() {
+		return this.inputChannels.equals(OptionalInt.of(0));
 	}
 }

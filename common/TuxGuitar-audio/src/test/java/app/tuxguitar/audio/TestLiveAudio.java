@@ -48,7 +48,6 @@ import app.tuxguitar.player.base.MidiSynthesizer;
 import app.tuxguitar.song.models.TGAudioInput;
 import app.tuxguitar.song.models.TGChannel;
 import app.tuxguitar.song.models.TGTrack;
-import app.tuxguitar.util.configuration.TGConfigManager;
 import app.tuxguitar.util.log.TGLogLevel;
 import app.tuxguitar.util.log.TGLogRecorder;
 import app.tuxguitar.vst3.TGVst3Element;
@@ -251,22 +250,41 @@ class TestLiveAudio {
 	@Test
 	void theDeviceIsTheSessionsWithTheRecordingOffsetKeptForIt() {
 		this.open(settings("ASIO", "Interface", 4));
-		this.audio.keepRecordingOffset(-12);
+		this.audio.useRecordingOffset(-12);
 		this.session.setRecordingOffset(0);
 		this.open(settings("ASIO", "Interface", 4));
 		assertEquals("44100 -12", this.session.getDevice().getSampleRate() + " " + this.session.getRecordingOffset());
+	}
+
+	// calibrating opens the devices selected in the settings window, and Cancel gives them up; as they are, they stay open
+	@Test
+	void devicesOnlyTriedGiveWayToThoseKept() {
+		TGAudioSettings kept = settings("ASIO", "Interface", 4);
+		TGAudioConfig.keep(this.fixture.context, kept::write);
+		this.open(kept);
+		int openings = this.backend.countOpenings();
+		this.audio.reopenKept();
+		String same = (this.backend.countOpenings() - openings) + " x" + this.audio.countInputChannels();
+		this.open(settings("ASIO", "Interface", 2));
+		String tried = "x" + this.audio.countInputChannels();
+		this.audio.reopenKept();
+		String channels = "x" + this.audio.countInputChannels();
+		this.audio.open(new TGAudioSettings("MME", "", "", 4));
+		boolean none = this.audio.isOpen();
+		this.audio.reopenKept();
+		assertEquals("0 x4, x2, x4, false, true", same + ", " + tried + ", " + channels + ", " + none + ", " + this.audio.isOpen());
 	}
 
 	// the settings window sets what its field holds: left as it was, the devices stay without an offset of their own
 	@Test
 	void anOffsetSetByHandIsTheDevicesOnceTheyOpenAndOneLeftAsItWasSetsNone() {
 		TGAudioSettings settings = settings("ASIO", "Interface", 4);
-		TGRecordingOffsets kept = new TGRecordingOffsets(() -> new TGConfigManager(this.fixture.context, TGLiveAudio.MODULE));
+		TGRecordingOffsets kept = new TGRecordingOffsets(this.fixture.context);
 		TGAudioDevices devices = new TGAudioDevices("ASIO", "Interface", "Interface");
 		this.open(settings);
-		this.audio.setRecordingOffset(settings, 0);
+		this.audio.keepRecordingOffset(settings, 0);
 		OptionalInt left = kept.get(devices);
-		this.audio.setRecordingOffset(settings, 31);
+		this.audio.keepRecordingOffset(settings, 31);
 		this.open(settings);
 		assertEquals("OptionalInt.empty OptionalInt[31] 31", left + " " + kept.get(devices) + " " + this.session.getRecordingOffset());
 	}
@@ -513,12 +531,11 @@ class TestLiveAudio {
 			this.toldOfRefusedRecordings(german, () -> ""));
 	}
 
-	// Tools > Record greyed out (here there is no device all along): a key bound to it runs it all the same (the
-	// desktop's TGToolItemPlugin does not ask whether the item is enabled), and the status line says why
+	// here there is no device all along
 	@Test
-	void aKeyBoundToRecordRunsItWhileItIsGreyedOutAndSaysWhy() {
-		assertEquals("greyed out: Arm a track to record | greyed out: Choose the TuxGuitar Synthesizer as the MIDI Port to record"
-			+ " | greyed out: Choose an audio device to record | null",
+	void recordIsNotGreyedOutForWhatItSaysToPutRight() {
+		assertEquals("not greyed out: Arm a track to record | not greyed out: Choose the TuxGuitar Synthesizer as the MIDI Port to record"
+			+ " | not greyed out: Choose an audio device to record | null",
 			this.toldOfRefusedRecordings(Map.of(), () -> (TGAudioStatus.of(this.fixture.context).canRecord() ? "not greyed out: " : "greyed out: ")));
 	}
 
@@ -611,7 +628,7 @@ class TestLiveAudio {
 		boolean without = this.audio.needsCalibration();
 		this.open(settings);
 		boolean open = this.audio.needsCalibration();
-		this.audio.keepRecordingOffset(0);
+		this.audio.useRecordingOffset(0);
 		boolean kept = this.audio.needsCalibration();
 		this.open(settings);
 		assertEquals("false true false false", without + " " + open + " " + kept + " " + this.audio.needsCalibration());

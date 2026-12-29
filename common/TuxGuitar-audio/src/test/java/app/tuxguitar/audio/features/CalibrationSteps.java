@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.IntConsumer;
 
 import app.tuxguitar.audio.Cable;
@@ -145,7 +146,7 @@ public class CalibrationSteps {
 				rig.open(inputChannels);
 				openings = rig.getBackend().countOpenings();
 				if (offset != 0) {
-					TGLiveAudio.getInstance(world.fixture().context).keepRecordingOffset(offset);
+					TGLiveAudio.getInstance(world.fixture().context).useRecordingOffset(offset);
 				}
 				TGLiveAudio.getInstance(world.fixture().context).play(world.synthesizer());
 			}
@@ -210,13 +211,12 @@ public class CalibrationSteps {
 		measure(heard -> {
 			counted[0] = heard;
 			if (heard == clicks) {
-				calibration().stop();
+				end();
 			}
 		});
 		assertEquals(clicks, counted[0], "clicks heard");
 		assertNull(finding, "it told what it found");
 		calibration().use();
-		end();
 	}
 
 	private void end() {
@@ -260,7 +260,7 @@ public class CalibrationSteps {
 	@Then("the calibration found a recording offset of {int} samples within {int} sample(s)")
 	public void found(int samples, int within) {
 		assertTrue(finding.isFound(), finding.toString());
-		assertEquals(samples, finding.getRecordingOffset(), within);
+		assertEquals(samples, finding.getRecordingOffset().getAsInt(), within);
 	}
 
 	@Then("the calibration says my takes were landing {double} ms {word}")
@@ -287,7 +287,8 @@ public class CalibrationSteps {
 
 	@Then("what it found can be used")
 	public void canBeUsed() {
-		assertTrue(finding.isFound());
+		calibration().use();
+		assertEquals(finding.getRecordingOffset(), OptionalInt.of(world.session().getRecordingOffset()));
 	}
 
 	@Then("what it found cannot be used")

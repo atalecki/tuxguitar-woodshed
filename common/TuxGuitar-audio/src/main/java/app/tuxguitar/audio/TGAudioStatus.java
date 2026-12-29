@@ -11,8 +11,8 @@ import app.tuxguitar.util.TGContext;
 
 /**
  * What an app shows of its audio, read at one moment (an app polls it): whether a recording is under way (its state,
- * a message key), whether Record can start one (a device, an armed track, no recording nor practice session under way;
- * the MIDI Port does not grey it out, the record action refuses then: TGRecordRefusal), whether to offer calibration
+ * a message key), whether Record can be pressed (no recording nor practice session under way; what else it needs, an
+ * audio device say, does not grey it out: it then says what to do, TGRecordRefusal), whether to offer calibration
  * (TGLiveAudio.needsCalibration) and the input meter of each armed track of the song open, in track order. Without a device nothing is metered.
  */
 public final class TGAudioStatus {
@@ -35,12 +35,13 @@ public final class TGAudioStatus {
 
 	public static TGAudioStatus of(TGContext context) {
 		TGAudioSession session = TGAudioSession.getInstance(context);
+		boolean practising = (TGPracticeUnderWay.getInstance(context).getCourse() != null);
 		if (session.getDevice() == null) {
-			return new TGAudioStatus(NO_DEVICE, false, false, Collections.<Meter>emptyList());
+			return new TGAudioStatus(NO_DEVICE, !practising, false, Collections.<Meter>emptyList());
 		}
 		List<Meter> meters = session.getArmedTracks(TGDocumentManager.getInstance(context).getSong()).stream().map(track -> new Meter(track, session.getInputLevel(track))).collect(Collectors.toList());
 		boolean recording = session.isRecording();
-		return new TGAudioStatus(recording ? RECORDING : NOT_RECORDING, !recording && TGPracticeUnderWay.getInstance(context).getCourse() == null, TGLiveAudio.getInstance(context).needsCalibration(), meters);
+		return new TGAudioStatus(recording ? RECORDING : NOT_RECORDING, !recording && !practising, TGLiveAudio.getInstance(context).needsCalibration(), meters);
 	}
 
 	/**
