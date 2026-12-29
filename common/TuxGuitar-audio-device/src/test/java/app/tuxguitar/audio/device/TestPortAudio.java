@@ -13,6 +13,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -57,6 +59,26 @@ class TestPortAudio {
 			assertTrue(device.getInputs() + device.getOutputs() > 0, device.toString());
 			assertTrue(device.getSampleRate() > 0, device.toString());
 		}
+	}
+
+	// a default of a host API is one of its devices (on ASIO its first, whatever it has); none only when none serves so
+	@Test
+	void theDefaultDevicesOfEachHostApiAreItsOwn() {
+		for (String hostApi : backend.getHostApis()) {
+			assertOwn(hostApi, backend.getDefaultInput(hostApi), TGAudioDeviceInfo::getInputs);
+			assertOwn(hostApi, backend.getDefaultOutput(hostApi), TGAudioDeviceInfo::getOutputs);
+		}
+	}
+
+	private static void assertOwn(String hostApi, int chosen, ToIntFunction<TGAudioDeviceInfo> channels) {
+		List<Integer> serving = backend.getDevices().stream().filter(device -> device.getHostApi().equals(hostApi) && channels.applyAsInt(device) > 0).map(TGAudioDeviceInfo::getIndex).collect(Collectors.toList());
+		assertTrue(chosen != TGAudioBackend.NONE || serving.isEmpty(), hostApi + ": none of " + serving);
+		assertTrue(chosen == TGAudioBackend.NONE || backend.getDevices().get(chosen).getHostApi().equals(hostApi), hostApi + ": " + chosen + " is another host API's");
+	}
+
+	@Test
+	void aHostApiThatDoesNotExistHasNoDefaultDevices() {
+		assertEquals("-1 -1", backend.getDefaultInput("No such host API") + " " + backend.getDefaultOutput("No such host API"));
 	}
 
 	@Test

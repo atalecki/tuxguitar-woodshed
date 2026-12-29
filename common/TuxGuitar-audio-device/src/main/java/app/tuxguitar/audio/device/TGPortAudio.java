@@ -48,6 +48,14 @@ public final class TGPortAudio implements TGAudioBackend {
 		return Math.max(NONE, nDefaultOutput());
 	}
 
+	public int getDefaultInput(String hostApi) {
+		return nHostApiDefaultInput(this.getHostApis().indexOf(hostApi));
+	}
+
+	public int getDefaultOutput(String hostApi) {
+		return nHostApiDefaultOutput(this.getHostApis().indexOf(hostApi));
+	}
+
 	public TGAudioStream open(int inputDevice, int inputChannels, int outputDevice, int outputChannels, double sampleRate, int frames, TGAudioCallback callback) throws TGAudioDeviceException {
 		double rate = (sampleRate != 0 ? sampleRate : nDeviceSampleRate(outputDevice));
 		return new TGPortAudioStream(inputChannels, outputChannels, frames, callback, stream -> nOpen(stream, inputDevice, inputChannels, outputDevice, outputChannels, rate, frames, stream.getInput().getBuffer(), stream.getOutput().getBuffer()));
@@ -75,6 +83,11 @@ public final class TGPortAudio implements TGAudioBackend {
 	private static native int nHostApiCount();
 
 	private static native String nHostApiName(int index);
+
+	// NONE for an index that is no host API too
+	private static native int nHostApiDefaultInput(int index);
+
+	private static native int nHostApiDefaultOutput(int index);
 
 	private static native int nDeviceCount();
 

@@ -101,7 +101,8 @@ is the one the output sounds: live, lib's sequencer on the synthesizer's clock r
 block the same way (through every turn's Count In it stays on the turn's first tick, as live, where a Count In is a
 timer before the sequencer). An app installs all this with `TGLiveAudio.install` and plays through `TGLiveAudio`: it loads the
 native backend from the native folder, opens the devices `TGAudioSettings` choose (host API and device names, input
-channels, recording offset) at the synthesizer's rate, makes that device the session's, meters and monitors through it
+channels, recording offset; a device left at its default is the chosen host API's own, on ASIO the other side's device)
+at the synthesizer's rate, makes that device the session's, meters and monitors through it
 (`TGLiveInput`), and the TuxGuitar Synthesizer plays through it (synth-core's `TGSynthOutput`), the device's output
 latency reaching `TGSynthModel.setOutputLatency`; without a device it says why and the synthesizer plays its own way.
 The desktop does so in its audio plugin (`desktop/TuxGuitar-audio-ui`: settings, Record, arming, adding an audio track,

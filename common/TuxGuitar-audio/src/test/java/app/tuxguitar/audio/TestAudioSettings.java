@@ -38,8 +38,26 @@ class TestAudioSettings {
 
 	// "<input device> x<input channels> to <output device>"
 	private String chosen(TGAudioSettings settings) {
-		int input = settings.chooseInput(this.backend);
-		return input + " x" + settings.countInputChannels(this.backend, input) + " to " + settings.chooseOutput(this.backend);
+		return chosen(this.backend, settings);
+	}
+
+	private static String chosen(TGAudioBackend backend, TGAudioSettings settings) {
+		int input = settings.chooseInput(backend);
+		return input + " x" + settings.countInputChannels(backend, input) + " to " + settings.chooseOutput(backend);
+	}
+
+	// a microphone and two interfaces, all on the host API; the defaults of the backend are the microphone and the second interface
+	private static TGAudioBackend interfaces(String hostApi) {
+		return new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(0, 2,
+			new TGAudioDeviceInfo(0, "Mic", hostApi, 1, 0, 48000),
+			new TGAudioDeviceInfo(1, "First", hostApi, 2, 2, 48000),
+			new TGAudioDeviceInfo(2, "Second", hostApi, 2, 2, 48000),
+			new TGAudioDeviceInfo(3, "Speakers", hostApi, 0, 2, 48000));
+	}
+
+	// "<input>, <output>" named on the host API -> what is chosen on its interfaces
+	private static String onInterfaces(String hostApi, String input, String output) {
+		return chosen(interfaces(hostApi), new TGAudioSettings(hostApi, input, output, 2, 0));
 	}
 
 	@Test
@@ -60,10 +78,40 @@ class TestAudioSettings {
 		assertEquals("0 x2 to 1 | 0 x2 to 1", chosen(new TGAudioSettings("", "", "", 2, 0)) + " | " + chosen(new TGAudioSettings("MME", "Speakers", "Mic", 2, 0)));
 	}
 
+	// not the backend's default ones, which are another host API's; an input the host API does not have is none
+	@Test
+	void theDefaultDevicesOfAHostApiAreItsOwn() {
+		assertEquals("3 x2 to 3 | -1 x0 to 2 | 3 x2 to 3", chosen(new TGAudioSettings("ASIO", "", "", 2, 0)) + " | " + chosen(new TGAudioSettings("WASAPI", "", "", 2, 0))
+			+ " | " + chosen(new TGAudioSettings("ASIO", "Unplugged", "Unplugged", 2, 0)));
+	}
+
+	// ASIO's default is its first device, here one without outputs; the speakers of the backend's default are not ASIO's
+	@Test
+	void aDefaultThatCannotServeIsTheHostApisFirstDeviceThatDoes() {
+		TGAudioBackend first = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(TGAudioBackend.NONE, 0,
+			new TGAudioDeviceInfo(0, "Speakers", "MME", 0, 2, 44100),
+			new TGAudioDeviceInfo(1, "Mic", "ASIO", 1, 0, 48000),
+			new TGAudioDeviceInfo(2, "Interface", "ASIO", 2, 2, 48000));
+		assertEquals("2 x2 to 2", chosen(first, new TGAudioSettings("ASIO", "", "", 2, 0)));
+	}
+
+	// ASIO opens one device for both: the one named, or the default output, is the input too when it has inputs
+	@Test
+	void onAsioTheSideLeftAtItsDefaultIsTheOtherSidesDevice() {
+		assertEquals("2 x2 to 2 | 1 x2 to 1 | 1 x2 to 1", onInterfaces("ASIO", "", "") + " | " + onInterfaces("ASIO", "", "First") + " | " + onInterfaces("ASIO", "First", ""));
+	}
+
+	// on other host APIs; and on ASIO with a device that has only inputs, or only outputs (ASIO refuses the two then)
+	@Test
+	void otherwiseTheSideLeftAtItsDefaultIsTheHostApisDefault() {
+		assertEquals("Core Audio 0 x1 to 1 | 1 x2 to 2, ASIO 0 x1 to 2 | 0 x1 to 3", "Core Audio " + onInterfaces("Core Audio", "", "First") + " | " + onInterfaces("Core Audio", "First", "")
+			+ ", ASIO " + onInterfaces("ASIO", "Mic", "") + " | " + onInterfaces("ASIO", "", "Speakers"));
+	}
+
 	// a mono headset serves with its one channel each way
 	@Test
 	void aDeviceIsTheOneOfThatNameOnTheHostApiWithAtMostTheChannelsItHas() {
-		assertEquals("0 x2 to 2 | 3 x4 to 3 | 3 x8 to 3 | 4 x1 to 4", chosen(new TGAudioSettings("WASAPI", "", "Speakers", 2, 0))
+		assertEquals("-1 x0 to 2 | 3 x4 to 3 | 3 x8 to 3 | 4 x1 to 4", chosen(new TGAudioSettings("WASAPI", "", "Speakers", 2, 0))
 			+ " | " + chosen(new TGAudioSettings("ASIO", "Interface", "Interface", 4, 0)) + " | " + chosen(new TGAudioSettings("ASIO", "Interface", "Interface", 16, 0))
 			+ " | " + chosen(new TGAudioSettings("MME", "Headset", "Headset", 2, 0)));
 	}

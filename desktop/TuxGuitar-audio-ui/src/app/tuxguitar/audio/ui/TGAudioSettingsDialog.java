@@ -1,9 +1,11 @@
 package app.tuxguitar.audio.ui;
 
 import java.util.List;
+import java.util.Optional;
 
 import app.tuxguitar.app.TuxGuitar;
 import app.tuxguitar.app.ui.TGApplication;
+import app.tuxguitar.app.util.TGMessageDialogUtil;
 import app.tuxguitar.app.view.main.TGWindow;
 import app.tuxguitar.app.view.util.TGDialogUtil;
 import app.tuxguitar.audio.TGAudioSettings;
@@ -21,7 +23,7 @@ import app.tuxguitar.util.configuration.TGConfigManager;
 /**
  * The audio device settings: what the device does now (or why there is none), the host API, the input and output
  * devices of that host API (or the default ones), the input channels and the recording offset. OK keeps them and opens
- * those devices.
+ * those devices; when they do not open, a message says why.
  */
 public class TGAudioSettingsDialog {
 
@@ -104,5 +106,6 @@ public class TGAudioSettingsDialog {
 		config.save();
 		this.dialog.dispose();
 		TGAudioPlugin.open(this.context, settings);
+		Optional.ofNullable(this.audio.getProblem()).ifPresent(problem -> TGMessageDialogUtil.errorMessage(this.context, TGWindow.getInstance(this.context).getWindow(), this.audio.describe()));
 	}
 }

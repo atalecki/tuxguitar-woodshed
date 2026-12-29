@@ -125,6 +125,16 @@ JNIEXPORT jstring JNICALL Java_app_tuxguitar_audio_device_TGPortAudio_nHostApiNa
 	return env->NewStringUTF(info == nullptr ? "" : info->name);
 }
 
+JNIEXPORT jint JNICALL Java_app_tuxguitar_audio_device_TGPortAudio_nHostApiDefaultInput(JNIEnv*, jclass, jint index) {
+	const PaHostApiInfo* info = Pa_GetHostApiInfo(index);
+	return (info == nullptr ? paNoDevice : info->defaultInputDevice);
+}
+
+JNIEXPORT jint JNICALL Java_app_tuxguitar_audio_device_TGPortAudio_nHostApiDefaultOutput(JNIEnv*, jclass, jint index) {
+	const PaHostApiInfo* info = Pa_GetHostApiInfo(index);
+	return (info == nullptr ? paNoDevice : info->defaultOutputDevice);
+}
+
 JNIEXPORT jint JNICALL Java_app_tuxguitar_audio_device_TGPortAudio_nDeviceCount(JNIEnv*, jclass) {
 	return Pa_GetDeviceCount();
 }

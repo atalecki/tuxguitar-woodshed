@@ -21,5 +21,10 @@ public interface TGAudioBackend {
 
 	int getDefaultOutput();
 
+	// the host API's own default devices; none without such a device, or without such a host API
+	int getDefaultInput(String hostApi);
+
+	int getDefaultOutput(String hostApi);
+
 	TGAudioStream open(int inputDevice, int inputChannels, int outputDevice, int outputChannels, double sampleRate, int frames, TGAudioCallback callback) throws TGAudioDeviceException;
 }

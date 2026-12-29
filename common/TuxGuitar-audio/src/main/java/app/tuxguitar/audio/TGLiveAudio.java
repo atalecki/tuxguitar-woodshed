@@ -50,6 +50,9 @@ public final class TGLiveAudio implements TGSynthOutput {
 	// input and output latency in frames), or none ({0} why)
 	private static final String OPEN = "audio.device.open";
 	private static final String NONE = "audio.device.none";
+	// why the devices did not open: {0} the reason, {1} and {2} the input and the output device; or no output was found
+	private static final String REFUSED = "audio.device.refused";
+	private static final String NO_OUTPUT = "audio.device.no-output";
 
 	private final TGContext context;
 	private TGAudioBackend backend;
@@ -209,7 +212,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 		}
 		int input = settings.chooseInput(backend);
 		int output = settings.chooseOutput(backend);
-		this.device = TGLiveDevice.open(backend, input, settings.countInputChannels(backend, input), output, TGAudioBuffer.SAMPLE_RATE);
+		this.device = open(backend, input, settings.countInputChannels(backend, input), output);
 		this.output = named(backend, output);
 		this.inputName = named(backend, input);
 		this.input = TGLiveInput.install(this.context, this.device);
@@ -218,6 +221,18 @@ public final class TGLiveAudio implements TGSynthOutput {
 		LOG.info("audio devices opened: input " + named(backend, input) + ", " + this.device.getInputChannels() + " channels; output "
 				+ this.output + "; " + this.device.getSampleRate() + " Hz, blocks of " + this.device.getBlock() + " frames, latency in "
 				+ this.device.getInputLatency() + " out " + this.device.getOutputLatency() + " frames");
+	}
+
+	// the devices open, or refused with a problem that names them
+	private static TGLiveDevice open(TGAudioBackend backend, int input, int inputChannels, int output) throws TGAudioDeviceException {
+		if (output == TGAudioBackend.NONE) {
+			throw new TGAudioDeviceException(TGMessagesManager.getProperty(NO_OUTPUT));
+		}
+		try {
+			return TGLiveDevice.open(backend, input, inputChannels, output, TGAudioBuffer.SAMPLE_RATE);
+		} catch (TGAudioDeviceException e) {
+			throw new TGAudioDeviceException(TGMessagesManager.getProperty(REFUSED, new Object[] {e.getMessage(), named(backend, input), named(backend, output)}));
+		}
 	}
 
 	// the backend's device "<name> (<host API>)"; "none" for an index that is no device (no default input, say)

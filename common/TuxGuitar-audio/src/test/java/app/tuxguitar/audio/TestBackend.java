@@ -89,6 +89,20 @@ public final class TestBackend implements TGAudioBackend {
 		return this.defaultOutput;
 	}
 
+	// the default device when it is the host API's; else the host API's first, whatever it has, as PortAudio says for ASIO
+	public int getDefaultInput(String hostApi) {
+		return this.defaultOf(hostApi, this.defaultInput);
+	}
+
+	public int getDefaultOutput(String hostApi) {
+		return this.defaultOf(hostApi, this.defaultOutput);
+	}
+
+	private int defaultOf(String hostApi, int preferred) {
+		List<Integer> own = this.devices.stream().filter(device -> device.getHostApi().equals(hostApi)).map(TGAudioDeviceInfo::getIndex).collect(Collectors.toList());
+		return (own.contains(preferred) ? preferred : own.stream().findFirst().orElse(NONE));
+	}
+
 	// an output device it does not list does not open
 	public TGAudioStream open(int inputDevice, int inputChannels, int outputDevice, int outputChannels, double sampleRate, int frames, TGAudioCallback callback) throws TGAudioDeviceException {
 		if (outputDevice < 0 || outputDevice >= this.devices.size()) {

@@ -255,10 +255,17 @@ class TestLiveAudio {
 	@Test
 	void withoutADeviceTheSynthesizerPlaysThroughItsOwnOutputAndTheProblemIsSaid() {
 		this.backend.list(0, 5, new TGAudioDeviceInfo(0, "Mic", "MME", 2, 0, 44100));
-		this.open(settings("", "", 2, 0));
+		String problem = this.problemOf(settings("", "", 2, 0));
 		openPort();
-		assertEquals("[played] no output device 5", this.own + " " + this.audio.getProblem());
+		assertEquals("[played] no output device 5: input Mic (MME), output none", this.own + " " + problem);
 		assertNull(this.session.getDevice());
+	}
+
+	// the backend's default output is another host API's: it is not opened instead
+	@Test
+	void aHostApiWithoutAnOutputDeviceOpensNoneAndSaysSo() {
+		assertEquals("no output device was found", this.problemOf(settings("MME", "", 2, 0)));
+		assertNull(this.backend.getStream());
 	}
 
 	// no native library, so no device: Record is refused with an armed track and the synthesizer's port open, and
@@ -293,6 +300,14 @@ class TestLiveAudio {
 		assertFalse(first.isRunning(), "the first device still runs");
 		assertEquals("1 x2 to 1 at 44100 512 []", this.backend.getStream().getOpened() + " " + this.rendered + " " + this.own);
 		assertTrue(this.problemIsNone());
+	}
+
+	// why the devices chosen did not open, as an English user reads it
+	private String problemOf(TGAudioSettings settings) {
+		return TuxGuitarMessages.english(() -> {
+			this.open(settings);
+			return this.audio.getProblem();
+		});
 	}
 
 	private boolean problemIsNone() {
@@ -383,7 +398,7 @@ class TestLiveAudio {
 	@Test
 	void devicesThatDoNotOpenAreLoggedWithWhy() {
 		this.backend.list(0, 5, new TGAudioDeviceInfo(0, "Mic", "MME", 2, 0, 44100));
-		assertEquals(Arrays.asList("WARN audio devices did not open: no output device 5"), logged(() -> this.open(settings("", "", 2, 0))));
+		assertEquals(Arrays.asList("WARN audio devices did not open: no output device 5: input Mic (MME), output none"), logged(() -> this.problemOf(settings("", "", 2, 0))));
 	}
 
 	@Test
@@ -392,11 +407,11 @@ class TestLiveAudio {
 		List<String> live = logged(this::openPort);
 		this.player.closeOutputPort();
 		this.backend.list(0, 5, new TGAudioDeviceInfo(0, "Mic", "MME", 2, 0, 44100));
-		this.open(settings("", "", 2, 0));
+		this.problemOf(settings("", "", 2, 0));
 		List<String> own = logged(this::openPort);
 
 		assertEquals(Arrays.asList("INFO the TuxGuitar Synthesizer plays through Interface (ASIO) at 44100 Hz"), live);
-		assertEquals(Arrays.asList("INFO the TuxGuitar Synthesizer plays through its own output (Java Sound on the desktop): no output device 5"), own);
+		assertEquals(Arrays.asList("INFO the TuxGuitar Synthesizer plays through its own output (Java Sound on the desktop): no output device 5: input Mic (MME), output none"), own);
 	}
 
 	@Test

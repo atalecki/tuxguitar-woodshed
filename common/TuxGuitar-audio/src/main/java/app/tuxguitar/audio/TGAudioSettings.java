@@ -1,6 +1,7 @@
 package app.tuxguitar.audio;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -11,7 +12,7 @@ import app.tuxguitar.util.configuration.TGConfigManager;
 
 /**
  * TuxGuitar's choice of audio devices, kept in its configuration: the host API, the input and the output device by name
- * (none named: the backend's default ones), how many input channels to open from channel 1, and the recording offset
+ * (none named: the host API's default ones, the backend's when no host API is named), how many input channels to open from channel 1, and the recording offset
  * (samples added to the input latency the device reports, for drivers that report it wrong).
  */
 public final class TGAudioSettings {
@@ -22,6 +23,8 @@ public final class TGAudioSettings {
 	public static final String INPUT_CHANNELS = "audio.input-channels";
 	public static final String RECORDING_OFFSET = "audio.recording-offset";
 
+	// the host API that opens one device for input and output both
+	private static final String ONE_DEVICE = "ASIO";
 	private static final int DEFAULT_INPUT_CHANNELS = 2;
 	private static final Predicate<TGAudioDeviceInfo> INPUTS = device -> device.getInputs() > 0;
 	private static final Predicate<TGAudioDeviceInfo> OUTPUTS = device -> device.getOutputs() > 0;
@@ -73,18 +76,34 @@ public final class TGAudioSettings {
 		return this.recordingOffset;
 	}
 
-	// the output device: the one of that name on the host API that has outputs, else the backend's default output
+	// the output device: the one of that name on the host API that has outputs, else on ASIO the input device named if it
+	// has outputs, else the default output
 	public int chooseOutput(TGAudioBackend backend) {
-		return this.choose(backend, this.output, OUTPUTS, backend.getDefaultOutput());
+		return this.find(backend, OUTPUTS, device -> device.getName().equals(this.output))
+			.or(() -> this.find(backend, OUTPUTS, device -> this.isOneDevice() && device.getName().equals(this.input)))
+			.orElseGet(() -> this.hostApi.isEmpty() ? backend.getDefaultOutput() : this.ownDefault(backend, OUTPUTS, backend.getDefaultOutput(this.hostApi)));
 	}
 
-	// the input device: the one of that name on the host API that has inputs, else the backend's default input
+	// the input device: the one of that name on the host API that has inputs, else on ASIO the output device chosen if it
+	// has inputs, else the default input
 	public int chooseInput(TGAudioBackend backend) {
-		return this.choose(backend, this.input, INPUTS, backend.getDefaultInput());
+		int output = this.chooseOutput(backend);
+		return this.find(backend, INPUTS, device -> device.getName().equals(this.input))
+			.or(() -> this.find(backend, INPUTS, device -> this.isOneDevice() && device.getIndex() == output))
+			.orElseGet(() -> this.hostApi.isEmpty() ? backend.getDefaultInput() : this.ownDefault(backend, INPUTS, backend.getDefaultInput(this.hostApi)));
 	}
 
-	private int choose(TGAudioBackend backend, String name, Predicate<TGAudioDeviceInfo> serves, int otherwise) {
-		return serving(backend, this.hostApi, serves).filter(device -> device.getName().equals(name)).mapToInt(TGAudioDeviceInfo::getIndex).findFirst().orElse(otherwise);
+	// the host API's default device, else (ASIO names its first device, even one that cannot serve) its first that serves
+	private int ownDefault(TGAudioBackend backend, Predicate<TGAudioDeviceInfo> serves, int preferred) {
+		return this.find(backend, serves, device -> device.getIndex() == preferred).or(() -> this.find(backend, serves, device -> true)).orElse(TGAudioBackend.NONE);
+	}
+
+	private boolean isOneDevice() {
+		return this.hostApi.equals(ONE_DEVICE);
+	}
+
+	private Optional<Integer> find(TGAudioBackend backend, Predicate<TGAudioDeviceInfo> serves, Predicate<TGAudioDeviceInfo> wanted) {
+		return serving(backend, this.hostApi, serves).filter(wanted).map(TGAudioDeviceInfo::getIndex).findFirst();
 	}
 
 	// the devices of the host API that have inputs, in the backend's order
