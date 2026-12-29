@@ -170,29 +170,27 @@ class TestRecordStart {
 		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
-	@Test
-	void theInputChosenIsNotAskedAgainInAnotherSong() {
+	// recorded from the input answered; then the song is as another one without an audio track
+	private void recordFrom(int input) {
 		this.press();
-		this.answer.accept(2);
+		this.answer.accept(input);
 		this.finish();
 		this.fixture.songManager.removeTrack(this.fixture.song, this.fixture.song.getTrack(1));
 		this.log.clear();
+	}
+
+	@Test
+	void theInputChosenIsNotAskedAgainInAnotherSong() {
+		this.recordFrom(2);
 		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}
 
 	// back on the first device after choosing on another
 	@Test
 	void eachDevicesInputIsAskedOnce() {
-		this.press();
-		this.answer.accept(2);
-		this.finish();
-		this.fixture.songManager.removeTrack(this.fixture.song, this.fixture.song.getTrack(1));
+		this.recordFrom(2);
 		this.device = "Headset";
-		this.press();
-		this.answer.accept(1);
-		this.finish();
-		this.fixture.songManager.removeTrack(this.fixture.song, this.fixture.song.getTrack(1));
-		this.log.clear();
+		this.recordFrom(1);
 		this.device = "Scarlett";
 		assertEquals("records from 960 on 2:2, shows take 1 of 2, scores 2 from 1 | 2 tracks", this.press());
 	}

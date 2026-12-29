@@ -162,6 +162,13 @@ class TestRecordingOffsets {
 			named("WASAPI", "", "Speakers"), named("", "Mic", "Speakers"), named("ASIO", "Pedal", ""), named("ASIO", "", "Pedal"), named("ASIO", "", "")));
 	}
 
+	// the first the backend lists
+	@Test
+	void aDeviceMayBeTheFirstListed() {
+		TGAudioBackend first = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(0, 0, new TGAudioDeviceInfo(0, "Interface", "ASIO", 2, 2, 44100));
+		assertEquals("Interface", new TGAudioSettings("ASIO", "", "", 2).chooseDevices(first).map(TGAudioDevices::getOutput).orElse("none"));
+	}
+
 	// the backend's defaults; a host API without an input; one without devices
 	@Test
 	void defaultsAreTheDevicesTheyAre() {

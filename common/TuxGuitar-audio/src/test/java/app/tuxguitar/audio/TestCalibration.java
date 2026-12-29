@@ -152,6 +152,36 @@ class TestCalibration {
 		assertEquals("true [nothing: the audio device stopped, " + FOUND + "]", held + " " + this.told);
 	}
 
+	// each measure opens it once, for its second half
+	@Test
+	void aDeviceThatDidNotStallIsNotOpenedAnewToMeasureAgain() {
+		this.measured(count -> { });
+		int openings = this.rig.getBackend().countOpenings();
+		this.measure(count -> { });
+		this.runThreads();
+		assertEquals(1, this.rig.getBackend().countOpenings() - openings);
+	}
+
+	// how takes were landing and whether the delay changed, with the cable so late at first and once opened again
+	private String said(int first, int again) {
+		List<String> said = new ArrayList<String>();
+		this.late = first;
+		this.calibration.begin();
+		this.calibration.measure(count -> this.late = (count == 8 ? again : this.late), finding -> said.addAll(finding.say().subList(1, 3)));
+		this.runThreads();
+		this.calibration.use();
+		this.calibration.end(() -> { });
+		return String.join(" ", said).replaceAll(", so takes.*", "");
+	}
+
+	// 900 samples are reported, 22 are 0.5 ms; takes land as the offset used last has them. 1 ms (44 samples) apart is steady
+	@Test
+	void howTakesWereLandingAndWhetherTheDelayChangedIsSaid() {
+		String steady = " The delay stayed the same when the audio device was opened again.";
+		assertEquals("Your takes were landing 0.5 ms late." + steady + "\nYour takes already land in time." + steady + "\nYour takes were landing 2.3 ms early." + steady + "\nYour takes already land in time." + steady
+			+ "\nYour takes already land in time. The delay changed by 1.0 ms when the audio device was opened again", TuxGuitarMessages.english(() -> String.join("\n", this.said(922, 922), this.said(922, 922), this.said(822, 822), this.said(800, 844), this.said(800, 846))));
+	}
+
 	// it is told that nothing was found, may measure again, and once ended gives the device back
 	@Test
 	void aMeasureThatFailsUnexpectedlyEndsAllTheSame() {

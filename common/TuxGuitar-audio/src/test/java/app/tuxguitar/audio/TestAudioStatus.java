@@ -1,6 +1,7 @@
 package app.tuxguitar.audio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.stream.Collectors;
 
@@ -61,6 +62,11 @@ class TestAudioStatus {
 		String idle = status();
 		practising();
 		assertEquals("audio.status.no-device record / audio.status.no-device", idle + " / " + status());
+	}
+
+	@Test
+	void withoutADeviceThereIsNothingToCalibrate() {
+		assertFalse(TGAudioStatus.of(this.fixture.context).needsCalibration());
 	}
 
 	@Test
