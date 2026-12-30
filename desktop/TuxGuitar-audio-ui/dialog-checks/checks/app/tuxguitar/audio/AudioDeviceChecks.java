@@ -184,7 +184,7 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 		this.checkTyped("without Use, a number typed in stays", OptionalInt.of(273), 300, this.measure(100).andThen(this.press("Cancel")), 300);
 	}
 
-	// an input only the guitar reaches: the way chosen shows its own steps and starts anew, and is offered first next time
+	// an input only the guitar reaches: the way chosen shows its own steps and starts anew, and once used is offered first
 	private void checkPlayAlong() {
 		this.check("playing along is chosen, measured and used", "true false, 273 shown, Test|A|A|2, open 0 x2 to 0, offset 273 in use 273", () -> {
 			Shell dialog = this.open(A, OptionalInt.empty());
@@ -198,14 +198,17 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 			});
 			return said + ", " + state;
 		});
-		this.check("the way used last is offered first, and the other forgets what was found", ECHO + " / " + PLAY_ALONG + ", true false " + ECHO + " false", () -> {
+		this.check("the way used last is offered first, and the other forgets what was found", ECHO + " / " + ECHO + " / " + PLAY_ALONG + ", true false " + ECHO + " false", () -> {
 			StringBuilder seen = new StringBuilder();
-			this.calibrate(this.open(A, OptionalInt.empty()), calibration -> {
-				seen.append(this.driver.chosen(calibration)).append(" / ");
-				this.driver.choose(calibration, PLAY_ALONG);
-				this.measure(100).andThen(this.press("Cancel")).accept(calibration);
-			});
-			this.calibrate(this.driver.await(SETTINGS), calibration -> {
+			Shell dialog = this.open(A, OptionalInt.empty());
+			for (String leave : new String[] {"Cancel", "Use"}) {
+				this.calibrate(dialog, calibration -> {
+					seen.append(this.driver.chosen(calibration)).append(" / ");
+					this.driver.choose(calibration, PLAY_ALONG);
+					this.measure(100).andThen(this.press(leave)).accept(calibration);
+				});
+			}
+			this.calibrate(dialog, calibration -> {
 				seen.append(this.driver.chosen(calibration)).append(", ");
 				this.measure(100).accept(calibration);
 				seen.append(this.driver.isEnabled(calibration, "Use"));

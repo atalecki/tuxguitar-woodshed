@@ -17,13 +17,14 @@ public final class Strummer implements TGAudioDevice {
 	// one more than asked for: who plays along does not stop at once
 	private static final int HITS = 17;
 	private static final float[] HIT = hit();
+	// how loud strings ring on
+	private static final float RINGING = 0.1f;
 
 	private final TGAudioDevice played;
 	private final IntSupplier late;
 	private TestBackend backend;
 	private int channel;
 	private double others;
-	private float ringing;
 	private long ringsUntil;
 	private IntFunction<OptionalInt> lateness = click -> OptionalInt.empty();
 	// where the clicks sounded last start, as far as looked
@@ -62,9 +63,8 @@ public final class Strummer implements TGAudioDevice {
 		this.others = gain;
 	}
 
-	// strings still sounding on every input channel, that loud up to that frame of the device's clock
-	void ringOn(float level, long until) {
-		this.ringing = level;
+	// strings still sounding on every input channel, up to that frame of the device's clock
+	void ringOn(long until) {
 		this.ringsUntil = until;
 	}
 
@@ -75,7 +75,7 @@ public final class Strummer implements TGAudioDevice {
 	public float[] capture(int inputChannel, long from, int count) {
 		float[] samples = this.played.capture(inputChannel, from, count);
 		for (int i = 0; i < count && from + i < this.ringsUntil; i++) {
-			samples[i] += this.ringing;
+			samples[i] += RINGING;
 		}
 		this.look(from + count);
 		for (int click = 0; click < HITS; click++) {

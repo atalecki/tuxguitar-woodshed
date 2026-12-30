@@ -18,11 +18,11 @@ import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
- * Calibration: the recording offset of the audio devices open, measured by clicks heard back on an
- * input, or by the player hitting the strings along with them (TGCalibrationWay). From begin to
- * end it has the audio device to itself: the TuxGuitar Synthesizer sounds nothing, a monitored input included, so a
- * cable from the output to the input cannot howl, and nothing starts to play or record (TGCalibrationVeto). Each measure
- * of the clicks' echo plays them, opens the device again and plays them again; nothing is kept until it is used. One per context.
+ * Calibration: the recording offset of the audio devices open, measured by clicks heard back on an input, or by the
+ * player hitting the strings along with them (TGCalibrationWay). From begin to end it has the audio device to itself:
+ * the TuxGuitar Synthesizer sounds nothing, a monitored input included, so a cable from the output to the input cannot
+ * howl, and nothing starts to play or record (TGCalibrationVeto). Each measure of the clicks' echo plays them, opens the
+ * device again and plays them again; nothing is kept until it is used. One per context.
  */
 public final class TGCalibration {
 
@@ -37,8 +37,6 @@ public final class TGCalibration {
 	}
 
 	private static final TGLog LOG = TGLog.get(TGCalibration.class);
-	// how many clicks, or hits, a measure that hears them all hears
-	public static final int CLICKS = 2 * TGCalibrationRun.CLICKS;
 	private static final long STALL_MILLISECONDS = 1000;
 
 	private static final long LOOK_NANOSECONDS = 5_000_000;
@@ -148,14 +146,14 @@ public final class TGCalibration {
 		int[] count = {0};
 		try {
 			Runnable counting = () -> heard.accept(++count[0]);
-			return (way == TGCalibrationWay.PLAY_ALONG ? this.findPlayingAlong(counting) : this.findCounting(counting));
+			return (way == TGCalibrationWay.PLAY_ALONG ? this.findPlayingAlong(counting) : this.findEcho(counting));
 		} catch (TGCalibrationStopped e) {
 			return TGCalibrationFinding.nothing(Problem.DEVICE_STOPPED);
 		}
 	}
 
-	private TGCalibrationFinding findCounting(Runnable heard) throws TGCalibrationStopped {
-		TGCalibrationRun first = this.run(this.takeOpen());
+	private TGCalibrationFinding findEcho(Runnable heard) throws TGCalibrationStopped {
+		TGEchoRun first = this.run(this.takeOpen());
 		OptionalInt channel = first.findChannel();
 		if (!channel.isPresent()) {
 			return TGCalibrationFinding.nothing(Problem.NOT_HEARD);
@@ -164,7 +162,7 @@ public final class TGCalibration {
 		if (!first.getOffset().isPresent()) {
 			return TGCalibrationFinding.nothing(first.getProblem());
 		}
-		TGCalibrationRun again = this.run(this.takeAgain());
+		TGEchoRun again = this.run(this.takeAgain());
 		again.setLevel(first.getLevel());
 		again.count(channel.getAsInt(), heard);
 		return again.getOffset().map(offset -> TGCalibrationFinding.of(channel.getAsInt(), first, again, this.getOffsetBefore())).orElseGet(() -> TGCalibrationFinding.nothing(again.getProblem()));
@@ -201,8 +199,8 @@ public final class TGCalibration {
 	}
 
 	// on the device, once it is silent
-	private TGCalibrationRun run(TGCalibrationDevice device) throws TGCalibrationStopped {
-		TGCalibrationRun run = new TGCalibrationRun(device);
+	private TGEchoRun run(TGCalibrationDevice device) throws TGCalibrationStopped {
+		TGEchoRun run = new TGEchoRun(device);
 		run.settle();
 		return run;
 	}

@@ -17,10 +17,10 @@ final class TGCalibrationWays {
 	}
 
 	TGCalibrationWay get(TGAudioDevices devices) {
-		return TGCalibrationWay.fromKept(TGAudioConfig.read(this.context).getStringValue(KEY + devices.toKey()));
+		return TGCalibrationWay.ofKey(TGAudioConfig.read(this.context).getStringValue(KEY + devices.toKey()));
 	}
 
 	void set(TGAudioDevices devices, TGCalibrationWay way) {
-		TGAudioConfig.keep(this.context, config -> config.setValue(KEY + devices.toKey(), way.toKept()));
+		TGAudioConfig.keep(this.context, config -> config.setValue(KEY + devices.toKey(), way.getKey()));
 	}
 }

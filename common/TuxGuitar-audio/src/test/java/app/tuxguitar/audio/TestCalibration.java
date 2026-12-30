@@ -235,7 +235,7 @@ class TestCalibration {
 	// for the first second, as the hand goes from the strings to the mouse and back
 	@Test
 	void stringsThatStillRingAsItStartsDoNotHideTheHits() {
-		this.strummer.ringOn(0.1f, this.rig.getBackend().getStream().countPlayed() + 44100);
+		this.strummer.ringOn(this.rig.getBackend().getStream().countPlayed() + 44100);
 		assertEquals("16 told, " + HITS_FOUND, this.hitting(click -> OptionalInt.of(0)));
 	}
 

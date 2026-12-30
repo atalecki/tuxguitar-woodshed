@@ -265,7 +265,7 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `plugins/sound_chain_levels` | the Sound Chain panel's level meters: after each element, Track out (after Volume and Balance), Master; the clip lamps; measured only while the panel shows them |
 | `plugins/track_panel_editor` | the Track panel's editor area after a song is opened: no editor (and no error message) for a track playing a MIDI instrument, the same plugin's editor shown again |
 | `sync/keeping_audio_in_sync` | plugin delay compensation, latency, loops, Percentage of Tempo, tails |
-| `sync/calibrating_the_recording_offset` | calibration: a recording offset per combination of audio devices, measured by clicks heard back on an input; when it can be trusted, using it, the offer at the first Record and in the Recording window (implemented: `TGCalibration`, one per context, measures on a thread of its own by `TGCalibrationRun`, its clicks played by a `TGCalibrationPlayer` that takes over the live device's output, one per opening of it, and says what it found as a `TGCalibrationFinding`; `TGCalibrationRefusal` says why it cannot start, `TGCalibrationVeto` refuses what would play meanwhile; the offsets are kept by `TGRecordingOffsets`; `TGLiveAudio.needsCalibration` says when to offer it) |
+| `sync/calibrating_the_recording_offset` | calibration: a recording offset per combination of audio devices, measured by clicks heard back on an input, or by playing along with them; when it can be trusted, using it, the offer at the first Record and in the Recording window (implemented: `TGCalibration`, one per context, measures on a thread of its own by `TGEchoRun` or `TGPlayAlongRun` (`TGCalibrationWay`, kept for the devices by `TGCalibrationWays` once its offset is used), its clicks played by a `TGCalibrationPlayer` that takes over the live device's output, one per opening of it, and says what it found as a `TGCalibrationFinding`; `TGCalibrationRefusal` says why it cannot start, `TGCalibrationVeto` refuses what would play meanwhile; the offsets are kept by `TGRecordingOffsets`; `TGLiveAudio.needsCalibration` says when to offer it) |
 | `saving/saving_audio_and_plugins` | saving and reopening; file format versions; other file formats |
 | `export/exporting_audio` | exporting audio |
 | `practice/interleaved_practice` | interleaved practice: measures, lines, pages or beats (each with its joint) in random turns, Count In per turn, difficulty flags, blocks of so many units in a row (implemented: choosing, flags, playing offline and live; the interval clock offline and live; beats with their joint offline and live; blocks, but for the desktop's field) |
@@ -592,7 +592,8 @@ These features change how TuxGuitar works today. They are requirements, not side
 - **Recording offset**: a setting, in samples, added to the input latency the audio device reports, because drivers
   sometimes report it wrong. Calibration gives each combination of host API, input and output device its own.
 - **Calibration**: measuring the recording offset: clicks played through the audio device are heard back on an
-  input, and the offset is how much longer they took than the latencies the device reports. The offset set before plays
+  input, and the offset is how much longer they took than the latencies the device reports; or, when only the guitar reaches the input, the player hits the
+  strings on each click, and it is how much later the hits arrive. The offset set before plays
   no part in it.
 
 ### Sync

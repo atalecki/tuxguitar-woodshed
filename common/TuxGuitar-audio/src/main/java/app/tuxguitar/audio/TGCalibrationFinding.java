@@ -10,7 +10,8 @@ import app.tuxguitar.util.TGMessagesManager;
 
 /**
  * What a calibration found: a recording offset, with how takes were landing before it and whether the audio device's
- * delay stayed the same when it was opened again, or how even the player's hits were; or nothing, and why. It says so in TuxGuitar's language.
+ * delay stayed the same when it was opened again, or how even the player's hits were; or nothing, and why. It says so in
+ * TuxGuitar's language.
  */
 public abstract class TGCalibrationFinding {
 
@@ -46,16 +47,16 @@ public abstract class TGCalibrationFinding {
 	}
 
 	// on the channel, of the offsets both openings of the device ask for: the middle; before: the offset takes had
-	static TGCalibrationFinding of(int channel, TGCalibrationRun first, TGCalibrationRun again, int before) {
+	static TGCalibrationFinding of(int channel, TGEchoRun first, TGEchoRun again, int before) {
 		int one = first.getOffset().get();
 		int other = again.getOffset().get();
 		int offset = (int) Math.round((one + other) / 2.0);
-		return new Echoed(channel, first.countHeard() + again.countHeard(), offset, offset - before, Math.abs(other - one), first.getSampleRate());
+		return new Echoed(new Heard(channel, first.countHeard() + again.countHeard(), first.getSampleRate()), offset, offset - before, Math.abs(other - one));
 	}
 
-	// by so many of the player's hits heard on the channel, half of them within so many samples of the offset
-	static TGCalibrationFinding played(int channel, int heard, int offset, int before, int within, int sampleRate) {
-		return new Played(channel, heard, offset, offset - before, within, sampleRate);
+	// by the player's hits heard, half of them within so many samples of the offset
+	static TGCalibrationFinding played(Heard heard, int offset, int before, int within) {
+		return new Played(heard, offset, offset - before, within);
 	}
 
 	public final boolean isFound() {
@@ -73,6 +74,28 @@ public abstract class TGCalibrationFinding {
 
 	private static String say(String message, Object... values) {
 		return TGMessagesManager.getProperty(message, values);
+	}
+
+	/** The clicks or hits heard: on which input channel, how many, and at which sample rate. */
+	static final class Heard {
+		private final int channel;
+		private final int count;
+		private final int sampleRate;
+
+		Heard(int channel, int count, int sampleRate) {
+			this.channel = channel;
+			this.count = count;
+			this.sampleRate = sampleRate;
+		}
+
+		// {0} of {1} on channel {2}
+		private String say(String message, TGCalibrationWay way) {
+			return TGCalibrationFinding.say(message, this.count, way.getClicks(), this.channel);
+		}
+
+		private double milliseconds(int samples) {
+			return 1000.0 * samples / this.sampleRate;
+		}
 	}
 
 	/** Nothing, and why. */
@@ -106,22 +129,15 @@ public abstract class TGCalibrationFinding {
 		// milliseconds
 		private static final double IN_TIME = 0.05;
 
-		// "clicks" or "hits", as the log reads it
-		private final String what;
-		private final int heard;
-		private final int channel;
+		private final Heard heard;
 		private final int offset;
 		// samples: how much later than now takes were landing
 		private final int late;
-		private final int sampleRate;
 
-		Offset(String what, int heard, int channel, int offset, int late, int sampleRate) {
-			this.what = what;
+		Offset(Heard heard, int offset, int late) {
 			this.heard = heard;
-			this.channel = channel;
 			this.offset = offset;
 			this.late = late;
-			this.sampleRate = sampleRate;
 		}
 
 		public final OptionalInt getRecordingOffset() {
@@ -133,10 +149,10 @@ public abstract class TGCalibrationFinding {
 		}
 
 		public final List<String> say() {
-			return Arrays.asList(this.sayHeard(this.heard, this.channel), sayLanding(this.milliseconds(this.late)), this.sayHowSure());
+			return Arrays.asList(this.sayHeard(this.heard), sayLanding(this.milliseconds(this.late)), this.sayHowSure());
 		}
 
-		abstract String sayHeard(int heard, int channel);
+		abstract String sayHeard(Heard heard);
 
 		// how far to trust it
 		abstract String sayHowSure();
@@ -153,12 +169,12 @@ public abstract class TGCalibrationFinding {
 		}
 
 		final double milliseconds(int samples) {
-			return 1000.0 * samples / this.sampleRate;
+			return this.heard.milliseconds(samples);
 		}
 
-		// as the log reads it
-		public String toString() {
-			return "a recording offset of " + this.offset + " samples, " + this.heard + " " + this.what + " heard on input " + this.channel;
+		// as the log reads it; heard: "clicks" or "hits"
+		final String describe(String heard) {
+			return "a recording offset of " + this.offset + " samples, " + this.heard.count + " " + heard + " heard on input " + this.heard.channel;
 		}
 	}
 
@@ -167,23 +183,23 @@ public abstract class TGCalibrationFinding {
 		// samples: how far apart the two openings' delays were
 		private final int change;
 
-		Echoed(int channel, int heard, int offset, int late, int change, int sampleRate) {
-			super("clicks", heard, channel, offset, late, sampleRate);
+		Echoed(Heard heard, int offset, int late, int change) {
+			super(heard, offset, late);
 			this.change = change;
 		}
 
-		String sayHeard(int heard, int channel) {
-			return TGCalibrationFinding.say("audio.calibration.heard", heard, TGCalibration.CLICKS, channel);
+		String sayHeard(Heard heard) {
+			return heard.say("audio.calibration.heard", TGCalibrationWay.ECHO);
 		}
 
 		// whether the device's delay was the same both times it was opened
 		String sayHowSure() {
 			double change = this.milliseconds(this.change);
-			return TGCalibrationFinding.say(change <= 1000 * TGCalibrationRun.SAME ? "audio.calibration.steady" : "audio.calibration.unsteady", number(change));
+			return TGCalibrationFinding.say(change <= 1000 * TGEchoRun.SAME ? "audio.calibration.steady" : "audio.calibration.unsteady", number(change));
 		}
 
 		public String toString() {
-			return super.toString() + ", " + this.change + " samples between openings";
+			return this.describe("clicks") + ", " + this.change + " samples between openings";
 		}
 	}
 
@@ -192,13 +208,13 @@ public abstract class TGCalibrationFinding {
 		// samples
 		private final int within;
 
-		Played(int channel, int heard, int offset, int late, int within, int sampleRate) {
-			super("hits", heard, channel, offset, late, sampleRate);
+		Played(Heard heard, int offset, int late, int within) {
+			super(heard, offset, late);
 			this.within = within;
 		}
 
-		String sayHeard(int heard, int channel) {
-			return TGCalibrationFinding.say("audio.calibration.hits-heard", heard, TGPlayAlongRun.CLICKS, channel);
+		String sayHeard(Heard heard) {
+			return heard.say("audio.calibration.hits-heard", TGCalibrationWay.PLAY_ALONG);
 		}
 
 		String sayHowSure() {
@@ -206,7 +222,7 @@ public abstract class TGCalibrationFinding {
 		}
 
 		public String toString() {
-			return super.toString() + ", half within " + this.within + " samples";
+			return this.describe("hits") + ", half within " + this.within + " samples";
 		}
 	}
 }

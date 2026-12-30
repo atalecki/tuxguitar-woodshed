@@ -95,7 +95,7 @@ public final class Cable implements TGAudioDevice {
 	private boolean isSpoilt(long frame) {
 		this.look(frame);
 		long before = this.clicks.stream().filter(start -> start <= frame).count();
-		return before > 0 && (before - 1) % TGCalibrationRun.CLICKS < this.spoilt;
+		return before > 0 && (before - 1) % TGEchoRun.CLICKS < this.spoilt;
 	}
 
 	private void look(long to) {

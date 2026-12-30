@@ -18,7 +18,7 @@ import app.tuxguitar.audio.TGCalibrationDevice.TGCalibrationStopped;
 final class TGPlayAlongRun {
 
 	// the clicks to hit, after those that give the tempo
-	static final int CLICKS = TGCalibration.CLICKS;
+	static final int CLICKS = 16;
 	private static final int COUNT_IN = 4;
 	// seconds from click to click
 	private static final double BEAT = 0.75;
@@ -27,7 +27,7 @@ final class TGPlayAlongRun {
 	// a hit is so many times louder than the noise (18 dB), and at least so loud (-50 dBFS)
 	private static final double ABOVE_NOISE = 8;
 	private static final double LEAST = 0.00316;
-	// so many hits must be heard, and so many of them be so many seconds from the middle one at most
+	// so many of the hits must be heard, and so many of them be so many seconds from the middle one at most
 	private static final int ENOUGH = 12;
 	private static final int AGREEING = 10;
 	private static final double CLOSE = 0.03;
@@ -99,7 +99,7 @@ final class TGPlayAlongRun {
 		if (hits.mayBeLate()) {
 			return TGCalibrationFinding.nothing(TGCalibrationFinding.Problem.LATE_HITS);
 		}
-		return TGCalibrationFinding.played(hits.channel, hits.offsets.size(), offset, before, middle(off), this.device.getSampleRate());
+		return TGCalibrationFinding.played(new TGCalibrationFinding.Heard(hits.channel, hits.offsets.size(), this.device.getSampleRate()), offset, before, middle(off));
 	}
 
 	// halfway between the two in the middle of an even number

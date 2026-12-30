@@ -26,7 +26,8 @@ import app.tuxguitar.util.TGSynchronizer;
 /**
  * Calibrating the audio devices open (TGCalibration), as a dialog: over a cable or microphone or by playing along,
  * what to do for the way chosen, Measure (Enter; then Measure again), how many clicks or hits were heard so far, what
- * was found in plain words, Use (Enter) once an offset was found, and Cancel. The calibration has the audio device to itself while the dialog is open.
+ * was found in plain words, Use (Enter) once an offset was found, and Cancel. The calibration has the audio device to
+ * itself while the dialog is open.
  */
 final class TGCalibrationDialog {
 
@@ -94,7 +95,7 @@ final class TGCalibrationDialog {
 
 	// the message for that way of calibrating
 	private static String say(String message, TGCalibrationWay way, String... values) {
-		return TuxGuitar.getProperty("audio.calibration." + message + (way == TGCalibrationWay.PLAY_ALONG ? ".play-along" : ".echo"), values);
+		return TuxGuitar.getProperty("audio.calibration." + message + "." + way.getKey(), values);
 	}
 
 	// a button left for another tells its listeners too, and so does the one chosen already
@@ -110,7 +111,7 @@ final class TGCalibrationDialog {
 	private void choose(TGCalibrationWay chosen) {
 		this.way = chosen;
 		this.ways.forEach((way, button) -> button.setSelected(way == chosen));
-		this.instructions.setText(say("instructions", chosen));
+		this.instructions.setText(say("instructions", chosen, String.valueOf(chosen.getClicks())));
 		this.told.setText("");
 		this.measure.setText(TuxGuitar.getProperty("audio.calibration.measure"));
 		this.measure.setDefaultButton();
@@ -150,7 +151,7 @@ final class TGCalibrationDialog {
 	}
 
 	private void count(int heard) {
-		this.tell(say("count", this.way, String.valueOf(heard), String.valueOf(TGCalibration.CLICKS)));
+		this.tell(say("count", this.way, String.valueOf(heard), String.valueOf(this.way.getClicks())));
 	}
 
 	private void found(TGCalibrationFinding finding) {

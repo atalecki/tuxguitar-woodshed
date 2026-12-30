@@ -11,11 +11,11 @@ import java.util.stream.Collectors;
 import app.tuxguitar.audio.TGCalibrationDevice.TGCalibrationStopped;
 
 /**
- * One opening of the audio device measured: clicks played one at a time, each listened for on the input channels until
+ * One opening of the audio device measured by the clicks' echo: clicks played one at a time, each listened for on the input channels until
  * it is heard, or for a second. How long each took is counted in frames from where the output's clock played it to where
  * the input's delivered it: the device's real round trip.
  */
-final class TGCalibrationRun {
+final class TGEchoRun {
 
 	static final int CLICKS = 8;
 	// how loud a click is at first, by how much it gets louder, and at most (dBFS)
@@ -42,7 +42,7 @@ final class TGCalibrationRun {
 	// frames each click counted took, of those heard
 	private final List<Integer> delays = new ArrayList<Integer>();
 
-	TGCalibrationRun(TGCalibrationDevice device) {
+	TGEchoRun(TGCalibrationDevice device) {
 		this.device = device;
 		this.click = new TGCalibrationClick(device.getSampleRate());
 	}
