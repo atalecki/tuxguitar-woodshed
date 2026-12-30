@@ -94,8 +94,12 @@ class TestStatusHint {
 	@Test
 	void aDeviceWithoutAnInputIsToldUntilItHasOne() {
 		this.conditions = new TGRecordConditions(null, true, true, OptionalInt.of(0), Optional.empty());
-		assertEquals("Choose an input device to record from | Woodshed Guitar is still loading Clean.nam",
-			this.refusedThen(TGRecordRefusal.NO_INPUT, new TGRecordConditions(null, true, true, OptionalInt.of(2), Optional.empty())));
+		assertEquals("Choose an input device to record from | Woodshed Guitar is still loading Clean.nam", this.refusedThenWithInputs(TGRecordRefusal.NO_INPUT, true));
+	}
+
+	// then on a device with inputs, the TuxGuitar Synthesizer the MIDI Port or not
+	private String refusedThenWithInputs(TGRecordRefusal refusal, boolean synthesizerPort) {
+		return this.refusedThen(refusal, new TGRecordConditions(null, true, synthesizerPort, OptionalInt.of(2), Optional.empty()));
 	}
 
 	// another input stands in for the one kept, or none does: either way it is named, until it is found
@@ -106,14 +110,14 @@ class TestStatusHint {
 		this.conditions = new TGRecordConditions(null, true, true, OptionalInt.of(2), Optional.of("Spark"));
 		TGRecordRefusal standIn = TGRecordRefusal.of(this.conditions);
 		assertEquals("INPUT_MISSING INPUT_MISSING: Spark was not found: connect it, or choose another input in Tools > Audio Device | Woodshed Guitar is still loading Clean.nam",
-			without.name() + " " + standIn.name() + ": " + this.refusedThen(standIn, new TGRecordConditions(null, true, true, OptionalInt.of(2), Optional.empty())));
+			without.name() + " " + standIn.name() + ": " + this.refusedThenWithInputs(standIn, true));
 	}
 
 	// while its cause holds, though another no longer does
 	@Test
 	void aRefusalWhoseCauseHoldsIsToldOn() {
 		assertEquals("Choose the TuxGuitar Synthesizer as the MIDI Port to record | Choose the TuxGuitar Synthesizer as the MIDI Port to record",
-			this.refusedThen(TGRecordRefusal.MIDI_PORT, new TGRecordConditions(null, true, false, OptionalInt.of(2), Optional.empty())));
+			this.refusedThenWithInputs(TGRecordRefusal.MIDI_PORT, false));
 	}
 
 	// a default instrument that did not play is told before the loading hint, a refusal before both
