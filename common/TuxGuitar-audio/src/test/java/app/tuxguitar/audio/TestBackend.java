@@ -28,6 +28,10 @@ public final class TestBackend implements TGAudioBackend {
 	private int defaultOutput;
 	private Stream stream;
 	private int openings;
+	// what is connected since it listed its devices last
+	private Runnable connected = () -> {
+	};
+	private boolean broken;
 
 	public TestBackend(TGAudioDevice input, int inputLatency, int outputLatency) {
 		this(input, () -> inputLatency, () -> outputLatency);
@@ -48,6 +52,28 @@ public final class TestBackend implements TGAudioBackend {
 		this.defaultInput = defaultInput;
 		this.defaultOutput = defaultOutput;
 		return this;
+	}
+
+	// these are the devices connected, and the defaults, from now on: listed once it looks again
+	public void connect(int defaultInput, int defaultOutput, TGAudioDeviceInfo... devices) {
+		this.connected = () -> this.list(defaultInput, defaultOutput, devices);
+	}
+
+	// looking again fails from now on
+	public void breakDown() {
+		this.broken = true;
+	}
+
+	// as PortAudio, whose streams are gone once it looks again, and its devices when that fails
+	public void refresh() throws TGAudioDeviceException {
+		if (this.stream != null && this.stream.isRunning()) {
+			throw new IllegalStateException("a stream is open");
+		}
+		if (this.broken) {
+			this.list(NONE, NONE);
+			throw new TGAudioDeviceException("Unanticipated host error");
+		}
+		this.connected.run();
 	}
 
 	// the default input and output are the host API's device of that name from now on
@@ -209,6 +235,11 @@ public final class TestBackend implements TGAudioBackend {
 		public float playedAt(int channel, long frame) {
 			int block = (int) Math.floorDiv(frame, (long) this.getBlock());
 			return (block >= 0 && block < this.played.size() ? this.played.get(block)[channel][(int) (frame % this.getBlock())] : 0f);
+		}
+
+		// the frames the callback played so far
+		long countPlayed() {
+			return this.played.size() * (long) this.getBlock();
 		}
 
 		// what the callback played, each output channel from the first block run

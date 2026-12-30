@@ -14,10 +14,12 @@ import java.util.function.IntConsumer;
 import app.tuxguitar.audio.Cable;
 import app.tuxguitar.audio.CalibrationRig;
 import app.tuxguitar.audio.Meters;
+import app.tuxguitar.audio.Strummer;
 import app.tuxguitar.audio.TGAudioStatus;
 import app.tuxguitar.audio.TGCalibration;
 import app.tuxguitar.audio.TGCalibrationFinding;
 import app.tuxguitar.audio.TGCalibrationRefusal;
+import app.tuxguitar.audio.TGCalibrationWay;
 import app.tuxguitar.audio.TGLiveAudio;
 import app.tuxguitar.audio.action.TGPlayAction;
 import app.tuxguitar.player.base.MidiPlayer;
@@ -40,7 +42,9 @@ public class CalibrationSteps {
 	private static final int INPUT_CHANNELS = 2;
 
 	private final AudioWorld world;
+	private final Strummer strummer;
 	private final Cable cable;
+	private TGCalibrationWay way = TGCalibrationWay.ECHO;
 	private CalibrationRig rig;
 	private int inputChannels = INPUT_CHANNELS;
 	private int longer;
@@ -51,7 +55,8 @@ public class CalibrationSteps {
 
 	public CalibrationSteps(AudioWorld world) {
 		this.world = world;
-		this.cable = new Cable(world.device(), () -> world.device().getRealRoundTrip() + (rig.getBackend().countOpenings() > openings ? longer : 0));
+		this.strummer = new Strummer(world.device(), () -> world.device().getRealRoundTrip());
+		this.cable = new Cable(strummer, () -> world.device().getRealRoundTrip() + (rig.getBackend().countOpenings() > openings ? longer : 0));
 	}
 
 	@Given("a cable carries the output to input channel {int}")
@@ -141,6 +146,7 @@ public class CalibrationSteps {
 	private void open() {
 		if (rig == null) {
 			rig = new CalibrationRig(world.fixture().context, cable, world.device());
+			strummer.hangOn(rig);
 			int offset = world.session().getRecordingOffset();
 			if (inputChannels >= 0) {
 				rig.open(inputChannels);
@@ -166,7 +172,7 @@ public class CalibrationSteps {
 
 	private void measure(IntConsumer heard) throws InterruptedException {
 		finding = null;
-		assertTrue(calibration().measure(heard, found -> finding = found), "it measures");
+		assertTrue(calibration().measure(way, heard, found -> finding = found), "it measures");
 		for (Thread thread : world.threads().run()) {
 			thread.join();
 		}
@@ -235,6 +241,55 @@ public class CalibrationSteps {
 		refusal = calibration().begin();
 	}
 
+	private static int samples(double milliseconds) {
+		return (int) Math.round(milliseconds * TestInterface.SAMPLE_RATE / 1000);
+	}
+
+	@Given("I hit the strings on each click on input channel {int}")
+	public void hit(int channel) {
+		hitLate(0, channel);
+	}
+
+	// negative: early
+	@Given("I hit the strings {double} ms after each click on input channel {int}")
+	public void hitLate(double milliseconds, int channel) {
+		strummer.strum(channel, click -> OptionalInt.of(samples(milliseconds)));
+	}
+
+	// by turns before and after it
+	@Given("I hit the strings up to {double} ms off each click on input channel {int}")
+	public void hitUnevenly(double milliseconds, int channel) {
+		strummer.strum(channel, click -> OptionalInt.of(samples(milliseconds * (click % 5 - 2) / 2)));
+	}
+
+	@Given("I hit the strings on each click on input channel {int}, but {int} of them {int} ms late")
+	public void hitSomeLate(int channel, int late, int milliseconds) {
+		strummer.strum(channel, click -> OptionalInt.of(click < late ? samples(milliseconds) : 0));
+	}
+
+	// not the first
+	@Given("I hit the strings on each click on input channel {int}, but miss {int} of them")
+	public void missSome(int channel, int missed) {
+		strummer.strum(channel, click -> click > 0 && click <= missed ? OptionalInt.empty() : OptionalInt.of(0));
+	}
+
+	@When("I calibrate the recording offset by playing along")
+	public void playAlong() throws InterruptedException {
+		way = TGCalibrationWay.PLAY_ALONG;
+		calibrate();
+	}
+
+	@Then("the calibration says half of my hits were within {double} ms")
+	public void evenness(double milliseconds) {
+		assertSaid(2, "Half of your hits were within " + milliseconds + " ms of that. It includes how early or late you tend to play.");
+	}
+
+	// 4 to give the tempo, 16 to hit
+	@Then("the audio device sounded {int} clicks")
+	public void sounded(int clicks) {
+		assertEquals(clicks, rig.countClicks());
+	}
+
 	@Then("the calibration is refused, because {string}")
 	public void refused(String reason) {
 		assertEquals(reason, refusal.map(Object::toString).orElse("not refused"));
@@ -252,9 +307,9 @@ public class CalibrationSteps {
 		assertEquals(said, finding.say().get(line));
 	}
 
-	@Then("the calibration heard {int} of 16 clicks on input channel {int}")
-	public void heard(int heard, int channel) {
-		assertSaid(0, heard + " of 16 clicks heard on input " + channel + ".");
+	@Then("^the calibration heard (\\d+) of (?:my )?16 (clicks|hits) on input channel (\\d+)$")
+	public void heard(int heard, String what, int channel) {
+		assertSaid(0, heard + " of 16 " + what + " heard on input " + channel + ".");
 	}
 
 	@Then("the calibration found a recording offset of {int} samples within {int} sample(s)")

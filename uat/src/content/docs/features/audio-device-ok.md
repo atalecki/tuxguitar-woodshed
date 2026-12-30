@@ -12,7 +12,8 @@ device unplugged, and an offset you accept with Use is the one OK keeps.
 
 ## Setup
 
-Close any running TuxGuitar first. Build and launch with the VS Code task **app: build + run**, at commit `da7b02407` or later.
+Close any running TuxGuitar first. Build and launch with the VS Code task **app: build + run**, at commit `da7b02407` or later;
+steps 10 to 12 need branch `feature/play-along-calibration`, commit `7ecbed801` or later.
 In Settings > Sound, the MIDI Port is "TuxGuitar Synthesizer". Write down all that Tools > Audio Device... shows: Host API,
 input, output, input channels and Recording offset. You set them back in the last step. Steps 4 to 12 need your audio
 interface, and steps 4, 6 and 8 a cable from its output to an input. Take your headphones off and turn the speakers down
@@ -31,15 +32,14 @@ before you measure.
 | 7 | Click OK, then open the window again. | It shows the offset of step 6. | not run |
 | 8 | Type 300 again, connect the cable, and press Calibrate... and Measure. Unplug the cable and press Cancel in the calibration window. | The field still shows 300. | not run |
 | 9 | Press Cancel in Audio Device too, then open the window again. | It shows the offset of step 6. | not run |
-| 10 | Press Cancel. Close TuxGuitar, unplug the interface and start TuxGuitar. Open Tools > Audio Device.... | The lists of the missing device are blank. | not run |
-| 11 | Click OK, then play a song. | The window closes without an error. The song plays through the default device, or a message said why it cannot. | not run |
-| 12 | Close TuxGuitar, plug the interface in and start TuxGuitar again. In Tools > Audio Device... choose the Host API, input, output and input channels you wrote down in Setup. Type the Recording offset you wrote down there and click OK. Open the window again. | The top line names your usual device, and the form shows all you wrote down. | not run |
+| 10 | Press Cancel. Close TuxGuitar, unplug the interface and start TuxGuitar. Open Tools > Audio Device.... | The lists show the name of the missing device followed by (not connected). | not run |
+| 11 | Click OK, then play a song. | The window closes without an error. The song plays through the default device, or a message said why it cannot. Audio Device still shows the interface as not connected. | not run |
+| 12 | Close TuxGuitar, plug the interface in and start TuxGuitar again. Open Tools > Audio Device.... The interface is selected, no longer as not connected. Choose the Host API, input, output and input channels you wrote down in Setup. Type the Recording offset you wrote down there and click OK. Open the window again. | The top line names your usual device, and the form shows all you wrote down. | not run |
 
 ## Notes
 
-- Known, not to report: when you click OK while a kept device is unplugged, TuxGuitar keeps (default) in its place and
-  forgets the device's name. The offset kept for the device is not lost: choose the same devices again and it is back.
-  Only an offset from an older TuxGuitar that no devices have taken over yet is dropped.
+- Known, not to report: while a kept device is unplugged, the Recording offset shown is that of the default device
+  standing in for it. The offset kept for the device is back once it is connected.
 - Known, not to report: after step 3 the devices of step 1 count as having an offset, even if it is 0, so TuxGuitar no
   longer calls them "not calibrated".
 - Windows (MME) cuts long device names, sometimes at a space. OK then switched to the default device. That needs a device

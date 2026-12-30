@@ -76,6 +76,22 @@ class TestPortAudio {
 		assertTrue(chosen == TGAudioBackend.NONE || backend.getDevices().get(chosen).getHostApi().equals(hostApi), hostApi + ": " + chosen + " is another host API's");
 	}
 
+	// what is connected cannot be changed here: looked for again, twice, the devices are listed as before and open
+	@Test
+	void lookingAgainListsTheDevicesAndTheyStillOpen() throws Exception {
+		String before = listed();
+		backend.refresh();
+		backend.refresh();
+		assertEquals(before, listed());
+		assumeTrue(backend.getDefaultOutput() != TGAudioBackend.NONE, "this machine has no default output device: nothing was opened");
+		TGAudioStream stream = backend.open(TGAudioBackend.NONE, 0, backend.getDefaultOutput(), 2, 0, BLOCK, new Blocks());
+		stream.close();
+	}
+
+	private static String listed() {
+		return backend.getHostApis() + " " + backend.getDevices().stream().map(TGAudioDeviceInfo::toString).collect(Collectors.toList());
+	}
+
 	@Test
 	void aHostApiThatDoesNotExistHasNoDefaultDevices() {
 		assertEquals("-1 -1", backend.getDefaultInput("No such host API") + " " + backend.getDefaultOutput("No such host API"));

@@ -123,6 +123,36 @@ class TestAudioSettings {
 		assertEquals("[Mic, Headset] [Speakers, Headset] [Interface]", TGAudioSettings.inputs(this.backend, "MME") + " " + TGAudioSettings.outputs(this.backend, "MME") + " " + TGAudioSettings.outputs(this.backend, "ASIO"));
 	}
 
+	// a host API left at its default stands for the one of the default output, else of the default input; without any
+	// device there is none
+	@Test
+	void withoutAHostApiTheDevicesToChooseFromAreThoseOfTheDefaultOne() {
+		TGAudioDeviceInfo mic = new TGAudioDeviceInfo(1, "Mic", "ASIO", 1, 0, 48000);
+		TestBackend inputOnly = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(1, TGAudioBackend.NONE, new TGAudioDeviceInfo(0, "Speakers", "MME", 0, 2, 44100), mic);
+		TestBackend apart = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(1, 0, new TGAudioDeviceInfo(0, "Speakers", "MME", 0, 2, 44100), mic);
+		TestBackend nothing = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(TGAudioBackend.NONE, TGAudioBackend.NONE);
+		assertEquals("MME [Mic, Headset] [Speakers, Headset] | ASIO [Mic] [] | MME [] [Speakers] |  [] []", listed(this.backend) + " | " + listed(inputOnly) + " | " + listed(apart) + " | " + listed(nothing));
+	}
+
+	private static String listed(TGAudioBackend backend) {
+		return TGAudioSettings.getDefaultHostApi(backend) + " " + TGAudioSettings.inputs(backend, "") + " " + TGAudioSettings.outputs(backend, "");
+	}
+
+	// the input named that is not there to record from; on ASIO the output named is the input too
+	@Test
+	void theInputNamedIsMissingUnlessTheHostApiListsItWithInputs() {
+		assertEquals("null null Spark Speakers Spark null", String.join(" ", missing("", ""), missing("MME", "Mic"), missing("MME", "Spark"), missing("MME", "Speakers"),
+			missing(new TGAudioSettings("ASIO", "", "Spark", 2)), missing(new TGAudioSettings("MME", "", "Spark", 2))));
+	}
+
+	private String missing(String hostApi, String input) {
+		return missing(new TGAudioSettings(hostApi, input, "", 2));
+	}
+
+	private String missing(TGAudioSettings settings) {
+		return String.valueOf(settings.findMissingInput(this.backend).orElse(null));
+	}
+
 	@Test
 	void noInputDeviceOpensNoInputChannel() {
 		TGAudioBackend none = new TestBackend(TestLiveDevice.RAMPS, 0, 0).list(TGAudioBackend.NONE, 0, new TGAudioDeviceInfo(0, "Speakers", "MME", 0, 2, 44100));

@@ -25,9 +25,10 @@ import app.tuxguitar.ui.widget.UIWindow;
 import app.tuxguitar.util.TGContext;
 
 /**
- * The audio device settings: what the device does now (or why there is none), the host API, the input and output
+ * The audio device settings: the devices connected are looked for as it opens, unless the device is busy; what the device does now (or why there is none), the host API, the input and output
  * devices of that host API (or the default ones), the input channels and the recording offset of the devices selected,
- * with Calibrate, which opens those devices to measure it. OK keeps them and opens those devices; when they do not open,
+ * with Calibrate, which opens those devices to measure it. A kept host API or device that is not connected is listed too,
+ * saying so, and stays selected. OK keeps them and opens those devices; when they do not open,
  * a message says why. Closed otherwise, the devices kept are open again; an offset calibrated and used stays.
  */
 public class TGAudioSettingsDialog {
@@ -51,6 +52,7 @@ public class TGAudioSettingsDialog {
 	}
 
 	public void open() {
+		this.audio.lookAgain();
 		TGAudioSettings settings = TGAudioSettings.read(TGAudioConfig.read(this.context));
 		this.layout = new UITableLayout();
 		this.dialog = this.factory.createWindow(TGWindow.getInstance(this.context).getWindow(), true, false);
@@ -65,8 +67,8 @@ public class TGAudioSettingsDialog {
 		this.hostApi.addSelectionListener(event -> this.listDevices());
 		this.inputChannels = this.spinner(5, 2, "audio.settings.input-channels", 0, 64, settings.getInputChannels());
 		this.recordingOffset = this.spinner(6, 1, "audio.settings.recording-offset", -96000, 96000, this.audio.getRecordingOffset(this.selected()));
-		this.input.addSelectionListener(event -> this.showOffset());
-		this.output.addSelectionListener(event -> this.showOffset());
+		this.input.addSelectionListener(event -> this.pick(this.input));
+		this.output.addSelectionListener(event -> this.pick(this.output));
 		TGDialogParts.button(this.factory, this.dialog, 6, 3, "audio.calibrate", this::calibrate);
 		TGDialogParts.button(this.factory, this.dialog, 7, 1, "ok", this::choose);
 		TGDialogParts.button(this.factory, this.dialog, 7, 3, "cancel", this.dialog::dispose);
@@ -90,13 +92,30 @@ public class TGAudioSettingsDialog {
 		for (String name : names) {
 			select.addItem(new UISelectItem<String>(name, name));
 		}
+		choose(select, selected);
+	}
+
+	// one that is not listed is listed last, as not connected: left selected, it is kept
+	private static void choose(UIDropDownSelect<String> select, String selected) {
 		select.setSelectedValue(selected);
+		if (select.getSelectedValue() == null) {
+			select.addItem(new UISelectItem<String>(TuxGuitar.getProperty("audio.settings.not-connected", new String[] {selected}), selected));
+			select.setSelectedValue(selected);
+		}
 	}
 
 	// the devices of the host API chosen
 	private void listDevices() {
 		fill(this.input, this.audio.getInputs(this.hostApi.getSelectedValue()), "");
 		fill(this.output, this.audio.getOutputs(this.hostApi.getSelectedValue()), "");
+		this.showOffset();
+	}
+
+	// a device picked while the host API is left at its default is one of the default host API's, which is chosen with it
+	private void pick(UIDropDownSelect<String> device) {
+		if (name(this.hostApi).isEmpty() && !name(device).isEmpty()) {
+			this.hostApi.setSelectedValue(this.audio.getDefaultHostApi());
+		}
 		this.showOffset();
 	}
 

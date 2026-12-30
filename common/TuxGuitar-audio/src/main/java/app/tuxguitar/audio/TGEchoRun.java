@@ -1,19 +1,21 @@
 package app.tuxguitar.audio;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
+import app.tuxguitar.audio.TGCalibrationDevice.TGCalibrationStopped;
+
 /**
- * One opening of the audio device measured: clicks played one at a time, each listened for on the input channels until
+ * One opening of the audio device measured by the clicks' echo: clicks played one at a time, each listened for on the input channels until
  * it is heard, or for a second. How long each took is counted in frames from where the output's clock played it to where
  * the input's delivered it: the device's real round trip.
  */
-final class TGCalibrationRun {
+final class TGEchoRun {
 
 	static final int CLICKS = 8;
 	// how loud a click is at first, by how much it gets louder, and at most (dBFS)
@@ -26,19 +28,13 @@ final class TGCalibrationRun {
 	// so many clicks must take the same time, give or take so many seconds
 	private static final int AGREEING = 6;
 	static final double SAME = 0.001;
-	// seconds: silence before the first click, the last part of it measured as noise; how long a click is listened for;
-	// silence after one heard
-	private static final double SETTLE = 0.5;
-	private static final double NOISE = 0.25;
+	// seconds: how long a click is listened for; silence after one heard
 	private static final double LISTEN = 1;
 	private static final double AFTER = 0.2;
 	// frames between two looks for a click
 	private static final int LOOK = 8 * TGBlocks.FRAMES;
 
-	private final TGLiveDevice device;
-	private final TGCalibrationPlayer player;
-	private final TGCalibrationWait wait;
-	private final BooleanSupplier stopped;
+	private final TGCalibrationDevice device;
 	private final TGCalibrationClick click;
 	// how loud a click must be on each input channel, channel 1 first
 	private double[] least;
@@ -46,42 +42,14 @@ final class TGCalibrationRun {
 	// frames each click counted took, of those heard
 	private final List<Integer> delays = new ArrayList<Integer>();
 
-	TGCalibrationRun(TGLiveDevice device, TGCalibrationPlayer player, TGCalibrationWait wait, BooleanSupplier stopped) {
+	TGEchoRun(TGCalibrationDevice device) {
 		this.device = device;
-		this.player = player;
-		this.wait = wait;
-		this.stopped = stopped;
 		this.click = new TGCalibrationClick(device.getSampleRate());
 	}
 
-	private int frames(double seconds) {
-		return (int) (seconds * this.device.getSampleRate());
-	}
-
-	private void waitUntil(long frame) throws TGCalibrationStopped {
-		if (!this.wait.until(this.device, frame, this.stopped)) {
-			throw new TGCalibrationStopped();
-		}
-	}
-
-	// waits for silence, then takes each input channel's noise
+	// waits for silence, then takes how loud a click must be over each input channel's noise
 	void settle() throws TGCalibrationStopped {
-		long end = this.device.getClock() + this.frames(SETTLE);
-		this.waitUntil(end);
-		int count = this.frames(NOISE);
-		this.least = new double[this.device.getInputChannels()];
-		for (int c = 0; c < this.least.length; c++) {
-			this.least[c] = ABOVE_NOISE * Math.max(LEAST_NOISE, loudness(this.device.capture(c + 1, end - count, count)));
-		}
-	}
-
-	// RMS
-	private static double loudness(float[] samples) {
-		double energy = 0;
-		for (float sample : samples) {
-			energy += sample * (double) sample;
-		}
-		return Math.sqrt(energy / samples.length);
+		this.least = Arrays.stream(this.device.settle()).map(noise -> ABOVE_NOISE * Math.max(LEAST_NOISE, noise)).toArray();
 	}
 
 	// clicks louder and louder until one is heard: the input channel it is loudest on; none when the loudest is not heard
@@ -127,7 +95,7 @@ final class TGCalibrationRun {
 	// the recording offset the clicks ask for: what they took over the latencies the device reports; none when too few
 	// took the same time
 	Optional<Integer> getOffset() {
-		return this.getDelay().map(delay -> delay - this.device.getInputLatency() - this.device.getOutputLatency());
+		return this.getDelay().map(delay -> delay - this.device.getReportedRoundTrip());
 	}
 
 	// why it asks for none
@@ -139,27 +107,23 @@ final class TGCalibrationRun {
 	private Optional<Integer> getDelay() {
 		List<Integer> sorted = new ArrayList<Integer>(this.delays);
 		Collections.sort(sorted);
-		List<Integer> agreeing = sorted.stream().filter(delay -> Math.abs(delay - sorted.get(sorted.size() / 2)) <= this.frames(SAME)).collect(Collectors.toList());
+		List<Integer> agreeing = sorted.stream().filter(delay -> Math.abs(delay - sorted.get(sorted.size() / 2)) <= this.device.frames(SAME)).collect(Collectors.toList());
 		return (agreeing.size() < AGREEING ? Optional.empty() : Optional.of(agreeing.get(agreeing.size() / 2)));
 	}
 
 	// one click played, and heard on one of the channels, first to last
 	private Optional<Echo> play(int first, int last) throws TGCalibrationStopped {
-		this.player.play(this.click.at(this.level));
-		while (!this.player.hasStarted()) {
-			this.waitUntil(this.device.getClock() + 1);
-		}
-		long start = this.player.getStart();
-		int listened = this.frames(LISTEN) + this.click.length();
+		long start = this.device.play(this.click.at(this.level));
+		int listened = this.device.frames(LISTEN) + this.click.length();
 		Optional<Echo> heard = Optional.empty();
 		for (int count = LOOK; !heard.isPresent() && count < listened + LOOK; count += LOOK) {
-			this.waitUntil(start + count);
+			this.device.waitUntil(start + count);
 			heard = this.listen(start, Math.min(count, listened), first, last);
 		}
 		if (heard.isPresent()) {
 			// it may have been heard in part only, where the look ended: listened to again, and what follows it let pass
-			int count = heard.get().delay + this.click.length() + this.frames(AFTER);
-			this.waitUntil(start + count);
+			int count = heard.get().delay + this.click.length() + this.device.frames(AFTER);
+			this.device.waitUntil(start + count);
 			heard = this.listen(start, count, first, last);
 		}
 		return heard;
@@ -187,10 +151,5 @@ final class TGCalibrationRun {
 			this.delay = delay;
 			this.level = level;
 		}
-	}
-
-	/** The calibration was stopped, or the audio device was. */
-	static final class TGCalibrationStopped extends Exception {
-		private static final long serialVersionUID = 1L;
 	}
 }

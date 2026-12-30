@@ -19,6 +19,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Spinner;
 
@@ -27,7 +28,7 @@ import app.tuxguitar.util.error.TGErrorManager;
 
 /**
  * Uses TuxGuitar's dialogs through their own widgets: no keys and no mouse, so the desktop is left alone. It knows every
- * push button the dialogs showed, and which of them were pressed.
+ * push button and radio button the dialogs showed, and which of them were pressed or chosen.
  */
 final class DialogDriver {
 
@@ -111,6 +112,10 @@ final class DialogDriver {
 		}
 	}
 
+	boolean isEnabled(Shell dialog, String text) {
+		return this.get(() -> button(dialog, text).isEnabled());
+	}
+
 	void awaitEnabled(Shell dialog, String text) {
 		this.until("the button " + text, () -> this.get(() -> buttons(dialog).anyMatch(button -> text(button).equals(text) && button.isEnabled())));
 	}
@@ -124,12 +129,37 @@ final class DialogDriver {
 		});
 	}
 
+	// a radio button; a disabled one cannot be chosen, as for the user
+	void choose(Shell dialog, String text) {
+		this.until("the choice " + text, () -> this.get(() -> choices(dialog).anyMatch(button -> text(button).equals(text) && button.isEnabled())));
+		this.ui(() -> {
+			this.pressed.add(name(dialog, text));
+			choices(dialog).forEach(button -> button.setSelection(text(button).equals(text)));
+			choices(dialog).filter(Button::getSelection).forEach(button -> button.notifyListeners(SWT.Selection, new Event()));
+		});
+	}
+
+	// the radio button chosen
+	String chosen(Shell dialog) {
+		return this.get(() -> choices(dialog).filter(Button::getSelection).map(DialogDriver::text).collect(Collectors.joining(", ")));
+	}
+
+	// whether a text of the dialog holds it
+	boolean says(Shell dialog, String text) {
+		return this.get(() -> widgets(dialog, Label.class).stream().anyMatch(label -> label.getText().contains(text)));
+	}
+
 	void pick(Shell dialog, int dropDown, String item) {
 		this.ui(() -> {
 			Combo combo = widgets(dialog, Combo.class).get(dropDown);
 			combo.select(Arrays.asList(combo.getItems()).indexOf(item));
 			combo.notifyListeners(SWT.Selection, new Event());
 		});
+	}
+
+	// the item selected, "" without one
+	String picked(Shell dialog, int dropDown) {
+		return this.get(() -> widgets(dialog, Combo.class).get(dropDown).getText());
 	}
 
 	void type(Shell dialog, int spinner, int value) {
@@ -159,7 +189,7 @@ final class DialogDriver {
 	}
 
 	private void noteButtons() {
-		this.dialogs().forEach(dialog -> buttons(dialog).forEach(button -> this.shown.add(name(dialog, text(button)))));
+		this.dialogs().forEach(dialog -> buttons(dialog, SWT.PUSH | SWT.RADIO).forEach(button -> this.shown.add(name(dialog, text(button)))));
 	}
 
 	private static String name(Shell dialog, String button) {
@@ -171,7 +201,15 @@ final class DialogDriver {
 	}
 
 	private static Stream<Button> buttons(Shell dialog) {
-		return widgets(dialog, Button.class).stream().filter(button -> (button.getStyle() & SWT.PUSH) != 0);
+		return buttons(dialog, SWT.PUSH);
+	}
+
+	private static Stream<Button> choices(Shell dialog) {
+		return buttons(dialog, SWT.RADIO);
+	}
+
+	private static Stream<Button> buttons(Shell dialog, int kind) {
+		return widgets(dialog, Button.class).stream().filter(button -> (button.getStyle() & kind) != 0);
 	}
 
 	// without the mark of its shortcut key

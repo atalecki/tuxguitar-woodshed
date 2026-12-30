@@ -13,6 +13,10 @@ public interface TGAudioBackend {
 	// none: no input device, no default device
 	int NONE = -1;
 
+	// looks for the devices connected now, which it lists from then on, at other indexes maybe: every stream must be closed
+	// first, and it runs on the thread the backend was loaded on. Failing, it lists none until it looks again
+	void refresh() throws TGAudioDeviceException;
+
 	List<String> getHostApis();
 
 	List<TGAudioDeviceInfo> getDevices();

@@ -109,7 +109,10 @@ latency reaching `TGSynthModel.setOutputLatency`; without a device it says why a
 The desktop does so in its audio plugin (`desktop/TuxGuitar-audio-ui`: settings, Record, arming, adding an audio track,
 a Recording window showing `TGAudioStatus` (recording state, Record only when it can start, the armed tracks' input
 meters), a track's monitoring and input channels picked through `TGInputChoice`; see the plugin for what it does not
-offer yet). Without a device Record is refused, and an input channel the device did not open captures silence. The
+offer yet). Without a device, or with a default one standing in for the input chosen, Record stops what plays and looks
+for the devices connected now (`TGLiveAudio.lookForInput`); it is refused if the input is still missing
+(`INPUT_MISSING`, which names it) or there is still no device. Opening the settings looks for them too, unless the device
+is busy (`lookAgain`). An input channel the device did not open captures silence. The
 Count In / Metronome click is a TuxGuitar setting kept in the app's configuration (`MidiClick.read`/`write`). Plugin editors are implemented headless: `TGLivePlugins` knows each VST3 plugin of a
 sound chain as it runs (a live render's, else one kept open for its element), opens its own editor or TuxGuitar's
 parameter editor (`TGOpenPluginEditorAction`), and turns one gesture or preset in it into one
@@ -265,7 +268,7 @@ test fixture; give it the format code "tg", or it reports "Unsupported file form
 | `plugins/sound_chain_levels` | the Sound Chain panel's level meters: after each element, Track out (after Volume and Balance), Master; the clip lamps; measured only while the panel shows them |
 | `plugins/track_panel_editor` | the Track panel's editor area after a song is opened: no editor (and no error message) for a track playing a MIDI instrument, the same plugin's editor shown again |
 | `sync/keeping_audio_in_sync` | plugin delay compensation, latency, loops, Percentage of Tempo, tails |
-| `sync/calibrating_the_recording_offset` | calibration: a recording offset per combination of audio devices, measured by clicks heard back on an input; when it can be trusted, using it, the offer at the first Record and in the Recording window (implemented: `TGCalibration`, one per context, measures on a thread of its own by `TGCalibrationRun`, its clicks played by a `TGCalibrationPlayer` that takes over the live device's output, one per opening of it, and says what it found as a `TGCalibrationFinding`; `TGCalibrationRefusal` says why it cannot start, `TGCalibrationVeto` refuses what would play meanwhile; the offsets are kept by `TGRecordingOffsets`; `TGLiveAudio.needsCalibration` says when to offer it) |
+| `sync/calibrating_the_recording_offset` | calibration: a recording offset per combination of audio devices, measured by clicks heard back on an input, or by playing along with them; when it can be trusted, using it, the offer at the first Record and in the Recording window (implemented: `TGCalibration`, one per context, measures on a thread of its own by `TGEchoRun` or `TGPlayAlongRun` (`TGCalibrationWay`, kept for the devices by `TGKeptCalibrationWays` once its offset is used), its clicks played by a `TGCalibrationPlayer` that takes over the live device's output, one per opening of it, and says what it found as a `TGCalibrationFinding`; `TGCalibrationRefusal` says why it cannot start, `TGCalibrationVeto` refuses what would play meanwhile; the offsets are kept by `TGRecordingOffsets`; `TGLiveAudio.needsCalibration` says when to offer it) |
 | `saving/saving_audio_and_plugins` | saving and reopening; file format versions; other file formats |
 | `export/exporting_audio` | exporting audio |
 | `practice/interleaved_practice` | interleaved practice: measures, lines, pages or beats (each with its joint) in random turns, Count In per turn, difficulty flags, blocks of so many units in a row (implemented: choosing, flags, playing offline and live; the interval clock offline and live; beats with their joint offline and live; blocks, but for the desktop's field) |
@@ -592,7 +595,8 @@ These features change how TuxGuitar works today. They are requirements, not side
 - **Recording offset**: a setting, in samples, added to the input latency the audio device reports, because drivers
   sometimes report it wrong. Calibration gives each combination of host API, input and output device its own.
 - **Calibration**: measuring the recording offset: clicks played through the audio device are heard back on an
-  input, and the offset is how much longer they took than the latencies the device reports. The offset set before plays
+  input, and the offset is how much longer they took than the latencies the device reports; or, when only the guitar reaches the input, the player hits the
+  strings on each click, and it is how much later the hits arrive. The offset set before plays
   no part in it.
 
 ### Sync
@@ -995,7 +999,8 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
 - **Session refusals**: with "Record and score this session" on, Start is refused, saying why, before anything is offered
   or asked, when the note detector does not run on this computer ("Interleaved practice cannot record and score this
   session: the note detector is not available on this computer. Turn off Record and score this session to practise.",
-  `audio.session.refusal.detector-unsupported`, `{0}` the mode), when no audio device is open to record from
+  `audio.session.refusal.detector-unsupported`, `{0}` the mode), when the input chosen was not found, though it was
+  looked for again, which ends what plays (as Record says it, whether or not a default one stands in), when no audio device is open to record from
   ("Interleaved practice cannot record this session: there is no audio device to record from. Choose one in Tools >
   Audio Device, or turn off Record and score this session.", `audio.session.refusal.no-device`), when the MIDI Port is
   not the TuxGuitar Synthesizer or the device has no input (as Record says it), and when the song has no tab track
