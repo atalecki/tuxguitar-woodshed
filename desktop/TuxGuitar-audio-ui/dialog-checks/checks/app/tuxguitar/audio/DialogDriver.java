@@ -157,6 +157,11 @@ final class DialogDriver {
 		});
 	}
 
+	// the item selected, "" without one
+	String picked(Shell dialog, int dropDown) {
+		return this.get(() -> widgets(dialog, Combo.class).get(dropDown).getText());
+	}
+
 	void type(Shell dialog, int spinner, int value) {
 		this.ui(() -> widgets(dialog, Spinner.class).get(spinner).setSelection(value));
 	}

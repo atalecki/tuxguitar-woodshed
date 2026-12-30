@@ -27,7 +27,8 @@ import app.tuxguitar.util.TGContext;
 /**
  * The audio device settings: the devices connected are looked for as it opens, unless the device is busy; what the device does now (or why there is none), the host API, the input and output
  * devices of that host API (or the default ones), the input channels and the recording offset of the devices selected,
- * with Calibrate, which opens those devices to measure it. OK keeps them and opens those devices; when they do not open,
+ * with Calibrate, which opens those devices to measure it. A kept host API or device that is not connected is listed too,
+ * saying so, and stays selected. OK keeps them and opens those devices; when they do not open,
  * a message says why. Closed otherwise, the devices kept are open again; an offset calibrated and used stays.
  */
 public class TGAudioSettingsDialog {
@@ -85,11 +86,15 @@ public class TGAudioSettingsDialog {
 		return select;
 	}
 
+	// one selected that is not among them is listed last, as not connected: left selected, it is kept
 	private static void fill(UIDropDownSelect<String> select, List<String> names, String selected) {
 		select.removeItems();
 		select.addItem(new UISelectItem<String>(TuxGuitar.getProperty("audio.settings.default"), ""));
 		for (String name : names) {
 			select.addItem(new UISelectItem<String>(name, name));
+		}
+		if (!selected.isEmpty() && !names.contains(selected)) {
+			select.addItem(new UISelectItem<String>(TuxGuitar.getProperty("audio.settings.not-connected", new String[] {selected}), selected));
 		}
 		select.setSelectedValue(selected);
 	}

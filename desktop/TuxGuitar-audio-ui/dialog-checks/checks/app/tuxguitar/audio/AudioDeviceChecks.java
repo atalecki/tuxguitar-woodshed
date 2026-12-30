@@ -139,18 +139,27 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 
 	private void checkUnplugged() {
 		TGAudioDevices gone = new TGAudioDevices("Test", "Gone", "Gone");
-		this.check("OK with the devices kept unplugged takes the default ones", "Test|||2, open 0 x2 to 0, offset none in use 0", () -> {
-			this.driver.press(this.open(gone, OptionalInt.empty()), "OK");
-			return this.state(A);
+		this.check("OK keeps the devices kept unplugged, the default ones standing in", "Gone (not connected) Gone (not connected), Test|Gone|Gone|2, open 0 x2 to 0, offset none in use 0", () -> {
+			Shell dialog = this.open(gone, OptionalInt.empty());
+			String shown = this.driver.picked(dialog, INPUT) + " " + this.driver.picked(dialog, OUTPUT);
+			this.driver.press(dialog, "OK");
+			return shown + ", " + this.state(A);
 		});
-		this.check("OK with another output, the input kept unplugged", "Test||B|2, open 0 x2 to 1, offset none in use 0", () -> {
+		this.check("the default input picked forgets the one kept unplugged", "Test||Gone|2, open 0 x2 to 0", () -> this.picked(gone, INPUT, "(default)"));
+		this.check("OK with another output, the input kept unplugged", "Test|Gone|B|2, open 0 x2 to 1, offset none in use 0", () -> {
 			Shell dialog = this.open(gone, OptionalInt.empty());
 			this.driver.pick(dialog, OUTPUT, "B");
 			this.driver.press(dialog, "OK");
 			return this.state(A);
 		});
-		this.check("Calibrate with the devices kept unplugged", "273 shown, Test|||2, open 0 x2 to 0, offset 273 in use 273", () -> this.calibrated(this.open(gone, OptionalInt.empty()), this.measure(273).andThen(this.press("Use"))));
-		this.check("with the host API kept gone, the default devices keep their offset", "40 shown, |||2, open 0 x2 to 0, offset 40 in use 40", () -> this.confirmed(this.open(new TGAudioDevices("Vanished", "Gone", "Gone"), OptionalInt.of(40))));
+		this.check("Calibrate with the devices kept unplugged", "273 shown, Test|Gone|Gone|2, open 0 x2 to 0, offset 273 in use 273", () -> this.calibrated(this.open(gone, OptionalInt.empty()), this.measure(273).andThen(this.press("Use"))));
+		this.check("with the host API kept gone, OK keeps it and says that nothing opened", "Vanished (not connected), Vanished|Gone|Gone|2, open none", () -> {
+			Shell dialog = this.open(new TGAudioDevices("Vanished", "Gone", "Gone"), OptionalInt.empty());
+			String shown = this.driver.picked(dialog, HOST_API);
+			this.driver.press(dialog, "OK");
+			this.driver.press(this.driver.await(ERROR), "OK");
+			return shown + ", " + this.kept() + ", open " + this.opened();
+		});
 	}
 
 	// the host API left at its default lists its devices; one picked chooses it too
