@@ -86,17 +86,22 @@ public class TGAudioSettingsDialog {
 		return select;
 	}
 
-	// one selected that is not among them is listed last, as not connected: left selected, it is kept
 	private static void fill(UIDropDownSelect<String> select, List<String> names, String selected) {
 		select.removeItems();
 		select.addItem(new UISelectItem<String>(TuxGuitar.getProperty("audio.settings.default"), ""));
 		for (String name : names) {
 			select.addItem(new UISelectItem<String>(name, name));
 		}
-		if (!selected.isEmpty() && !names.contains(selected)) {
-			select.addItem(new UISelectItem<String>(TuxGuitar.getProperty("audio.settings.not-connected", new String[] {selected}), selected));
-		}
+		choose(select, selected);
+	}
+
+	// one that is not listed is listed last, as not connected: left selected, it is kept
+	private static void choose(UIDropDownSelect<String> select, String selected) {
 		select.setSelectedValue(selected);
+		if (select.getSelectedValue() == null) {
+			select.addItem(new UISelectItem<String>(TuxGuitar.getProperty("audio.settings.not-connected", new String[] {selected}), selected));
+			select.setSelectedValue(selected);
+		}
 	}
 
 	// the devices of the host API chosen

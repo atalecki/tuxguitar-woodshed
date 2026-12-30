@@ -7,14 +7,14 @@ sidebar:
 
 ## What it tests
 
-Branch `fix/audio-device-list`, commit `d47882c47`. TuxGuitar finds audio devices connected after it started, shows them
+Branch `feature/play-along-calibration`, commit `9eeb6ea0f`. TuxGuitar finds audio devices connected after it started, shows them
 without a Host API chosen, and never records from another input than the one you chose.
 
 ## Setup
 
 You need a USB amplifier or interface with an input (below: the amplifier, for example a Spark Mini) and a guitar.
 Speakers or headphones that stay connected are the other output. Close any running TuxGuitar and disconnect the
-amplifier. Build and launch with the VS Code task **app: build + run**, at commit `d47882c47` or later. In Settings > Sound, the
+amplifier. Build and launch with the VS Code task **app: build + run**, at commit `9eeb6ea0f` or later. In Settings > Sound, the
 MIDI Port is "TuxGuitar Synthesizer". Open a song with one guitar track, saved under a name of its own.
 
 ## Steps
@@ -32,11 +32,17 @@ MIDI Port is "TuxGuitar Synthesizer". Open a song with one guitar track, saved u
 | 9 | Stop the session. Play the song, and open Tools > Audio Device... while it plays. | The song plays on without a gap. | not run |
 | 10 | Press Cancel and stop the song. Choose ASIO as Host API and the amplifier's ASIO driver as Input and Output, if it has one. Click OK, then record a few notes. | The song sounds from the amplifier and the take holds what you played. | not run |
 | 11 | Open Tools > Audio Device... three times, pressing Cancel each time, then play the song. | The window opens each time, after a short pause. The song sounds as before, its plugins included. | not run |
+| 12 | Choose the amplifier as in step 3 and click OK. Close TuxGuitar and disconnect the amplifier. Start TuxGuitar, open the song and play it. While it plays, connect the amplifier, wait until Windows shows it, and press Record. Play a few notes and press Stop. | The song stops for a moment, then plays from the caret and is recorded. The take holds what you played on the amplifier. | not run |
+| 13 | Close TuxGuitar and disconnect the amplifier. Start TuxGuitar and open Tools > Audio Device.... | The Input list shows the amplifier's name followed by (not connected), and nothing is cut off. | not run |
+| 14 | Click OK and press Record. | Nothing is recorded. The status line still names the amplifier as not found. | not run |
+| 15 | Connect the amplifier, wait until Windows shows it, and press Record. Play a few notes and press Stop. | The take holds what you played on the amplifier. | not run |
 
 ## Notes
 
 - Known, not to report: while the song plays, a recording runs or a practice session is under way, the lists stay as they
   were. Stop first, then open the window.
+- Known, not to report: pressing Record while the song plays and the amplifier is missing stops the song, also when the
+  amplifier is not found.
 - Known, not to report: opening the window reopens the audio device, and VST3 plugins with it. An open plugin window
   may close or blink.
 - Known, not to report: an amplifier disconnected while TuxGuitar has it open is noticed only once TuxGuitar looks
