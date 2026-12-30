@@ -43,5 +43,9 @@ The correction to the **Round trip** for one combination of audio devices, made 
 _Avoid_: Latency setting, delay, compensation
 
 **Calibration**:
-Measuring the **Recording offset** by playing clicks and timing their return on the input.
+Measuring the **Recording offset** by playing clicks and timing what comes back on the input: the clicks themselves, or in a **Play-along** the player.
 _Avoid_: Latency test, sync, tuning
+
+**Play-along**:
+A **Calibration** in which the player hits the strings on each click, for an input that nothing but the guitar reaches.
+_Avoid_: Manual calibration, tap test

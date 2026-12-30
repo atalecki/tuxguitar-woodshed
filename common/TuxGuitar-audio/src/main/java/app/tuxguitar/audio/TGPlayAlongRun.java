@@ -17,7 +17,7 @@ import app.tuxguitar.audio.TGCalibrationDevice.TGCalibrationStopped;
 final class TGPlayAlongRun {
 
 	// the clicks to hit, after those that give the tempo
-	static final int CLICKS = 16;
+	static final int CLICKS = TGCalibration.CLICKS;
 	private static final int COUNT_IN = 4;
 	// seconds from click to click
 	private static final double BEAT = 0.75;

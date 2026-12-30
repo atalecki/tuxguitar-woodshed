@@ -21,6 +21,8 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 	private static final String SETTINGS = "Audio Device";
 	private static final String CALIBRATION = "Calibrate the Recording Offset";
 	private static final String ERROR = "Error";
+	private static final String ECHO = "Cable or microphone (most exact)";
+	private static final String PLAY_ALONG = "Play along on my guitar";
 
 	// the drop-downs and the number fields of Audio Device, from the top
 	private static final int HOST_API = 0;
@@ -42,11 +44,12 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 	private final TestBackend backend;
 	// how much later than reported the clicks come back: what a calibration finds
 	private volatile int late;
+	private final Strummer strummer = new Strummer(new SilentDevice(), () -> INPUT_LATENCY + OUTPUT_LATENCY + this.late);
+	private final Cable cable = new Cable(this.strummer, () -> INPUT_LATENCY + OUTPUT_LATENCY + this.late);
 	private boolean passed = true;
 
 	public AudioDeviceChecks() {
-		Cable cable = new Cable(new SilentDevice(), () -> INPUT_LATENCY + OUTPUT_LATENCY + this.late);
-		this.backend = new CalibrationRig(this.context, cable, new SilentDevice() {
+		CalibrationRig rig = new CalibrationRig(this.context, this.cable, new SilentDevice() {
 			@Override
 			public int getInputLatency() {
 				return INPUT_LATENCY;
@@ -56,8 +59,10 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 			public int getOutputLatency() {
 				return OUTPUT_LATENCY;
 			}
-		}).getBackend();
-		cable.carry(1);
+		});
+		this.backend = rig.getBackend();
+		this.strummer.hangOn(rig);
+		this.cable.carry(1);
 		this.backend.list(0, 0, device(0, "Test", "A", 2), device(1, "Test", "B", 2), device(2, "Dead", "Mic", 0));
 	}
 
@@ -71,6 +76,7 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 		this.checkCancel();
 		this.checkUnplugged();
 		this.checkUse();
+		this.checkPlayAlong();
 		this.checkDefaultHostApi();
 		this.checkConnected();
 		this.check("every button shown was pressed", "[]", () -> this.driver.getUnpressed().toString());
@@ -176,6 +182,41 @@ public final class AudioDeviceChecks implements Callable<Boolean> {
 		this.checkTyped("Use shows an offset of 0, with none kept", OptionalInt.empty(), 50, this.measure(0).andThen(this.press("Use")), 0);
 		this.checkTyped("Use after Measure again takes the later offset", OptionalInt.empty(), 50, this.measure(273).andThen(this.measureAgain(100)).andThen(this.press("Use")), 100);
 		this.checkTyped("without Use, a number typed in stays", OptionalInt.of(273), 300, this.measure(100).andThen(this.press("Cancel")), 300);
+	}
+
+	// an input only the guitar reaches: the way chosen shows its own steps and starts anew, and is offered first next time
+	private void checkPlayAlong() {
+		this.check("playing along is chosen, measured and used", "true false, 273 shown, Test|A|A|2, open 0 x2 to 0, offset 273 in use 273", () -> {
+			Shell dialog = this.open(A, OptionalInt.empty());
+			StringBuilder said = new StringBuilder();
+			String state = this.calibrated(dialog, calibration -> {
+				this.cable.carry(0);
+				this.strummer.strum(1, click -> OptionalInt.of(0));
+				this.driver.choose(calibration, PLAY_ALONG);
+				said.append(this.driver.says(calibration, "Hit the strings once")).append(" ").append(this.driver.says(calibration, "Plug a cable"));
+				this.measure(273).andThen(this.press("Use")).accept(calibration);
+			});
+			return said + ", " + state;
+		});
+		this.check("the way used last is offered first, and the other forgets what was found", ECHO + " / " + PLAY_ALONG + ", true false " + ECHO + " false", () -> {
+			StringBuilder seen = new StringBuilder();
+			this.calibrate(this.open(A, OptionalInt.empty()), calibration -> {
+				seen.append(this.driver.chosen(calibration)).append(" / ");
+				this.driver.choose(calibration, PLAY_ALONG);
+				this.measure(100).andThen(this.press("Cancel")).accept(calibration);
+			});
+			this.calibrate(this.driver.await(SETTINGS), calibration -> {
+				seen.append(this.driver.chosen(calibration)).append(", ");
+				this.measure(100).accept(calibration);
+				seen.append(this.driver.isEnabled(calibration, "Use"));
+				this.driver.choose(calibration, ECHO);
+				seen.append(" ").append(this.driver.isEnabled(calibration, "Use")).append(" ").append(this.driver.chosen(calibration)).append(" ").append(this.driver.says(calibration, "hits heard"));
+				this.driver.press(calibration, "Cancel");
+			});
+			return seen.toString();
+		});
+		this.strummer.strum(1, click -> OptionalInt.empty());
+		this.cable.carry(1);
 	}
 
 	private void checkTyped(String name, OptionalInt kept, int typed, Consumer<Shell> use, int wanted) {

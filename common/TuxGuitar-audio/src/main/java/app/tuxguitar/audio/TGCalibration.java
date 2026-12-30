@@ -37,7 +37,7 @@ public final class TGCalibration {
 	}
 
 	private static final TGLog LOG = TGLog.get(TGCalibration.class);
-	// how many clicks a measure that hears them all hears
+	// how many clicks, or hits, a measure that hears them all hears
 	public static final int CLICKS = 2 * TGCalibrationRun.CLICKS;
 	private static final long STALL_MILLISECONDS = 1000;
 

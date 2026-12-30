@@ -278,11 +278,6 @@ public class CalibrationSteps {
 		calibrate();
 	}
 
-	@Then("the calibration heard {int} of my 16 hits on input channel {int}")
-	public void heardHits(int heard, int channel) {
-		assertSaid(0, heard + " of 16 hits heard on input " + channel + ".");
-	}
-
 	@Then("the calibration says half of my hits were within {double} ms")
 	public void evenness(double milliseconds) {
 		assertSaid(2, "Half of your hits were within " + milliseconds + " ms of that. It includes how early or late you tend to play.");
@@ -311,9 +306,9 @@ public class CalibrationSteps {
 		assertEquals(said, finding.say().get(line));
 	}
 
-	@Then("the calibration heard {int} of 16 clicks on input channel {int}")
-	public void heard(int heard, int channel) {
-		assertSaid(0, heard + " of 16 clicks heard on input " + channel + ".");
+	@Then("^the calibration heard (\\d+) of (?:my )?16 (clicks|hits) on input channel (\\d+)$")
+	public void heard(int heard, String what, int channel) {
+		assertSaid(0, heard + " of 16 " + what + " heard on input " + channel + ".");
 	}
 
 	@Then("the calibration found a recording offset of {int} samples within {int} sample(s)")

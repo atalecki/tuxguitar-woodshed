@@ -199,11 +199,16 @@ class TestCalibration {
 		assertEquals("[" + HITS_FOUND.replace("input 1", "input 2") + "]", this.told.toString());
 	}
 
+	// what it says it used, and the recording offset from then on
+	private String used() {
+		return this.calibration.use() + ", " + TGAudioSession.getInstance(this.fixture.context).getRecordingOffset();
+	}
+
 	@Test
 	void whatPlayingAlongFoundIsUsedAsAnyOther() {
 		this.audio.useRecordingOffset(1000);
 		this.playAlong(count -> { });
-		assertEquals("OptionalInt[100], 100", this.calibration.use() + ", " + TGAudioSession.getInstance(this.fixture.context).getRecordingOffset());
+		assertEquals("OptionalInt[100], 100", this.used());
 	}
 
 	@Test
@@ -398,7 +403,7 @@ class TestCalibration {
 	void whatIsUsedIsToldThoughTheDevicesHadThatOffset() {
 		this.audio.useRecordingOffset(100);
 		this.measured(count -> { });
-		assertEquals("OptionalInt[100], 100", this.calibration.use() + ", " + TGAudioSession.getInstance(this.fixture.context).getRecordingOffset());
+		assertEquals("OptionalInt[100], 100", this.used());
 	}
 
 	// it finds nothing to use, not what it found before either
