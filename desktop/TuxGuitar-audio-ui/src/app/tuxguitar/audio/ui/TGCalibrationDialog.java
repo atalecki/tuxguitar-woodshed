@@ -81,7 +81,7 @@ final class TGCalibrationDialog {
 	private UIRadioButton offer(TGCalibrationWay way) {
 		UIRadioButton button = this.factory.createRadioButton(this.dialog);
 		button.setText(say("way", way));
-		button.addSelectionListener(event -> this.pick(way));
+		button.addSelectionListener(event -> this.pick());
 		((UITableLayout) this.dialog.getLayout()).set(button, way.ordinal() + 1, 1, UITableLayout.ALIGN_LEFT, UITableLayout.ALIGN_CENTER, true, false, 1, 3);
 		return button;
 	}
@@ -97,9 +97,10 @@ final class TGCalibrationDialog {
 		return TuxGuitar.getProperty("audio.calibration." + message + (way == TGCalibrationWay.PLAY_ALONG ? ".play-along" : ".echo"), values);
 	}
 
-	// a button left for another tells its listeners too
-	private void pick(TGCalibrationWay picked) {
-		if (picked != this.way && this.ways.get(picked).isSelected()) {
+	// a button left for another tells its listeners too, and so does the one chosen already
+	private void pick() {
+		TGCalibrationWay picked = this.ways.keySet().stream().filter(way -> this.ways.get(way).isSelected()).findFirst().orElse(this.way);
+		if (picked != this.way) {
 			this.choose(picked);
 			this.dialog.pack();
 		}

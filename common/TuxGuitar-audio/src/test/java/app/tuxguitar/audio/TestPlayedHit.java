@@ -27,7 +27,11 @@ class TestPlayedHit {
 
 	// "<sample> <level>", "none"
 	private static String found(float[] samples, int sampleRate) {
-		return TGPlayedHit.find(samples, LEAST, sampleRate).map(hit -> hit.getAt() + " " + String.format(Locale.ROOT, "%.2f", hit.getLevel())).orElse("none");
+		return found(samples, LEAST, sampleRate);
+	}
+
+	private static String found(float[] samples, double least, int sampleRate) {
+		return TGPlayedHit.find(samples, least, sampleRate).map(hit -> hit.getAt() + " " + String.format(Locale.ROOT, "%.2f", hit.getLevel())).orElse("none");
 	}
 
 	private static String found(float[] samples) {
@@ -53,7 +57,7 @@ class TestPlayedHit {
 
 	@Test
 	void itIsHeardFromTheLeastLevelOn() {
-		assertEquals("300 0.01 | none | none", found(with(300, 0.0101)) + " | " + found(with(300, 0.0099)) + " | " + found(new float[750]));
+		assertEquals("300 0.25 | none | none", found(with(300, 0.25), 0.25, 1000) + " | " + found(with(300, 0.2499), 0.25, 1000) + " | " + found(new float[750]));
 	}
 
 	// what is quieter than the least level is noise, though a quarter as loud as the hit
@@ -70,7 +74,12 @@ class TestPlayedHit {
 		assertEquals("none", found(ringing));
 	}
 
-	// 44 samples are looked at together at 44100 Hz
+	// in the first 30 ms a string may have sounded before: the strum's other strings are not in the samples
+	@Test
+	void aHitInTheFirstThirtyMillisecondsMayHaveStartedBefore() {
+		assertEquals("30 0.50 | none | none | none", found(with(30, 0.5)) + " | " + found(with(29, 0.5)) + " | " + found(add(with(0, 0.4), 30, 0.4, 0.5)) + " | " + found(add(with(0, 0.6), 300, 0.5)));
+	}
+
 	@Test
 	void itIsFoundToTheSampleAtTheDevicesRate() {
 		float[] beat = new float[33075];

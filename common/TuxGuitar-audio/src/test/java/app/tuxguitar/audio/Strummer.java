@@ -14,7 +14,8 @@ public final class Strummer implements TGAudioDevice {
 	private static final int RATE = 44100;
 	private static final int BEAT = RATE * 3 / 4;
 	private static final int COUNT_IN = 4;
-	private static final int HITS = 16;
+	// one more than asked for: who plays along does not stop at once
+	private static final int HITS = 17;
 	private static final float[] HIT = hit();
 
 	private final TGAudioDevice played;
@@ -82,7 +83,7 @@ public final class Strummer implements TGAudioDevice {
 		}
 	}
 
-	// clicks after two beats of silence are new ones
+	// a click after more than a beat of silence starts new ones
 	private void look(long to) {
 		if (this.stream != this.backend.getStream()) {
 			this.stream = this.backend.getStream();
@@ -92,7 +93,7 @@ public final class Strummer implements TGAudioDevice {
 		}
 		for (; this.looked < this.stream.countPlayed() && this.looked < to; this.looked++) {
 			if (this.stream.playedAt(0, this.looked) != 0) {
-				this.start = (this.looked - this.sounded > 2 * BEAT ? this.looked - 1 : this.start);
+				this.start = (this.looked - this.sounded > BEAT + Cable.APART ? this.looked - 1 : this.start);
 				this.sounded = this.looked;
 			}
 		}

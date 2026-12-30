@@ -11,6 +11,7 @@ import java.util.OptionalInt;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -186,6 +187,49 @@ class TestCalibration {
 		this.strummer.strum(0, click -> OptionalInt.empty());
 		this.measureHits(count -> { });
 		assertEquals("[" + HITS_FOUND + ", nothing: too few hits were heard]", this.told.toString());
+	}
+
+	// so late after each click, none where it is missed; how many hits it told of, and what it found
+	private String hitting(IntFunction<OptionalInt> lateness) {
+		int[] told = {0};
+		this.cable.carry(0);
+		this.strummer.strum(1, lateness);
+		this.calibration.begin();
+		this.measureHits(count -> told[0]++);
+		return told[0] + " told, " + this.told.remove(0);
+	}
+
+	@Test
+	void aMissedHitIsNotToldAsHeard() {
+		assertEquals("13 told, a recording offset of 100 samples, 13 hits heard on input 1, half within 0 samples", this.hitting(click -> click % 5 == 1 ? OptionalInt.empty() : OptionalInt.of(0)));
+	}
+
+	// 9 on the click, one so late, 6 a tenth of a second late: 10 must be within 30 ms, 1323 samples, of the middle one
+	private String hittingOneSoLate(int late) {
+		return this.hitting(click -> OptionalInt.of(click < 9 ? 0 : click == 9 ? late : 4410));
+	}
+
+	@Test
+	void hitsAgreeUpToThirtyMillisecondsFromTheMiddleOne() {
+		String close = this.hittingOneSoLate(1323);
+		this.calibration.end(() -> { });
+		assertEquals("16 told, " + HITS_FOUND + " | 16 told, nothing: the hits are too uneven", close + " | " + this.hittingOneSoLate(1324));
+	}
+
+	// 900 samples less than the offset they had, 20.4 ms
+	@Test
+	void playingAlongSaysHowTakesWereLandingBefore() {
+		List<String> said = new ArrayList<String>();
+		this.audio.useRecordingOffset(1000);
+		this.cable.carry(0);
+		this.strummer.strum(1, click -> OptionalInt.of(0));
+		this.calibration.begin();
+		this.calibration.measure(TGCalibrationWay.PLAY_ALONG, count -> { }, finding -> said.add(finding.say().get(1)));
+		TuxGuitarMessages.english(() -> {
+			this.runThreads();
+			return "";
+		});
+		assertEquals("[Your takes were landing 20.4 ms early.]", said.toString());
 	}
 
 	// channel 1 hears a little of what is played on channel 2

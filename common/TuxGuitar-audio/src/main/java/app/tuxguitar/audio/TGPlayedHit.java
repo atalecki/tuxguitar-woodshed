@@ -1,6 +1,8 @@
 package app.tuxguitar.audio;
 
+import java.util.Comparator;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 /**
  * A hit on the strings in what an input delivered over a beat: the sample it starts at, and how loud it gets. It starts
@@ -43,17 +45,14 @@ final class TGPlayedHit {
 	}
 
 	private static int loudest(float[] samples) {
-		int loudest = 0;
-		for (int i = 1; i < samples.length; i++) {
-			loudest = (Math.abs(samples[i]) > Math.abs(samples[loudest]) ? i : loudest);
-		}
-		return loudest;
+		return IntStream.range(0, samples.length).boxed().max(Comparator.comparingDouble(i -> Math.abs(samples[i]))).get();
 	}
 
-	// back from the loudest sample, as long as the sound is that loud again within so many samples
+	// back from the loudest sample, as long as the sound is that loud again within so many samples; so near the first one
+	// that it may have sounded before, where exactly does not matter
 	private static int start(float[] samples, int loudest, double part, int apart) {
 		int start = loudest;
-		for (int i = loudest; i >= 0 && start - i <= apart; i--) {
+		for (int i = loudest; start >= apart && start - i <= apart; i--) {
 			start = (Math.abs(samples[i]) >= part ? i : start);
 		}
 		return start;
