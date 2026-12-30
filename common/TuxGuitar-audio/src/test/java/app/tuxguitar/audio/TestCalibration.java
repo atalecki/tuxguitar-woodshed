@@ -239,6 +239,30 @@ class TestCalibration {
 		assertEquals("16 told, " + HITS_FOUND, this.hitting(click -> OptionalInt.of(0)));
 	}
 
+	// noise is taken only before a hit may come: the strings stop ringing just before the first one
+	@Test
+	void whatSoundsUntilTheHitsBeginIsNoise() {
+		this.strummer.ringOn(this.rig.getBackend().getStream().countPlayed() + 22050 + 118000);
+		assertEquals("0 told, nothing: too few hits were heard", this.hitting(click -> OptionalInt.of(0)));
+	}
+
+	@Test
+	void twelveHitsAreEnoughAndElevenAreNot() {
+		String twelve = this.hitting(click -> click > 0 && click <= 4 ? OptionalInt.empty() : OptionalInt.of(0));
+		this.calibration.end(() -> { });
+		String eleven = this.hitting(click -> click > 0 && click <= 5 ? OptionalInt.empty() : OptionalInt.of(0));
+		assertEquals("12 told, " + HITS_FOUND.replace("16", "12") + " | 11 told, nothing: too few hits were heard", twelve + " | " + eleven);
+	}
+
+	// noise at -60 dBFS, the cable 10 dB: from -40 dBFS in steps of 6, heard once 12 dB above the noise
+	@Test
+	void theClicksAreAsLoudAsTheNoiseAsksFor() {
+		this.cable.setNoise(0.001);
+		this.cable.setGain(Math.pow(10, -0.5));
+		this.measured(count -> { });
+		assertEquals(-34, this.rig.getLoudest(), 0.1);
+	}
+
 	// 9 on the click, one so late, 6 a tenth of a second late: 10 must be within 30 ms, 1323 samples, of the middle one
 	private String hittingOneSoLate(int late) {
 		return this.hitting(click -> OptionalInt.of(click < 9 ? 0 : click == 9 ? late : 4410));
