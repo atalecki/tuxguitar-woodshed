@@ -93,9 +93,13 @@ final class TGCalibrationDialog {
 		return text;
 	}
 
-	// the message for that way of calibrating
-	private static String say(String message, TGCalibrationWay way, String... values) {
-		return TuxGuitar.getProperty("audio.calibration." + message + "." + way.getKey(), values);
+	// the message for that way of calibrating: {0} the clicks that count, {1} those before that give the tempo
+	private static String say(String message, TGCalibrationWay way) {
+		return TuxGuitar.getProperty(key(message, way), new String[] {String.valueOf(way.getClicks()), String.valueOf(way.getCountIn())});
+	}
+
+	private static String key(String message, TGCalibrationWay way) {
+		return "audio.calibration." + message + "." + way.getKey();
 	}
 
 	// a button left for another tells its listeners too, and so does the one chosen already
@@ -111,7 +115,7 @@ final class TGCalibrationDialog {
 	private void choose(TGCalibrationWay chosen) {
 		this.way = chosen;
 		this.ways.forEach((way, button) -> button.setSelected(way == chosen));
-		this.instructions.setText(say("instructions", chosen, String.valueOf(chosen.getClicks())));
+		this.instructions.setText(say("instructions", chosen));
 		this.told.setText("");
 		this.measure.setText(TuxGuitar.getProperty("audio.calibration.measure"));
 		this.measure.setDefaultButton();
@@ -151,7 +155,7 @@ final class TGCalibrationDialog {
 	}
 
 	private void count(int heard) {
-		this.tell(say("count", this.way, String.valueOf(heard), String.valueOf(this.way.getClicks())));
+		this.tell(TuxGuitar.getProperty(key("count", this.way), new String[] {String.valueOf(heard), String.valueOf(this.way.getClicks())}));
 	}
 
 	private void found(TGCalibrationFinding finding) {

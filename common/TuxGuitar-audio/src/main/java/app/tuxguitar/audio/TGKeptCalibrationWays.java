@@ -5,14 +5,14 @@ import app.tuxguitar.util.TGContext;
 /**
  * The way the recording offset used last on each combination of audio devices was found, kept in TuxGuitar's configuration.
  */
-final class TGCalibrationWays {
+final class TGKeptCalibrationWays {
 
 	// followed by a combination
 	private static final String KEY = "audio.calibration.way.";
 
 	private final TGContext context;
 
-	TGCalibrationWays(TGContext context) {
+	TGKeptCalibrationWays(TGContext context) {
 		this.context = context;
 	}
 

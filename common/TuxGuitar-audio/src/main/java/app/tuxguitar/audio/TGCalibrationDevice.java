@@ -39,7 +39,7 @@ final class TGCalibrationDevice {
 	}
 
 	// what the device says a sound takes from the output's clock to the input's, in frames
-	int getReportedDelay() {
+	int getReportedRoundTrip() {
 		return this.device.getInputLatency() + this.device.getOutputLatency();
 	}
 

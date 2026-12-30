@@ -95,7 +95,7 @@ final class TGEchoRun {
 	// the recording offset the clicks ask for: what they took over the latencies the device reports; none when too few
 	// took the same time
 	Optional<Integer> getOffset() {
-		return this.getDelay().map(delay -> delay - this.device.getReportedDelay());
+		return this.getDelay().map(delay -> delay - this.device.getReportedRoundTrip());
 	}
 
 	// why it asks for none

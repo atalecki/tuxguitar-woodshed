@@ -13,15 +13,15 @@ import app.tuxguitar.audio.TGCalibrationDevice.TGCalibrationStopped;
  * One play-along: steady clicks, a few to give the tempo and then those the player hits the strings on. Each hit is
  * listened for on every input channel, over the beat around where it is to arrive by the latencies the device reports:
  * how far off it is, is what it asks the recording offset to be. A hit more than half a beat late counts for the next
- * click: the first one is missing then and one follows the last click, and nothing is found.
+ * click, as an early one. So nothing is found without a hit on the first click, nor from hits earlier than a player's.
  */
 final class TGPlayAlongRun {
 
 	// the clicks to hit, after those that give the tempo
 	static final int CLICKS = 16;
-	private static final int COUNT_IN = 4;
+	static final int COUNT_IN = 4;
 	// seconds from click to click
-	private static final double BEAT = 0.75;
+	static final double BEAT = 0.75;
 	// dBFS
 	private static final double LEVEL = -10;
 	// a hit is so many times louder than the noise (18 dB), and at least so loud (-50 dBFS)
@@ -31,6 +31,8 @@ final class TGPlayAlongRun {
 	private static final int ENOUGH = 12;
 	private static final int AGREEING = 10;
 	private static final double CLOSE = 0.03;
+	// seconds: nobody who plays along is earlier than that on every click
+	private static final double EARLIEST = 0.1;
 
 	private final TGCalibrationDevice device;
 	private final int beat;
@@ -47,15 +49,14 @@ final class TGPlayAlongRun {
 	void play(Runnable heard) throws TGCalibrationStopped {
 		double[] settled = this.device.settle();
 		long start = this.device.play(this.clicks());
-		long first = start + COUNT_IN * this.beat + this.device.getReportedDelay() - this.beat / 2;
+		long first = start + COUNT_IN * this.beat + this.device.getReportedRoundTrip() - this.beat / 2;
 		this.device.waitUntil(first);
 		// strings may ring on from before: what fades while the tempo is given is no noise
 		double[] noise = this.device.quietest(settled, start, first);
-		// the beat after the last click too
-		for (int click = 0; click <= CLICKS; click++) {
+		for (int click = 0; click < CLICKS; click++) {
 			long from = first + click * (long) this.beat;
 			this.device.waitUntil(from + this.beat);
-			if (this.listen(click, from, noise) && click < CLICKS) {
+			if (this.listen(click, from, noise)) {
 				heard.run();
 			}
 		}
@@ -96,10 +97,13 @@ final class TGPlayAlongRun {
 		if (off.stream().filter(each -> each <= this.device.frames(CLOSE)).count() < AGREEING) {
 			return TGCalibrationFinding.nothing(TGCalibrationFinding.Problem.UNEVEN_HITS);
 		}
-		if (hits.mayBeLate()) {
+		if (!hits.first) {
 			return TGCalibrationFinding.nothing(TGCalibrationFinding.Problem.LATE_HITS);
 		}
-		return TGCalibrationFinding.played(new TGCalibrationFinding.Heard(hits.channel, hits.offsets.size(), this.device.getSampleRate()), offset, before, middle(off));
+		if (offset < -this.device.frames(EARLIEST)) {
+			return TGCalibrationFinding.nothing(TGCalibrationFinding.Problem.EARLY_HITS);
+		}
+		return TGCalibrationFinding.played(new TGCalibrationFinding.Heard(TGCalibrationWay.PLAY_ALONG, hits.channel, hits.offsets.size(), this.device.getSampleRate()), offset, before, middle(off));
 	}
 
 	// halfway between the two in the middle of an even number
@@ -113,27 +117,17 @@ final class TGPlayAlongRun {
 		private final int channel;
 		private final List<Integer> offsets = new ArrayList<Integer>();
 		private double loudness;
+		// whether the first click was hit
 		private boolean first;
-		private boolean afterLast;
 
 		Hits(int channel) {
 			this.channel = channel;
 		}
 
-		// one after the last click is no hit asked for
 		void add(int click, int offset, double level) {
-			if (click == CLICKS) {
-				this.afterLast = true;
-				return;
-			}
 			this.first |= (click == 0);
 			this.offsets.add(offset);
 			this.loudness += level;
-		}
-
-		// whether each may be that of the click before
-		boolean mayBeLate() {
-			return this.afterLast && !this.first;
 		}
 	}
 }

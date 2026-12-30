@@ -7,15 +7,14 @@ import java.util.function.IntSupplier;
 
 /**
  * A player who hits muted strings along with a play-along calibration's clicks, over what else is played on the inputs:
- * the fifth click it sounds is the first one hit. Each hit arrives as late as the audio device takes, and as the player is.
+ * the first one hit is the one after those that give the tempo. Each hit arrives as late as the audio device takes, and as the player is.
  */
 public final class Strummer implements TGAudioDevice {
 
 	private static final int RATE = 44100;
-	private static final int BEAT = RATE * 3 / 4;
-	private static final int COUNT_IN = 4;
+	private static final int BEAT = (int) (RATE * TGPlayAlongRun.BEAT);
 	// one more than asked for: who plays along does not stop at once
-	private static final int HITS = 17;
+	private static final int HITS = TGPlayAlongRun.CLICKS + 1;
 	private static final float[] HIT = hit();
 	// how loud strings ring on
 	private static final float RINGING = 0.1f;
@@ -24,6 +23,8 @@ public final class Strummer implements TGAudioDevice {
 	private final IntSupplier late;
 	private TestBackend backend;
 	private int channel;
+	// how many of the clicks that give the tempo are hit too
+	private int early;
 	private double others;
 	private long ringsUntil;
 	private IntFunction<OptionalInt> lateness = click -> OptionalInt.empty();
@@ -58,6 +59,11 @@ public final class Strummer implements TGAudioDevice {
 		this.lateness = lateness;
 	}
 
+	// the last clicks that give the tempo are hit too, so many of them
+	void startEarly(int clicks) {
+		this.early = clicks;
+	}
+
 	// how much of each hit the other input channels hear
 	void reachOthers(double gain) {
 		this.others = gain;
@@ -78,7 +84,7 @@ public final class Strummer implements TGAudioDevice {
 			samples[i] += RINGING;
 		}
 		this.look(from + count);
-		for (int click = 0; click < HITS; click++) {
+		for (int click = -this.early; click < HITS; click++) {
 			this.add(samples, from, click, inputChannel == this.channel ? 1 : this.others);
 		}
 		return samples;
@@ -87,7 +93,7 @@ public final class Strummer implements TGAudioDevice {
 	private void add(float[] samples, long from, int click, double gain) {
 		OptionalInt lateness = this.lateness.apply(click);
 		if (this.start >= 0 && lateness.isPresent()) {
-			long at = this.start + (COUNT_IN + click) * (long) BEAT + this.late.getAsInt() + lateness.getAsInt();
+			long at = this.start + (TGPlayAlongRun.COUNT_IN + click) * (long) BEAT + this.late.getAsInt() + lateness.getAsInt();
 			for (long i = Math.max(at, from); i < Math.min(at + HIT.length, from + samples.length); i++) {
 				samples[(int) (i - from)] += (float) (gain * HIT[(int) (i - at)]);
 			}

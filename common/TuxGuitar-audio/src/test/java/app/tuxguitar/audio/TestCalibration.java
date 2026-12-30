@@ -218,13 +218,50 @@ class TestCalibration {
 		assertEquals(Arrays.asList("15 told, " + A_BEAT_LATE, "15 told, " + A_BEAT_LATE), found);
 	}
 
-	// the first one missed: a hit after the last click is all that tells it from hits that are a beat late
+	// what is found when what is played arrives half a second late, which seems a quarter of a second early
+	private String hittingHalfASecondLate(IntFunction<OptionalInt> lateness) {
+		this.late = 900 + 22050;
+		String found = this.hitting(lateness);
+		this.calibration.end(() -> { });
+		return found;
+	}
+
+	// nothing after the last click gives them away then
 	@Test
-	void aFirstHitMissedIsNoneThatIsLateUnlessOneFollowsTheLastClick() {
+	void hitsThatArriveNearerToTheNextClickAreNotTakenForEarlyOnesWithTheLastOneMissed() {
+		assertEquals("15 told, " + A_BEAT_LATE, this.hittingHalfASecondLate(click -> click >= 15 ? OptionalInt.empty() : OptionalInt.of(0)));
+	}
+
+	// on the last click that gives the tempo too: each click to hit has a hit around it then
+	@Test
+	void hitsThatArriveNearerToTheNextClickAreNotTakenForEarlyOnesWithOneHitTooSoon() {
+		this.strummer.startEarly(1);
+		assertEquals("16 told, nothing: the hits are too early", this.hittingHalfASecondLate(click -> OptionalInt.of(0)));
+	}
+
+	// a tenth of a second, 4410 samples: no player is that early on every click. 100 samples are the cable's
+	@Test
+	void hitsUpToATenthOfASecondEarlyAreFound() {
+		String early = this.hitting(click -> OptionalInt.of(-4510));
+		this.calibration.end(() -> { });
+		assertEquals("16 told, a recording offset of -4410 samples, 16 hits heard on input 1, half within 0 samples | 16 told, nothing: the hits are too early",
+			early + " | " + this.hitting(click -> OptionalInt.of(-4511)));
+	}
+
+	// without the first one, hits may be a beat late, whether or not one follows the last click
+	@Test
+	void withTheFirstHitMissedNothingIsFound() {
 		String stopped = this.hitting(click -> click == 0 || click == 16 ? OptionalInt.empty() : OptionalInt.of(0));
 		this.calibration.end(() -> { });
 		String wentOn = this.hitting(click -> click == 0 ? OptionalInt.empty() : OptionalInt.of(0));
-		assertEquals("15 told, " + HITS_FOUND.replace("16", "15") + " | 15 told, " + A_BEAT_LATE, stopped + " | " + wentOn);
+		assertEquals("15 told, " + A_BEAT_LATE + " | 15 told, " + A_BEAT_LATE, stopped + " | " + wentOn);
+	}
+
+	// the clicks that give the tempo are counted in the message as they sound
+	@Test
+	void whatToDoAboutHitsThatMayBeLateIsSaid() {
+		assertEquals("Your first hit was not heard. Hit the strings on every click after the first 4, and measure again. If you did, the clicks take too long to reach you, as over Bluetooth: listen over a cable instead.",
+			TuxGuitarMessages.english(() -> TGCalibrationFinding.nothing(TGCalibrationFinding.Problem.LATE_HITS).say().get(0)));
 	}
 
 	@Test
@@ -684,7 +721,7 @@ class TestCalibration {
 
 	@Test
 	void whyNothingWasFoundAndWhyItCannotStartAreSaidInTuxGuitarsLanguage() {
-		assertEquals("[No click was heard [Too few clicks were heard [The clicks did not all take the same time [Too few of your hits were heard [Your hits were too uneven to measure [Your first hit was not heard, but one came after the last click [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
+		assertEquals("[No click was heard [Too few clicks were heard [The clicks did not all take the same time [Too few of your hits were heard [Your hits were too uneven to measure [Your first hit was not heard [Your hits came long before the clicks [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
 		assertEquals("Wait until the last calibration has stopped, End the practice session to calibrate, Stop recording to calibrate, Stop the song to calibrate, Choose an audio device to calibrate, Choose an input device to calibrate",
 			TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationRefusal.values()).map(TGCalibrationRefusal::say).collect(Collectors.joining(", "))));
 	}

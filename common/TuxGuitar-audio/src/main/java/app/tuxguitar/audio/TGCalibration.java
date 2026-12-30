@@ -43,6 +43,7 @@ public final class TGCalibration {
 
 	private final TGContext context;
 	private final TGCalibrationVeto veto;
+	private final TGKeptCalibrationWays ways;
 	private volatile TGCalibrationWait wait = TGCalibrationWait.looking(STALL_MILLISECONDS);
 	private volatile Executor opener = Runnable::run;
 	// written holding the lock; read by the measuring thread and the veto too
@@ -59,6 +60,7 @@ public final class TGCalibration {
 	private TGCalibration(TGContext context) {
 		this.context = context;
 		this.veto = TGCalibrationVeto.register(context, this::isUnderWay);
+		this.ways = new TGKeptCalibrationWays(context);
 	}
 
 	public static TGCalibration getInstance(TGContext context) {
@@ -101,9 +103,10 @@ public final class TGCalibration {
 		return this.state != State.IDLE;
 	}
 
-	// the way the recording offset used last on the devices open was found: what a window offers first
+	// the way the recording offset used last on the devices open was found, the clicks' echo before and without devices:
+	// what a window offers first
 	public TGCalibrationWay getWay() {
-		return this.audio().getCalibrationWay();
+		return this.audio().getOpenDevices().map(this.ways::get).orElse(TGCalibrationWay.ECHO);
 	}
 
 	// measures that way on a thread of its own, unless it does already (false): heard is told how many clicks, or hits,
@@ -222,7 +225,7 @@ public final class TGCalibration {
 	public synchronized OptionalInt use() {
 		this.found.ifPresent(offset -> {
 			this.audio().useRecordingOffset(offset);
-			this.audio().keepCalibrationWay(this.way);
+			this.audio().getOpenDevices().ifPresent(devices -> this.ways.set(devices, this.way));
 		});
 		return this.found;
 	}

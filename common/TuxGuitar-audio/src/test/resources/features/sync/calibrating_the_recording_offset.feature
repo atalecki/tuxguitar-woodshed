@@ -237,8 +237,8 @@ Feature: Calibrating the recording offset
   Rule: with nothing but my guitar on the input, I play along instead
 
     # an amplifier's USB input delivers the guitar only: no click can come back on it. 4 clicks give the tempo, 80 a
-    # minute, and I hit muted strings on the next 16. The middle of how late I am is the offset. A hit after the last
-    # click matters only when the first one was missed: I may be a whole beat late then
+    # minute, and I hit muted strings on the next 16. The middle of how late I am is the offset. The first of
+    # them must be heard: without it I may be a whole beat late
 
     Scenario Outline: the offset is how late my hits arrive over what the driver reports
       Given I have set the audio device to "Test Interface" with <real> samples of input latency, reporting 900
@@ -288,7 +288,8 @@ Feature: Calibrating the recording offset
       And what it found cannot be used
       And the recording offset is 0 samples
 
-    # more than half a beat late, 375 ms, a hit is nearer to the next click than to its own, and would seem early
+    # more than half a beat late, 375 ms, a hit is nearer to the next click than to its own, and would seem early: the
+    # first one is missing then, and what seems more than 100 ms early is not taken for a player's hits either
 
     Scenario: hits that take too long to arrive are not taken for early ones
       Given I have set the audio device to "Test Interface" with 22950 samples of input latency, reporting 900

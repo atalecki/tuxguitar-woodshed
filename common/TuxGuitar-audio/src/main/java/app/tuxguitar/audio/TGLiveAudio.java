@@ -280,16 +280,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 		TGAudioSession.getInstance(this.context).setRecordingOffset(samples);
 	}
 
-	// the way the recording offset used last on the devices open was found; the clicks' echo before, and without devices
-	synchronized TGCalibrationWay getCalibrationWay() {
-		return this.getOpenDevices().map(new TGCalibrationWays(this.context)::get).orElse(TGCalibrationWay.ECHO);
-	}
-
-	synchronized void keepCalibrationWay(TGCalibrationWay way) {
-		this.getOpenDevices().ifPresent(devices -> new TGCalibrationWays(this.context).set(devices, way));
-	}
-
-	private Optional<TGAudioDevices> getOpenDevices() {
+	// the combination of devices open; none without a device
+	synchronized Optional<TGAudioDevices> getOpenDevices() {
 		return Optional.ofNullable(this.opened).flatMap(open -> open.devices);
 	}
 
