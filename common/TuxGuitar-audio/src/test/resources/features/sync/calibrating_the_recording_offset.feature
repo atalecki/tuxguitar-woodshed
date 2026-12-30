@@ -234,6 +234,64 @@ Feature: Calibrating the recording offset
       And take 1 of track 2 is sample for sample what it was
       And there is nothing new to undo
 
+  Rule: with nothing but my guitar on the input, I play along instead
+
+    # an amplifier's USB input delivers the guitar only: no click can come back on it. 4 clicks give the tempo, 80 a
+    # minute, and I hit muted strings on the next 16. The middle of how late I am is the offset
+
+    Scenario Outline: the offset is how late my hits arrive over what the driver reports
+      Given I have set the audio device to "Test Interface" with <real> samples of input latency, reporting 900
+      And I hit the strings on each click on input channel 1
+      When I calibrate the recording offset by playing along
+      Then the calibration heard 16 of my 16 hits on input channel 1
+      And the calibration found a recording offset of <offset> samples within 5 samples
+
+      Examples:
+        | real | offset |
+        | 1173 | 273    |
+        | 900  | 0      |
+        | 700  | -200   |
+
+    Scenario: how early or late I tend to play is part of it
+      Given I hit the strings 20.0 ms after each click on input channel 1
+      When I calibrate the recording offset by playing along
+      Then the calibration found a recording offset of 882 samples within 5 samples
+      And the calibration says my takes were landing 20.0 ms late
+
+    Scenario: the input I play on is found by itself
+      Given I hit the strings on each click on input channel 2
+      When I calibrate the recording offset by playing along
+      Then the calibration heard 16 of my 16 hits on input channel 2
+
+    Scenario: it says how even my hits were
+      Given I hit the strings up to 20.0 ms off each click on input channel 1
+      When I calibrate the recording offset by playing along
+      Then the calibration found a recording offset of 0 samples within 5 samples
+      And the calibration says half of my hits were within 10.0 ms
+
+    Scenario Outline: a few bad hits do not spoil it, many do
+      Given I hit the strings on each click on input channel 1, but <bad>
+      When I calibrate the recording offset by playing along
+      Then the calibration <result>
+
+      Examples:
+        | bad                    | result                                                  |
+        | miss 4 of them         | found a recording offset of 0 samples within 5 samples  |
+        | miss 5 of them         | found nothing, because "too few hits were heard"        |
+        | 6 of them 100 ms late  | found a recording offset of 0 samples within 5 samples  |
+        | 7 of them 100 ms late  | found nothing, because "the hits are too uneven"        |
+
+    Scenario: without a hit it finds nothing
+      When I calibrate the recording offset by playing along
+      Then the calibration found nothing, because "too few hits were heard"
+      And what it found cannot be used
+      And the recording offset is 0 samples
+
+    Scenario: the clicks play once through
+      Given I hit the strings on each click on input channel 1
+      When I calibrate the recording offset by playing along
+      Then the audio device sounded 20 clicks
+
   Rule: a calibration has the audio device to itself
 
     Scenario: the clicks do not go round and round through a monitored track

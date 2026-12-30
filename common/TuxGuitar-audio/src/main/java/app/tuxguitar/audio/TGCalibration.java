@@ -18,10 +18,11 @@ import app.tuxguitar.util.log.TGLog;
 import app.tuxguitar.util.singleton.TGSingletonUtil;
 
 /**
- * Calibration: the recording offset of the audio devices open, measured by clicks heard back on an input. From begin to
+ * Calibration: the recording offset of the audio devices open, measured by clicks heard back on an
+ * input, or by the player hitting the strings along with them (TGCalibrationWay). From begin to
  * end it has the audio device to itself: the TuxGuitar Synthesizer sounds nothing, a monitored input included, so a
  * cable from the output to the input cannot howl, and nothing starts to play or record (TGCalibrationVeto). Each measure
- * plays its clicks, opens the device again and plays them again; nothing is kept until it is used. One per context.
+ * of the clicks' echo plays them, opens the device again and plays them again; nothing is kept until it is used. One per context.
  */
 public final class TGCalibration {
 
@@ -100,23 +101,30 @@ public final class TGCalibration {
 		return this.state != State.IDLE;
 	}
 
-	// measures on a thread of its own, unless it does already (false): heard is told how many clicks were heard so far,
+	// the way the devices open were calibrated last: what a window offers first
+	public TGCalibrationWay getWay() {
+		return this.audio().getCalibrationWay();
+	}
+
+	// measures that way on a thread of its own, unless it does already (false): heard is told how many clicks, or hits,
+	// were heard so far,
 	// told what was found; stopped before, told nothing. Both are told on that thread
-	public synchronized boolean measure(IntConsumer heard, Consumer<TGCalibrationFinding> told) {
+	public synchronized boolean measure(TGCalibrationWay way, IntConsumer heard, Consumer<TGCalibrationFinding> told) {
 		boolean starts = (this.state == State.READY);
 		if (starts) {
 			this.state = State.MEASURING;
 			this.found = OptionalInt.empty();
-			TGThreadManager.getInstance(this.context).start(() -> this.measureNow(heard, told));
+			this.audio().keepCalibrationWay(way);
+			TGThreadManager.getInstance(this.context).start(() -> this.measureNow(way, heard, told));
 		}
 		return starts;
 	}
 
 	// one that fails unexpectedly is finished too, as if the device had stopped: nothing plays until it is
-	private void measureNow(IntConsumer heard, Consumer<TGCalibrationFinding> told) {
+	private void measureNow(TGCalibrationWay way, IntConsumer heard, Consumer<TGCalibrationFinding> told) {
 		TGCalibrationFinding finding = TGCalibrationFinding.nothing(Problem.DEVICE_STOPPED);
 		try {
-			finding = this.find(heard);
+			finding = this.find(way, heard);
 		} finally {
 			this.finish(finding).ifPresent(told);
 		}
@@ -135,18 +143,18 @@ public final class TGCalibration {
 		return Optional.of(finding);
 	}
 
-	private TGCalibrationFinding find(IntConsumer heard) {
+	private TGCalibrationFinding find(TGCalibrationWay way, IntConsumer heard) {
 		int[] count = {0};
 		try {
-			return this.findCounting(() -> heard.accept(++count[0]));
+			Runnable counting = () -> heard.accept(++count[0]);
+			return (way == TGCalibrationWay.PLAY_ALONG ? this.findPlayingAlong(counting) : this.findCounting(counting));
 		} catch (TGCalibrationStopped e) {
 			return TGCalibrationFinding.nothing(Problem.DEVICE_STOPPED);
 		}
 	}
 
 	private TGCalibrationFinding findCounting(Runnable heard) throws TGCalibrationStopped {
-		TGCalibrationPlayer firstPlayer = new TGCalibrationPlayer();
-		TGCalibrationRun first = this.run(this.audio().isOpen() && !this.stalled ? this.audio().getDevice() : this.reopen(firstPlayer), firstPlayer);
+		TGCalibrationRun first = this.run(this.takeOpen());
 		OptionalInt channel = first.findChannel();
 		if (!channel.isPresent()) {
 			return TGCalibrationFinding.nothing(Problem.NOT_HEARD);
@@ -155,12 +163,31 @@ public final class TGCalibration {
 		if (!first.getOffset().isPresent()) {
 			return TGCalibrationFinding.nothing(first.getProblem());
 		}
-		TGCalibrationPlayer player = new TGCalibrationPlayer();
-		TGCalibrationRun again = this.run(this.reopen(player), player);
+		TGCalibrationRun again = this.run(this.takeAgain());
 		again.setLevel(first.getLevel());
 		again.count(channel.getAsInt(), heard);
-		int before = TGAudioSession.getInstance(this.context).getRecordingOffset();
-		return again.getOffset().map(offset -> TGCalibrationFinding.of(channel.getAsInt(), first, again, before)).orElseGet(() -> TGCalibrationFinding.nothing(again.getProblem()));
+		return again.getOffset().map(offset -> TGCalibrationFinding.of(channel.getAsInt(), first, again, this.getOffsetBefore())).orElseGet(() -> TGCalibrationFinding.nothing(again.getProblem()));
+	}
+
+	// once through: how much a driver's delay changes when it is opened again would be lost in how the player varies
+	private TGCalibrationFinding findPlayingAlong(Runnable heard) throws TGCalibrationStopped {
+		TGPlayAlongRun run = new TGPlayAlongRun(this.takeOpen());
+		run.play(heard);
+		return run.find(this.getOffsetBefore());
+	}
+
+	private int getOffsetBefore() {
+		return TGAudioSession.getInstance(this.context).getRecordingOffset();
+	}
+
+	// the device as it is open; opened again when it stopped
+	private TGCalibrationDevice takeOpen() throws TGCalibrationStopped {
+		return (this.audio().isOpen() && !this.stalled ? this.take(this.audio().getDevice(), new TGCalibrationPlayer()) : this.takeAgain());
+	}
+
+	private TGCalibrationDevice takeAgain() throws TGCalibrationStopped {
+		TGCalibrationPlayer player = new TGCalibrationPlayer();
+		return this.take(this.reopen(player), player);
 	}
 
 	// opened again where the app opens audio devices, as some drivers work on that thread only; none once it was ended
@@ -173,8 +200,8 @@ public final class TGCalibration {
 	}
 
 	// on the device, once it is silent
-	private TGCalibrationRun run(Optional<TGLiveDevice> device, TGCalibrationPlayer player) throws TGCalibrationStopped {
-		TGCalibrationRun run = new TGCalibrationRun(this.take(device, player));
+	private TGCalibrationRun run(TGCalibrationDevice device) throws TGCalibrationStopped {
+		TGCalibrationRun run = new TGCalibrationRun(device);
 		run.settle();
 		return run;
 	}

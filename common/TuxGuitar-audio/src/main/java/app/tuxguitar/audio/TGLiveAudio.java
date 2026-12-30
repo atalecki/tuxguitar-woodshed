@@ -275,9 +275,22 @@ public final class TGLiveAudio implements TGSynthOutput {
 
 	// the recording offset of the devices open, from now on
 	public synchronized void useRecordingOffset(int samples) {
-		Optional.ofNullable(this.opened).flatMap(open -> open.devices).ifPresent(devices -> this.offsets.set(devices, samples));
+		this.getOpenDevices().ifPresent(devices -> this.offsets.set(devices, samples));
 		this.uncalibrated = false;
 		TGAudioSession.getInstance(this.context).setRecordingOffset(samples);
+	}
+
+	// the way the devices open were calibrated last; the clicks' echo before, and without devices
+	synchronized TGCalibrationWay getCalibrationWay() {
+		return this.getOpenDevices().map(new TGCalibrationWays(this.context)::get).orElse(TGCalibrationWay.ECHO);
+	}
+
+	synchronized void keepCalibrationWay(TGCalibrationWay way) {
+		this.getOpenDevices().ifPresent(devices -> new TGCalibrationWays(this.context).set(devices, way));
+	}
+
+	private Optional<TGAudioDevices> getOpenDevices() {
+		return Optional.ofNullable(this.opened).flatMap(open -> open.devices);
 	}
 
 	// whether calibration is worth offering: the devices open have an input to hear its clicks on, and no recording offset

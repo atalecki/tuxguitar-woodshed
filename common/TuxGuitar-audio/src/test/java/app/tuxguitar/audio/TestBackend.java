@@ -237,6 +237,11 @@ public final class TestBackend implements TGAudioBackend {
 			return (block >= 0 && block < this.played.size() ? this.played.get(block)[channel][(int) (frame % this.getBlock())] : 0f);
 		}
 
+		// the frames the callback played so far
+		long countPlayed() {
+			return this.played.size() * (long) this.getBlock();
+		}
+
 		// what the callback played, each output channel from the first block run
 		public float[][] getPlayed() {
 			float[][] played = new float[this.outputs.length][this.played.size() * this.getBlock()];

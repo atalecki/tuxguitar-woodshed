@@ -53,7 +53,8 @@ class TestCalibration {
 
 	private final SongActionFixture fixture = SongActionFixture.onDocument();
 	private int late = 1000;
-	private final Cable cable = new Cable(new SilentDevice(), () -> this.late);
+	private final Strummer strummer = new Strummer(new SilentDevice(), () -> this.late);
+	private final Cable cable = new Cable(this.strummer, () -> this.late);
 	private final LaterRuns threads = new LaterRuns();
 	private final List<String> told = new ArrayList<String>();
 	private final TGLiveAudio audio;
@@ -72,6 +73,7 @@ class TestCalibration {
 		this.audio = TGLiveAudio.getInstance(this.fixture.context);
 		this.rig = new CalibrationRig(this.fixture.context, this.cable, REPORTING);
 		this.calibration = this.rig.getCalibration();
+		this.strummer.hangOn(this.rig);
 		this.cable.carry(1);
 		this.rig.open(2);
 	}
@@ -82,7 +84,7 @@ class TestCalibration {
 	}
 
 	private boolean measure(IntConsumer heard) {
-		return this.calibration.measure(heard, finding -> this.told.add(finding.toString()));
+		return this.calibration.measure(TGCalibrationWay.ECHO, heard, finding -> this.told.add(finding.toString()));
 	}
 
 	private void runThreads() {
@@ -153,6 +155,108 @@ class TestCalibration {
 		assertEquals("true [nothing: the audio device stopped, " + FOUND + "]", held + " " + this.told);
 	}
 
+	// the player hits the strings on each click, on an input nothing else reaches; begun, and measured so
+	private void playAlong(IntConsumer heard) {
+		this.cable.carry(0);
+		this.strummer.strum(1, click -> OptionalInt.of(0));
+		this.calibration.begin();
+		this.measureHits(heard);
+	}
+
+	private void measureHits(IntConsumer heard) {
+		this.calibration.measure(TGCalibrationWay.PLAY_ALONG, heard, finding -> this.told.add(finding.toString()));
+		this.runThreads();
+	}
+
+	private static final String HITS_FOUND = "a recording offset of 100 samples, 16 hits heard on input 1, half within 0 samples";
+
+	@Test
+	void playingAlongTellsEachHitHeardThenWhatItFoundOnTheDeviceAsItIsOpen() {
+		List<Integer> heard = new ArrayList<Integer>();
+		int openings = this.rig.getBackend().countOpenings();
+		this.playAlong(heard::add);
+		assertEquals("[" + HITS_FOUND + "] 0", this.told + " " + (this.rig.getBackend().countOpenings() - openings));
+		assertEquals(IntStream.rangeClosed(1, 16).boxed().collect(Collectors.toList()), heard);
+	}
+
+	@Test
+	void hitsAreHeardOverNoiseButNoiseIsNoHit() {
+		this.cable.setNoise(0.005);
+		this.playAlong(count -> { });
+		this.strummer.strum(0, click -> OptionalInt.empty());
+		this.measureHits(count -> { });
+		assertEquals("[" + HITS_FOUND + ", nothing: too few hits were heard]", this.told.toString());
+	}
+
+	// channel 1 hears a little of what is played on channel 2
+	@Test
+	void theInputThatHearsTheHitsLoudestIsTheOneTheyAreOn() {
+		this.strummer.reachOthers(0.1);
+		this.cable.carry(0);
+		this.strummer.strum(2, click -> OptionalInt.of(0));
+		this.calibration.begin();
+		this.measureHits(count -> { });
+		assertEquals("[" + HITS_FOUND.replace("input 1", "input 2") + "]", this.told.toString());
+	}
+
+	@Test
+	void whatPlayingAlongFoundIsUsedAsAnyOther() {
+		this.audio.useRecordingOffset(1000);
+		this.playAlong(count -> { });
+		assertEquals("OptionalInt[100], 100", this.calibration.use() + ", " + TGAudioSession.getInstance(this.fixture.context).getRecordingOffset());
+	}
+
+	@Test
+	void playingAlongEndedMeanwhileStopsAndTellsNothing() {
+		this.playAlong(count -> {
+			if (count == 3) {
+				this.calibration.end(() -> this.told.add("free"));
+			}
+		});
+		assertEquals("[free] false", this.told + " " + this.calibration.isUnderWay());
+	}
+
+	// the amplifier switched off, then on again
+	@Test
+	void aDeviceThatStoppedWhilePlayingAlongIsOpenedAgain() {
+		this.playAlong(count -> {
+			if (count == 3) {
+				this.rig.getBackend().getStream().close();
+			}
+		});
+		this.measureHits(count -> { });
+		assertEquals("[nothing: the audio device stopped, " + HITS_FOUND + "]", this.told.toString());
+	}
+
+	private void openHostApi(String hostApi) {
+		this.audio.open(new TGAudioSettings(hostApi, "", "", 2));
+	}
+
+	// each combination of devices keeps its own, whatever was found; never calibrated, the clicks' echo
+	@Test
+	void theWayDevicesWereCalibratedLastIsKeptForThem() {
+		this.rig.getBackend().list(0, 0, new TGAudioDeviceInfo(0, "Interface", "Test", 2, 2, 44100), new TGAudioDeviceInfo(1, "Amplifier", "Other", 2, 2, 44100));
+		this.openHostApi("Other");
+		TGCalibrationWay before = this.calibration.getWay();
+		this.playAlong(count -> { });
+		this.calibration.end(() -> { });
+		TGCalibrationWay after = this.calibration.getWay();
+		this.openHostApi("Test");
+		TGCalibrationWay other = this.calibration.getWay();
+		this.openHostApi("Other");
+		TGCalibrationWay again = this.calibration.getWay();
+		this.audio.close();
+		assertEquals("ECHO PLAY_ALONG ECHO PLAY_ALONG ECHO", before + " " + after + " " + other + " " + again + " " + this.calibration.getWay());
+	}
+
+	@Test
+	void measuringTheOtherWayAgainKeepsThatOne() {
+		this.playAlong(count -> { });
+		this.measure(count -> { });
+		this.runThreads();
+		assertEquals(TGCalibrationWay.ECHO, this.calibration.getWay());
+	}
+
 	// each measure opens it once, for its second half
 	@Test
 	void aDeviceThatDidNotStallIsNotOpenedAnewToMeasureAgain() {
@@ -168,7 +272,7 @@ class TestCalibration {
 		List<String> said = new ArrayList<String>();
 		this.late = first;
 		this.calibration.begin();
-		this.calibration.measure(count -> this.late = (count == 8 ? again : this.late), finding -> said.addAll(finding.say().subList(1, 3)));
+		this.calibration.measure(TGCalibrationWay.ECHO, count -> this.late = (count == 8 ? again : this.late), finding -> said.addAll(finding.say().subList(1, 3)));
 		this.runThreads();
 		this.calibration.use();
 		this.calibration.end(() -> { });
@@ -458,7 +562,7 @@ class TestCalibration {
 
 	@Test
 	void whyNothingWasFoundAndWhyItCannotStartAreSaidInTuxGuitarsLanguage() {
-		assertEquals("[No click was heard [Too few clicks were heard [The clicks did not all take the same time [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
+		assertEquals("[No click was heard [Too few clicks were heard [The clicks did not all take the same time [Too few of your hits were heard [Your hits were too uneven to measure [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
 		assertEquals("Wait until the last calibration has stopped, End the practice session to calibrate, Stop recording to calibrate, Stop the song to calibrate, Choose an audio device to calibrate, Choose an input device to calibrate",
 			TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationRefusal.values()).map(TGCalibrationRefusal::say).collect(Collectors.joining(", "))));
 	}

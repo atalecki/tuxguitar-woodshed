@@ -2,8 +2,6 @@ package app.tuxguitar.audio;
 
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.configuration.TGConfigManager;
@@ -23,9 +21,8 @@ final class TGRecordingOffsets {
 		this.context = context;
 	}
 
-	// a device's name may hold any character, a separator's too
 	private static String key(TGAudioDevices devices) {
-		return KEY + "." + Stream.of(devices.getHostApi(), devices.getInput(), devices.getOutput()).map(name -> name.replace("%", "%25").replace("/", "%2F")).collect(Collectors.joining("/"));
+		return KEY + "." + devices.toKey();
 	}
 
 	OptionalInt get(TGAudioDevices devices) {
