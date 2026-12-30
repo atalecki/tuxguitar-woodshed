@@ -7,14 +7,14 @@ sidebar:
 
 ## What it tests
 
-Branch `feature/play-along-calibration`, commit `9eeb6ea0f`. TuxGuitar finds audio devices connected after it started, shows them
-without a Host API chosen, and never records from another input than the one you chose.
+Branch `feature/play-along-calibration`, commit `7ecbed801`. TuxGuitar finds audio devices connected after
+it started, shows them without a Host API chosen, and never records from another input than the one you chose.
 
 ## Setup
 
 You need a USB amplifier or interface with an input (below: the amplifier, for example a Spark Mini) and a guitar.
 Speakers or headphones that stay connected are the other output. Close any running TuxGuitar and disconnect the
-amplifier. Build and launch with the VS Code task **app: build + run**, at commit `9eeb6ea0f` or later. In Settings > Sound, the
+amplifier. Build and launch with the VS Code task **app: build + run**, at commit `7ecbed801` or later. In Settings > Sound, the
 MIDI Port is "TuxGuitar Synthesizer". Open a song with one guitar track, saved under a name of its own.
 
 ## Steps

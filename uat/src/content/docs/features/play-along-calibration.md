@@ -7,14 +7,14 @@ sidebar:
 
 ## What it tests
 
-Branch `feature/play-along-calibration`, commit `9eeb6ea0f`. An amplifier connected by USB, such as a Spark Mini, delivers
+Branch `feature/play-along-calibration`, commit `7ecbed801`. An amplifier connected by USB, such as a Spark Mini, delivers
 your guitar and nothing else, so TuxGuitar can never hear its own clicks on it. Calibrate can now measure while you hit
 the strings along with the clicks. The cable and microphone method is still there.
 
 ## Setup
 
 You need a USB amplifier with your guitar plugged into it. Close any running TuxGuitar, then build and launch with the
-VS Code task **app: build + run**, at commit `9eeb6ea0f` or later. Connect the amplifier and turn it on. In
+VS Code task **app: build + run**, at commit `7ecbed801` or later. Connect the amplifier and turn it on. In
 Tools > Audio Device... choose its input and its speakers (for a Spark Mini: "Line (Spark MINI USB)" and "Speakers (Spark MINI USB)"),
 and write down the Recording offset shown.
 

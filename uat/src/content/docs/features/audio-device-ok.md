@@ -13,7 +13,7 @@ device unplugged, and an offset you accept with Use is the one OK keeps.
 ## Setup
 
 Close any running TuxGuitar first. Build and launch with the VS Code task **app: build + run**, at commit `da7b02407` or later;
-steps 10 to 12 need branch `feature/play-along-calibration`, commit `9eeb6ea0f` or later.
+steps 10 to 12 need branch `feature/play-along-calibration`, commit `7ecbed801` or later.
 In Settings > Sound, the MIDI Port is "TuxGuitar Synthesizer". Write down all that Tools > Audio Device... shows: Host API,
 input, output, input channels and Recording offset. You set them back in the last step. Steps 4 to 12 need your audio
 interface, and steps 4, 6 and 8 a cable from its output to an input. Take your headphones off and turn the speakers down
