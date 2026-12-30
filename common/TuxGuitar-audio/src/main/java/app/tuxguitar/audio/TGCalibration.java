@@ -9,8 +9,8 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
+import app.tuxguitar.audio.TGCalibrationDevice.TGCalibrationStopped;
 import app.tuxguitar.audio.TGCalibrationFinding.Problem;
-import app.tuxguitar.audio.TGCalibrationRun.TGCalibrationStopped;
 import app.tuxguitar.audio.action.TGCalibrationVeto;
 import app.tuxguitar.thread.TGThreadManager;
 import app.tuxguitar.util.TGContext;
@@ -172,12 +172,18 @@ public final class TGCalibration {
 		return opened.getNow(Optional.empty());
 	}
 
-	// on the device, once it is silent; stopped without one
+	// on the device, once it is silent
 	private TGCalibrationRun run(Optional<TGLiveDevice> device, TGCalibrationPlayer player) throws TGCalibrationStopped {
-		TGCalibrationRun run = new TGCalibrationRun(device.orElseThrow(TGCalibrationStopped::new), player, this.wait, this::isEnded);
-		this.audio().takeOver(player);
+		TGCalibrationRun run = new TGCalibrationRun(this.take(device, player));
 		run.settle();
 		return run;
+	}
+
+	// the device, sounding what the player is asked for from now on; stopped without one
+	private TGCalibrationDevice take(Optional<TGLiveDevice> device, TGCalibrationPlayer player) throws TGCalibrationStopped {
+		TGCalibrationDevice taken = new TGCalibrationDevice(device.orElseThrow(TGCalibrationStopped::new), player, this.wait, this::isEnded);
+		this.audio().takeOver(player);
+		return taken;
 	}
 
 	// the measure under way was: it stops, and tells nothing
