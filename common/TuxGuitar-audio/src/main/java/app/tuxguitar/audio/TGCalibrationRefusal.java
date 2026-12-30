@@ -26,6 +26,9 @@ public enum TGCalibrationRefusal {
 	// the audio device is busy, whichever it is
 	static final Set<TGCalibrationRefusal> BUSY = EnumSet.of(CALIBRATING, PRACTICE, RECORDING, PLAYING);
 
+	// the player plays: stopping it ends that
+	static final Set<TGCalibrationRefusal> PLAYS = EnumSet.of(PRACTICE, PLAYING);
+
 	private final String english;
 	private final String message;
 	private final Predicate<TGContext> cause;

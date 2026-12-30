@@ -109,7 +109,10 @@ latency reaching `TGSynthModel.setOutputLatency`; without a device it says why a
 The desktop does so in its audio plugin (`desktop/TuxGuitar-audio-ui`: settings, Record, arming, adding an audio track,
 a Recording window showing `TGAudioStatus` (recording state, Record only when it can start, the armed tracks' input
 meters), a track's monitoring and input channels picked through `TGInputChoice`; see the plugin for what it does not
-offer yet). Without a device Record is refused, and an input channel the device did not open captures silence. The
+offer yet). Without a device, or with a default one standing in for the input chosen, Record stops what plays and looks
+for the devices connected now (`TGLiveAudio.lookForInput`); it is refused if the input is still missing
+(`INPUT_MISSING`, which names it) or there is still no device. Opening the settings looks for them too, unless the device
+is busy (`lookAgain`). An input channel the device did not open captures silence. The
 Count In / Metronome click is a TuxGuitar setting kept in the app's configuration (`MidiClick.read`/`write`). Plugin editors are implemented headless: `TGLivePlugins` knows each VST3 plugin of a
 sound chain as it runs (a live render's, else one kept open for its element), opens its own editor or TuxGuitar's
 parameter editor (`TGOpenPluginEditorAction`), and turns one gesture or preset in it into one
@@ -996,7 +999,8 @@ measures 1 to 3" means each measure sounds its tone, within 1%, and no other abo
 - **Session refusals**: with "Record and score this session" on, Start is refused, saying why, before anything is offered
   or asked, when the note detector does not run on this computer ("Interleaved practice cannot record and score this
   session: the note detector is not available on this computer. Turn off Record and score this session to practise.",
-  `audio.session.refusal.detector-unsupported`, `{0}` the mode), when no audio device is open to record from
+  `audio.session.refusal.detector-unsupported`, `{0}` the mode), when the input chosen was not found, though it was
+  looked for again, which ends what plays (as Record says it, whether or not a default one stands in), when no audio device is open to record from
   ("Interleaved practice cannot record this session: there is no audio device to record from. Choose one in Tools >
   Audio Device, or turn off Record and score this session.", `audio.session.refusal.no-device`), when the MIDI Port is
   not the TuxGuitar Synthesizer or the device has no input (as Record says it), and when the song has no tab track

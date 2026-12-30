@@ -178,6 +178,10 @@ public class TestSessionStart {
 
 	// started with the Spark kept as the input and a headset standing in for it; these are connected since
 	private String startWithout(TGAudioDeviceInfo... connected) {
+		return startWithoutAfter(() -> { }, connected);
+	}
+
+	private String startWithoutAfter(Runnable before, TGAudioDeviceInfo... connected) {
 		KeptSettings.install(fixture.context);
 		TGLiveAudio audio = TGLiveAudio.getInstance(fixture.context);
 		TGAudioConfig.keep(fixture.context, new TGAudioSettings("MME", "Spark", "", 2)::write);
@@ -186,6 +190,7 @@ public class TestSessionStart {
 		audio.openKept();
 		backend.connect(0, 0, connected);
 		try {
+			before.run();
 			return start(1, 2) + " / " + finish() + " " + audio.getInputName() + " " + asked;
 		} finally {
 			player.stop();
@@ -197,6 +202,18 @@ public class TestSessionStart {
 	@Test
 	public void anInputConnectedMeanwhileIsFoundAndTheSessionRecorded() {
 		assertEquals("started | false false / true true Spark (MME) []", startWithout(device(0, "Headset"), device(1, "Spark")));
+	}
+
+	// a session that is not recorded plays: it ends, as another start ends it, and the input is found
+	@Test
+	public void aSessionThatPlaysEndsToLookForTheInput() {
+		Runnable unrecorded = () -> {
+			choice.choose(false);
+			start(3, 4);
+			choice.choose(true);
+			threads.clear();
+		};
+		assertEquals("started | false false / true true Spark (MME) []", startWithoutAfter(unrecorded, device(0, "Headset"), device(1, "Spark")));
 	}
 
 	// a stand-in is never recorded from; it is looked for once

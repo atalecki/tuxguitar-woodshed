@@ -78,10 +78,19 @@ public final class TGRecordStart {
 		this.takeShown = takeShown;
 	}
 
-	// records from the tick; a device connected since they were listed is found first
-	public void press(long from) {
-		this.look.run();
+	// why it cannot record now, if it cannot; a missing device is looked for first, which ends what plays
+	private TGRecordRefusal findRefusal() {
 		TGRecordRefusal refusal = TGRecordRefusal.ofPress(this.conditions.get());
+		if (refusal == null || !refusal.isMissingDevice()) {
+			return refusal;
+		}
+		this.look.run();
+		return TGRecordRefusal.ofPress(this.conditions.get());
+	}
+
+	// records from the tick
+	public void press(long from) {
+		TGRecordRefusal refusal = this.findRefusal();
 		TGStatusHint.getInstance(this.context).recordPressed(refusal);
 		if (refusal != null) {
 			LOG.warn("recording refused: " + refusal);

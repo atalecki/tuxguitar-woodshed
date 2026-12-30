@@ -46,6 +46,10 @@ _Avoid_: Latency setting, delay, compensation
 Measuring the **Recording offset** by playing clicks and timing what comes back on the input: their **Echo**, or in a **Play-along** the player.
 _Avoid_: Latency test, sync, tuning
 
+**Way of calibrating**:
+How a **Calibration** hears its clicks answered: by their **Echo** or in a **Play-along**.
+_Avoid_: Mode, method
+
 **Echo**:
 The clicks of a **Calibration** heard back on an input, over a cable or a microphone.
 _Avoid_: Feedback

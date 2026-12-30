@@ -18,7 +18,7 @@ public enum TGRecordRefusal {
 	NO_ARMED_TRACK("no track is armed", "audio.record.refusal.no-armed-track", now -> !now.isArmed()),
 	MIDI_PORT("the MIDI port is not the TuxGuitar Synthesizer", "audio.record.refusal.midi-port", now -> !now.isSynthesizerPort()),
 	// {1} in its message: the input chosen. A default one may stand in for it, which is not recorded from
-	INPUT_MISSING("the input device chosen was not found", "audio.record.refusal.input-missing", now -> now.getMissingInput() != null),
+	INPUT_MISSING("the input device chosen was not found", "audio.record.refusal.input-missing", now -> now.getMissingInput().isPresent()),
 	NO_DEVICE("no live audio device", "audio.record.refusal.no-device", now -> !now.hasDevice()),
 	NO_INPUT("the audio device has no input", "audio.record.refusal.no-input", TGRecordConditions::lacksInput);
 
@@ -53,6 +53,11 @@ public enum TGRecordRefusal {
 		return Arrays.stream(values()).filter(asked).filter(refusal -> refusal.holds(now)).findFirst().orElse(null);
 	}
 
+	// whether looking for the devices connected now may end it
+	boolean isMissingDevice() {
+		return this == INPUT_MISSING || this == NO_DEVICE;
+	}
+
 	// whether its cause holds
 	public boolean holds(TGRecordConditions now) {
 		return this.cause.test(now);
@@ -60,7 +65,7 @@ public enum TGRecordRefusal {
 
 	// what the user is told while it holds, as TuxGuitar's language says it
 	public String say(TGRecordConditions now) {
-		return TGMessagesManager.getProperty(this.message, new Object[] {now.getPractice(), now.getMissingInput()});
+		return TGMessagesManager.getProperty(this.message, new Object[] {now.getPractice(), now.getMissingInput().orElse("")});
 	}
 
 	// as the log reads it, in English

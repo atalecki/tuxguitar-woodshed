@@ -68,8 +68,8 @@ public final class TGLiveAudio implements TGSynthOutput {
 	private String problem;
 	// an app's windows read it many times a second: known as the devices open, not read from the settings each time
 	private volatile boolean uncalibrated;
-	// the input chosen by name that was not found as the devices were opened; null when none is missing
-	private volatile String missingInput;
+	// the input chosen by name that was not found as the devices were opened
+	private volatile Optional<String> missingInput = Optional.empty();
 	private boolean installed;
 	// what the last scan of the VST3 folders found (a scan runs off the app's UI thread, which reads it)
 	private volatile TGPluginScan pluginScan = TGPluginScan.NONE;
@@ -237,18 +237,20 @@ public final class TGLiveAudio implements TGSynthOutput {
 
 	// whether looking again may find what a recording lacks: no device is open, or the input chosen was not found
 	public synchronized boolean isWorthLooking() {
-		return this.backend != null && (this.opened == null || this.missingInput != null);
+		return this.backend != null && (this.opened == null || this.missingInput.isPresent());
 	}
 
-	// before a recording: looks again if that may find what it lacks
-	public synchronized void lookForInput() {
+	// before a recording: looks again if that may find what it lacks. What plays, a song or a practice session, ends first:
+	// the recording would play anew in its place
+	public void lookForInput() {
 		if (this.isWorthLooking()) {
+			TGCalibration.getInstance(this.context).getBusy().filter(TGCalibrationRefusal.PLAYS::contains).ifPresent(plays -> MidiPlayer.getInstance(this.context).stop());
 			this.lookAgain();
 		}
 	}
 
-	// the input chosen by name that was not found, whether or not a default one stands in for it; null when none is missing
-	public String getMissingInput() {
+	// the input chosen by name that was not found, whether or not a default one stands in for it
+	public Optional<String> getMissingInput() {
 		return this.missingInput;
 	}
 
@@ -314,7 +316,7 @@ public final class TGLiveAudio implements TGSynthOutput {
 	}
 
 	private void tryStart() {
-		this.missingInput = Optional.ofNullable(this.backend).flatMap(this.settings::findMissingInput).orElse(null);
+		this.missingInput = Optional.ofNullable(this.backend).flatMap(this.settings::findMissingInput);
 		try {
 			this.start(this.backend, this.settings);
 		} catch (TGAudioDeviceException e) {

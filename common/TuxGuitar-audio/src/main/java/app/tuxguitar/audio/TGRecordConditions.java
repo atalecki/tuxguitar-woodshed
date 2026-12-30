@@ -1,5 +1,6 @@
 package app.tuxguitar.audio;
 
+import java.util.Optional;
 import java.util.OptionalInt;
 
 import app.tuxguitar.player.base.MidiPlayer;
@@ -22,10 +23,10 @@ public final class TGRecordConditions {
 	private final boolean synthesizerPort;
 	// those of the audio device; none without a device
 	private final OptionalInt inputChannels;
-	// the input chosen that was not found, by name; null when none is missing
-	private final String missingInput;
+	// the input chosen that was not found, by name
+	private final Optional<String> missingInput;
 
-	TGRecordConditions(String practice, boolean armed, boolean synthesizerPort, OptionalInt inputChannels, String missingInput) {
+	TGRecordConditions(String practice, boolean armed, boolean synthesizerPort, OptionalInt inputChannels, Optional<String> missingInput) {
 		this.practice = practice;
 		this.armed = armed;
 		this.synthesizerPort = synthesizerPort;
@@ -55,7 +56,7 @@ public final class TGRecordConditions {
 		return this.synthesizerPort;
 	}
 
-	String getMissingInput() {
+	Optional<String> getMissingInput() {
 		return this.missingInput;
 	}
 

@@ -48,6 +48,7 @@ import app.tuxguitar.player.base.MidiSynthesizer;
 import app.tuxguitar.song.models.TGAudioInput;
 import app.tuxguitar.song.models.TGChannel;
 import app.tuxguitar.song.models.TGTrack;
+import app.tuxguitar.thread.TGThreadManager;
 import app.tuxguitar.util.log.TGLogLevel;
 import app.tuxguitar.util.log.TGLogRecorder;
 import app.tuxguitar.vst3.TGVst3Element;
@@ -319,7 +320,7 @@ class TestLiveAudio {
 
 	// what is open, the input missing, and whether looking again is worth it
 	private String found() {
-		return (this.audio.isOpen() ? this.audio.getInputName() : "none") + ", missing " + this.audio.getMissingInput() + ", " + this.audio.isWorthLooking();
+		return (this.audio.isOpen() ? this.audio.getInputName() : "none") + ", missing " + this.audio.getMissingInput().orElse("nothing") + ", " + this.audio.isWorthLooking();
 	}
 
 	@Test
@@ -330,7 +331,7 @@ class TestLiveAudio {
 		TestBackend.Stream first = this.backend.getStream();
 		this.audio.lookAgain();
 		this.backend.getStream().run(1);
-		assertEquals("Headset (MME), missing Spark, true / Spark (MME), missing null, false, [Headset, Spark], first false, 512 rendered",
+		assertEquals("Headset (MME), missing Spark, true / Spark (MME), missing nothing, false, [Headset, Spark], first false, 512 rendered",
 			standIn + " / " + this.found() + ", " + this.audio.getInputs("MME") + ", first " + first.isRunning() + ", " + this.rendered + " rendered");
 	}
 
@@ -339,7 +340,7 @@ class TestLiveAudio {
 		this.startBeforeTheSpark();
 		String none = this.found();
 		this.audio.lookForInput();
-		assertEquals("none, missing Spark, true / Spark (MME), missing null, false", none + " / " + this.found());
+		assertEquals("none, missing Spark, true / Spark (MME), missing nothing, false", none + " / " + this.found());
 	}
 
 	// it says why in the log, and that there is no device now
@@ -359,7 +360,44 @@ class TestLiveAudio {
 		this.audio.lookForInput();
 		int openings = this.backend.countOpenings();
 		this.audio.lookForInput();
-		assertEquals("0 more, Spark (MME), missing null, false", (this.backend.countOpenings() - openings) + " more, " + this.found());
+		assertEquals("0 more, Spark (MME), missing nothing, false", (this.backend.countOpenings() - openings) + " more, " + this.found());
+	}
+
+	// as far as the player knows: the thread that would sound it is held
+	private void playTheSong() throws MidiPlayerException {
+		TGThreadManager.getInstance(this.fixture.context).setThreadHandler(new SessionStartDevices.Threads(new ArrayList<Runnable>()));
+		this.player.play();
+	}
+
+	// a song that plays is stopped to look for the input to record from, as Record plays it anew anyway
+	@Test
+	void theSongIsStoppedToLookForTheInput() throws MidiPlayerException {
+		this.startBeforeTheSpark(HEADSET);
+		this.playTheSong();
+		this.audio.lookAgain();
+		String playing = this.found() + ", " + this.player.isRunning();
+		this.audio.lookForInput();
+		assertEquals("Headset (MME), missing Spark, true, true / Spark (MME), missing nothing, false, false", playing + " / " + this.found() + ", " + this.player.isRunning());
+	}
+
+	// with nothing to look for it plays on
+	@Test
+	void theSongPlaysOnWhileTheInputIsThere() throws MidiPlayerException {
+		this.startBeforeTheSpark(HEADSET, SPARK);
+		this.playTheSong();
+		this.audio.lookForInput();
+		boolean running = this.player.isRunning();
+		this.player.stop();
+		assertEquals("Spark (MME), missing nothing, false, true", this.found() + ", " + running);
+	}
+
+	// a recording is never stopped to look
+	@Test
+	void whatIsRecordedGoesOnThoughTheInputIsLookedFor() {
+		this.startBeforeTheSpark(HEADSET);
+		this.session.setRecording(true);
+		this.audio.lookForInput();
+		assertEquals("Headset (MME), missing Spark, true", this.found());
 	}
 
 	// what sounds, or is recorded, goes on
@@ -377,7 +415,7 @@ class TestLiveAudio {
 	void withoutABackendLookingAgainIsNotWorthIt() {
 		this.audio.fail("the native library is missing");
 		this.audio.lookAgain();
-		assertEquals("none, missing null, false, the native library is missing", this.found() + ", " + this.audio.getProblem());
+		assertEquals("none, missing nothing, false, the native library is missing", this.found() + ", " + this.audio.getProblem());
 	}
 
 	// to choose from while the host API is left at its default; none without a backend
