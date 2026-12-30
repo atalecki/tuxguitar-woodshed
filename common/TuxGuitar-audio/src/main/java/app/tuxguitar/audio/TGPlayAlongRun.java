@@ -12,7 +12,8 @@ import app.tuxguitar.audio.TGCalibrationDevice.TGCalibrationStopped;
 /**
  * One play-along: steady clicks, a few to give the tempo and then those the player hits the strings on. Each hit is
  * listened for on every input channel, over the beat around where it is to arrive by the latencies the device reports:
- * how far off it is, is what it asks the recording offset to be.
+ * how far off it is, is what it asks the recording offset to be. A hit more than half a beat late counts for the next
+ * click: the first one is missing then and one follows the last click, and nothing is found.
  */
 final class TGPlayAlongRun {
 
@@ -44,12 +45,17 @@ final class TGPlayAlongRun {
 
 	// told each hit heard
 	void play(Runnable heard) throws TGCalibrationStopped {
-		double[] noise = this.device.settle();
-		long first = this.device.play(this.clicks()) + COUNT_IN * this.beat + this.device.getReportedDelay() - this.beat / 2;
-		for (int click = 0; click < CLICKS; click++) {
+		double[] settled = this.device.settle();
+		long start = this.device.play(this.clicks());
+		long first = start + COUNT_IN * this.beat + this.device.getReportedDelay() - this.beat / 2;
+		this.device.waitUntil(first);
+		// strings may ring on from before: what fades while the tempo is given is no noise
+		double[] noise = this.device.quietest(settled, start, first);
+		// the beat after the last click too
+		for (int click = 0; click <= CLICKS; click++) {
 			long from = first + click * (long) this.beat;
 			this.device.waitUntil(from + this.beat);
-			if (this.listen(from, noise)) {
+			if (this.listen(click, from, noise) && click < CLICKS) {
 				heard.run();
 			}
 		}
@@ -64,13 +70,13 @@ final class TGPlayAlongRun {
 		return clicks;
 	}
 
-	// whether a hit was heard over the beat from there, on any channel
-	private boolean listen(long from, double[] noise) {
+	// whether a hit was heard over the beat from there, the one around that click, on any channel
+	private boolean listen(int click, long from, double[] noise) {
 		boolean heard = false;
 		for (Hits hits : this.channels) {
 			double least = Math.max(LEAST, ABOVE_NOISE * noise[hits.channel - 1]);
 			Optional<TGPlayedHit> hit = TGPlayedHit.find(this.device.capture(hits.channel, from, this.beat), least, this.device.getSampleRate());
-			hit.ifPresent(found -> hits.add(found.getAt() - this.beat / 2, found.getLevel()));
+			hit.ifPresent(found -> hits.add(click, found.getAt() - this.beat / 2, found.getLevel()));
 			heard |= hit.isPresent();
 		}
 		return heard;
@@ -90,11 +96,16 @@ final class TGPlayAlongRun {
 		if (off.stream().filter(each -> each <= this.device.frames(CLOSE)).count() < AGREEING) {
 			return TGCalibrationFinding.nothing(TGCalibrationFinding.Problem.UNEVEN_HITS);
 		}
+		if (hits.mayBeLate()) {
+			return TGCalibrationFinding.nothing(TGCalibrationFinding.Problem.LATE_HITS);
+		}
 		return TGCalibrationFinding.played(hits.channel, hits.offsets.size(), offset, before, middle(off), this.device.getSampleRate());
 	}
 
+	// halfway between the two in the middle of an even number
 	private static int middle(List<Integer> values) {
-		return values.stream().sorted().skip(values.size() / 2).findFirst().get();
+		List<Integer> sorted = values.stream().sorted().collect(Collectors.toList());
+		return (int) Math.round((sorted.get((sorted.size() - 1) / 2) + sorted.get(sorted.size() / 2)) / 2.0);
 	}
 
 	/** The hits heard on an input channel: the offset each asks for, in frames, and how loud they were together. */
@@ -102,14 +113,27 @@ final class TGPlayAlongRun {
 		private final int channel;
 		private final List<Integer> offsets = new ArrayList<Integer>();
 		private double loudness;
+		private boolean first;
+		private boolean afterLast;
 
 		Hits(int channel) {
 			this.channel = channel;
 		}
 
-		void add(int offset, double level) {
+		// one after the last click is no hit asked for
+		void add(int click, int offset, double level) {
+			if (click == CLICKS) {
+				this.afterLast = true;
+				return;
+			}
+			this.first |= (click == 0);
 			this.offsets.add(offset);
 			this.loudness += level;
+		}
+
+		// whether each may be that of the click before
+		boolean mayBeLate() {
+			return this.afterLast && !this.first;
 		}
 	}
 }

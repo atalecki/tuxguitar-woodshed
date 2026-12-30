@@ -21,6 +21,7 @@ public abstract class TGCalibrationFinding {
 		DISAGREEING("the clicks do not agree", "audio.calibration.disagreeing"),
 		TOO_FEW_HITS("too few hits were heard", "audio.calibration.too-few-hits"),
 		UNEVEN_HITS("the hits are too uneven", "audio.calibration.uneven-hits"),
+		LATE_HITS("the hits may be a beat late", "audio.calibration.late-hits"),
 		DEVICE_STOPPED("the audio device stopped", "audio.calibration.device-stopped");
 
 		private final String english;

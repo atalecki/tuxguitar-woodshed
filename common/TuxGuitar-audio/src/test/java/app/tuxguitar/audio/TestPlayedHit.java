@@ -71,7 +71,9 @@ class TestPlayedHit {
 	void aSoundThatWasThereAlreadyIsNoHit() {
 		float[] ringing = new float[750];
 		Arrays.fill(ringing, 0.5f);
-		assertEquals("none", found(ringing));
+		String always = found(ringing);
+		Arrays.fill(ringing, 0, 100, 0f);
+		assertEquals("none | 100 0.50", always + " | " + found(ringing));
 	}
 
 	// in the first 30 ms a string may have sounded before: the strum's other strings are not in the samples

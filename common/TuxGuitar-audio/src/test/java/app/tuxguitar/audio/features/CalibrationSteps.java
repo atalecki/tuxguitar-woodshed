@@ -267,9 +267,10 @@ public class CalibrationSteps {
 		strummer.strum(channel, click -> OptionalInt.of(click < late ? samples(milliseconds) : 0));
 	}
 
+	// not the first
 	@Given("I hit the strings on each click on input channel {int}, but miss {int} of them")
 	public void missSome(int channel, int missed) {
-		strummer.strum(channel, click -> click < missed ? OptionalInt.empty() : OptionalInt.of(0));
+		strummer.strum(channel, click -> click > 0 && click <= missed ? OptionalInt.empty() : OptionalInt.of(0));
 	}
 
 	@When("I calibrate the recording offset by playing along")

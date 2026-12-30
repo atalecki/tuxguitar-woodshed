@@ -23,6 +23,8 @@ public final class Strummer implements TGAudioDevice {
 	private TestBackend backend;
 	private int channel;
 	private double others;
+	private float ringing;
+	private long ringsUntil;
 	private IntFunction<OptionalInt> lateness = click -> OptionalInt.empty();
 	// where the clicks sounded last start, as far as looked
 	private TestBackend.Stream stream;
@@ -60,12 +62,21 @@ public final class Strummer implements TGAudioDevice {
 		this.others = gain;
 	}
 
+	// strings still sounding on every input channel, that loud up to that frame of the device's clock
+	void ringOn(float level, long until) {
+		this.ringing = level;
+		this.ringsUntil = until;
+	}
+
 	public int getSampleRate() {
 		return this.played.getSampleRate();
 	}
 
 	public float[] capture(int inputChannel, long from, int count) {
 		float[] samples = this.played.capture(inputChannel, from, count);
+		for (int i = 0; i < count && from + i < this.ringsUntil; i++) {
+			samples[i] += this.ringing;
+		}
 		this.look(from + count);
 		for (int click = 0; click < HITS; click++) {
 			this.add(samples, from, click, inputChannel == this.channel ? 1 : this.others);

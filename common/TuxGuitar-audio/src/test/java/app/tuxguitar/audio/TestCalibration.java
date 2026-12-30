@@ -204,6 +204,41 @@ class TestCalibration {
 		assertEquals("13 told, a recording offset of 100 samples, 13 hits heard on input 1, half within 0 samples", this.hitting(click -> click % 5 == 1 ? OptionalInt.empty() : OptionalInt.of(0)));
 	}
 
+	private static final String A_BEAT_LATE = "nothing: the hits may be a beat late";
+
+	// more than half a beat: each hit arrives nearer to the next click than to its own
+	@Test
+	void hitsThatArriveNearerToTheNextClickAreNotTakenForEarlyOnes() {
+		List<String> found = new ArrayList<String>();
+		for (int milliseconds : new int[] {500, 800}) {
+			this.late = 900 + milliseconds * 441 / 10;
+			found.add(this.hitting(click -> OptionalInt.of(0)));
+			this.calibration.end(() -> { });
+		}
+		assertEquals(Arrays.asList("15 told, " + A_BEAT_LATE, "15 told, " + A_BEAT_LATE), found);
+	}
+
+	// the first one missed: a hit after the last click is all that tells it from hits that are a beat late
+	@Test
+	void aFirstHitMissedIsNoneThatIsLateUnlessOneFollowsTheLastClick() {
+		String stopped = this.hitting(click -> click == 0 || click == 16 ? OptionalInt.empty() : OptionalInt.of(0));
+		this.calibration.end(() -> { });
+		String wentOn = this.hitting(click -> click == 0 ? OptionalInt.empty() : OptionalInt.of(0));
+		assertEquals("15 told, " + HITS_FOUND.replace("16", "15") + " | 15 told, " + A_BEAT_LATE, stopped + " | " + wentOn);
+	}
+
+	@Test
+	void theMiddleOfAnEvenNumberOfHitsIsHalfwayBetweenTheTwoInTheMiddle() {
+		assertEquals("16 told, a recording offset of 600 samples, 16 hits heard on input 1, half within 500 samples", this.hitting(click -> OptionalInt.of(click < 8 ? 0 : 1000)));
+	}
+
+	// for the first second, as the hand goes from the strings to the mouse and back
+	@Test
+	void stringsThatStillRingAsItStartsDoNotHideTheHits() {
+		this.strummer.ringOn(0.1f, this.rig.getBackend().getStream().countPlayed() + 44100);
+		assertEquals("16 told, " + HITS_FOUND, this.hitting(click -> OptionalInt.of(0)));
+	}
+
 	// 9 on the click, one so late, 6 a tenth of a second late: 10 must be within 30 ms, 1323 samples, of the middle one
 	private String hittingOneSoLate(int late) {
 		return this.hitting(click -> OptionalInt.of(click < 9 ? 0 : click == 9 ? late : 4410));
@@ -281,14 +316,19 @@ class TestCalibration {
 		this.audio.open(new TGAudioSettings(hostApi, "", "", 2));
 	}
 
-	// each combination of devices keeps its own, whatever was found; never calibrated, the clicks' echo
+	private void useAndEnd() {
+		this.calibration.use();
+		this.calibration.end(() -> { });
+	}
+
+	// each combination of devices keeps its own; never calibrated, the clicks' echo
 	@Test
 	void theWayDevicesWereCalibratedLastIsKeptForThem() {
 		this.rig.getBackend().list(0, 0, new TGAudioDeviceInfo(0, "Interface", "Test", 2, 2, 44100), new TGAudioDeviceInfo(1, "Amplifier", "Other", 2, 2, 44100));
 		this.openHostApi("Other");
 		TGCalibrationWay before = this.calibration.getWay();
 		this.playAlong(count -> { });
-		this.calibration.end(() -> { });
+		this.useAndEnd();
 		TGCalibrationWay after = this.calibration.getWay();
 		this.openHostApi("Test");
 		TGCalibrationWay other = this.calibration.getWay();
@@ -299,11 +339,20 @@ class TestCalibration {
 	}
 
 	@Test
-	void measuringTheOtherWayAgainKeepsThatOne() {
+	void onlyAWayWhoseOffsetIsUsedIsKept() {
+		List<TGCalibrationWay> ways = new ArrayList<TGCalibrationWay>();
 		this.playAlong(count -> { });
-		this.measure(count -> { });
-		this.runThreads();
-		assertEquals(TGCalibrationWay.ECHO, this.calibration.getWay());
+		ways.add(this.calibration.getWay());
+		this.useAndEnd();
+		ways.add(this.calibration.getWay());
+		this.measured(count -> { });
+		this.useAndEnd();
+		ways.add(this.calibration.getWay());
+		this.cable.carry(1);
+		this.measured(count -> { });
+		this.useAndEnd();
+		ways.add(this.calibration.getWay());
+		assertEquals("[ECHO, PLAY_ALONG, PLAY_ALONG, ECHO], [" + HITS_FOUND + ", nothing: no click was heard, " + FOUND + "]", ways + ", " + this.told);
 	}
 
 	// each measure opens it once, for its second half
@@ -611,7 +660,7 @@ class TestCalibration {
 
 	@Test
 	void whyNothingWasFoundAndWhyItCannotStartAreSaidInTuxGuitarsLanguage() {
-		assertEquals("[No click was heard [Too few clicks were heard [The clicks did not all take the same time [Too few of your hits were heard [Your hits were too uneven to measure [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
+		assertEquals("[No click was heard [Too few clicks were heard [The clicks did not all take the same time [Too few of your hits were heard [Your hits were too uneven to measure [Your first hit was not heard, but one came after the last click [The audio device stopped", TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationFinding.Problem.values()).map(TestCalibration::said).collect(Collectors.joining(" "))));
 		assertEquals("Wait until the last calibration has stopped, End the practice session to calibrate, Stop recording to calibrate, Stop the song to calibrate, Choose an audio device to calibrate, Choose an input device to calibrate",
 			TuxGuitarMessages.english(() -> Arrays.stream(TGCalibrationRefusal.values()).map(TGCalibrationRefusal::say).collect(Collectors.joining(", "))));
 	}

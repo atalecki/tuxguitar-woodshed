@@ -3,7 +3,7 @@ package app.tuxguitar.audio;
 import app.tuxguitar.util.TGContext;
 
 /**
- * The way each combination of audio devices was calibrated last, kept in TuxGuitar's configuration.
+ * The way the recording offset used last on each combination of audio devices was found, kept in TuxGuitar's configuration.
  */
 final class TGCalibrationWays {
 

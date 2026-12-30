@@ -1,6 +1,8 @@
 package app.tuxguitar.audio;
 
+import java.util.Arrays;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 
 /**
  * One opening of the audio device as a calibration has it to itself: it plays what the calibration asks for, and is
@@ -51,12 +53,22 @@ final class TGCalibrationDevice {
 	double[] settle() throws TGCalibrationStopped {
 		long end = this.device.getClock() + this.frames(SETTLE);
 		this.waitUntil(end);
+		return this.noise(end - this.frames(NOISE));
+	}
+
+	private double[] noise(long from) {
+		return IntStream.rangeClosed(1, this.getInputChannels()).mapToDouble(channel -> loudness(this.capture(channel, from, this.frames(NOISE)))).toArray();
+	}
+
+	// each input channel's noise where it was least: that taken before, or any between the two frames
+	double[] quietest(double[] before, long from, long to) {
+		double[] least = before.clone();
 		int count = this.frames(NOISE);
-		double[] noise = new double[this.getInputChannels()];
-		for (int c = 0; c < noise.length; c++) {
-			noise[c] = loudness(this.capture(c + 1, end - count, count));
+		for (long at = from; at + count <= to; at += count) {
+			double[] noise = this.noise(at);
+			Arrays.setAll(least, c -> Math.min(least[c], noise[c]));
 		}
-		return noise;
+		return least;
 	}
 
 	// RMS

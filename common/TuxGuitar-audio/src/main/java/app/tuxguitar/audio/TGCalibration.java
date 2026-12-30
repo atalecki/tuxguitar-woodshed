@@ -53,7 +53,9 @@ public final class TGCalibration {
 	private volatile boolean stalled;
 	// told once the audio device is free again
 	private Runnable freed;
-	// the offset found last; none before, or when nothing was found
+	// the way measured last
+	private TGCalibrationWay way = TGCalibrationWay.ECHO;
+	// the offset it found; none before, or when nothing was found
 	private OptionalInt found = OptionalInt.empty();
 
 	private TGCalibration(TGContext context) {
@@ -101,20 +103,19 @@ public final class TGCalibration {
 		return this.state != State.IDLE;
 	}
 
-	// the way the devices open were calibrated last: what a window offers first
+	// the way the recording offset used last on the devices open was found: what a window offers first
 	public TGCalibrationWay getWay() {
 		return this.audio().getCalibrationWay();
 	}
 
 	// measures that way on a thread of its own, unless it does already (false): heard is told how many clicks, or hits,
-	// were heard so far,
-	// told what was found; stopped before, told nothing. Both are told on that thread
+	// were heard so far, told what was found; stopped before, told nothing. Both are told on that thread
 	public synchronized boolean measure(TGCalibrationWay way, IntConsumer heard, Consumer<TGCalibrationFinding> told) {
 		boolean starts = (this.state == State.READY);
 		if (starts) {
 			this.state = State.MEASURING;
 			this.found = OptionalInt.empty();
-			this.audio().keepCalibrationWay(way);
+			this.way = way;
 			TGThreadManager.getInstance(this.context).start(() -> this.measureNow(way, heard, told));
 		}
 		return starts;
@@ -219,9 +220,12 @@ public final class TGCalibration {
 	}
 
 	// the offset found last is that of the audio devices open from now on: takes recorded before stay where they are.
-	// It is returned; none when nothing was found
+	// It is returned; none when nothing was found. The way it was found is kept with it
 	public synchronized OptionalInt use() {
-		this.found.ifPresent(this.audio()::useRecordingOffset);
+		this.found.ifPresent(offset -> {
+			this.audio().useRecordingOffset(offset);
+			this.audio().keepCalibrationWay(this.way);
+		});
 		return this.found;
 	}
 
